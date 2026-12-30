@@ -1,17 +1,9 @@
 "use client";
 
-/**
- * Villa photo uploader for the management villa edit page. File input + preview
- * grid + delete. Calls the tenancy-scoped upload/delete server actions. The
- * first photo becomes the owner-facing hero. Uses <img> (not next/image) to
- * match the existing owner-portal photo rendering.
- */
-
-import { useState, useTransition, useRef } from "react";
-import {
-  uploadVillaPhotoAction,
-  deleteVillaPhotoAction,
-} from "@/features/villas/photo-actions";
+import { useRef, useState, useTransition } from "react";
+import { Problem } from "@/components/finance/finance-form";
+import { askConfirm } from "@/components/ui/ask";
+import { deleteVillaPhotoAction, uploadVillaPhotoAction } from "@/features/villas/photo-actions";
 
 interface Photo {
   id: string;
@@ -21,118 +13,79 @@ interface Photo {
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 
-export function VillaPhotoUploader({
-  villaId,
-  photos: initial,
-}: {
-  villaId: string;
-  photos: Photo[];
-}) {
+/** Photos of a villa. The first one is the villa's face everywhere, so it is drawn largest. */
+export function VillaPhotoUploader({ villaId, photos: initial }: { villaId: string; photos: Photo[] }) {
   const [photos, setPhotos] = useState<Photo[]>(initial);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [pending, start] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
 
-  function onPick(file: File) {
+  function add(files: File[]) {
     setError(null);
-    if (!ACCEPT.includes(file.type)) {
-      setError("JPEG, PNG, or WEBP only.");
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Image must be ≤ 10MB.");
-      return;
-    }
-    const fd = new FormData();
-    fd.set("villaId", villaId);
-    fd.set("file", file);
-    fd.set("kind", photos.length === 0 ? "hero" : "gallery");
-    startTransition(async () => {
-      const res = await uploadVillaPhotoAction(fd);
-      if (!res.ok) {
-        setError(res.error ?? "Upload failed");
-        return;
+    if (files.some((f) => !ACCEPT.includes(f.type))) return setError("Only JPEG, PNG or WEBP photos.");
+    if (files.some((f) => f.size > 10 * 1024 * 1024)) return setError("A photo can be up to 10 MB.");
+    start(async () => {
+      let first = photos.length === 0;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.set("villaId", villaId);
+        fd.set("file", file);
+        fd.set("kind", first ? "hero" : "gallery");
+        const res = await uploadVillaPhotoAction(fd).catch(() => ({ ok: false as const, error: "The photo was not saved. Try again." }));
+        if (!res.ok) {
+          setError(res.error ?? "The photo was not saved. Try again.");
+          break;
+        }
+        first = false;
+        if ("photoId" in res && res.photoId && res.url) {
+          const added = { id: res.photoId, url: res.url, caption: null };
+          setPhotos((p) => [...p, added]);
+        }
       }
-      if (res.photoId && res.url) {
-        setPhotos((p) => [...p, { id: res.photoId!, url: res.url!, caption: null }]);
-      }
-      if (inputRef.current) inputRef.current.value = "";
+      if (input.current) input.current.value = "";
     });
   }
 
-  function onDelete(id: string) {
-    startTransition(async () => {
+  async function remove(id: string) {
+    if (!(await askConfirm("Delete this photo? Owners and guests stop seeing it.", "Delete", { danger: true }))) return;
+    start(async () => {
       const fd = new FormData();
       fd.set("photoId", id);
-      const res = await deleteVillaPhotoAction(fd);
+      const res = await deleteVillaPhotoAction(fd).catch(() => ({ ok: false as const, error: null }));
       if (res.ok) setPhotos((p) => p.filter((x) => x.id !== id));
-      else setError(res.error ?? "Delete failed");
+      else setError(res.error ?? "The photo was not deleted. Try again.");
     });
   }
 
   return (
-    <div className="rounded-md border border-line-soft bg-surface p-5 flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <span className="text-label">Photos</span>
-        <span className="text-xs text-ink-secondary">
-          {photos.length} photo{photos.length === 1 ? "" : "s"}
-        </span>
-      </div>
-
-      {error && (
-        <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-3 py-2 text-sm text-ink">
-          {error}
+    <section className="work-card">
+      <div className="head">
+        <h2>Photos</h2>
+        {photos.length > 0 && <span className="n">{photos.length}</span>}
+        <p>The first one stands on the villa&apos;s card and in the owner&apos;s cabinet</p>
+        <div className="aside">
+          <button type="button" className="btn" disabled={pending} onClick={() => input.current?.click()}>
+            {pending ? "Saving…" : "Add photos"}
+          </button>
+          <input ref={input} type="file" multiple hidden accept={ACCEPT.join(",")} aria-label="Photos of the villa" onChange={(e) => e.target.files?.length && add([...e.target.files])} />
         </div>
-      )}
-
-      {photos.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {photos.map((p, i) => (
-            <div
-              key={p.id}
-              className="relative group rounded-md overflow-hidden border border-line-soft aspect-[4/3] bg-muted/30"
-            >
+      </div>
+      <Problem>{error}</Problem>
+      {photos.length === 0 ? (
+        <p className="case-none">No photos yet. JPEG, PNG or WEBP, up to 10 MB each.</p>
+      ) : (
+        <ul className="villa-pics">
+          {photos.map((p) => (
+            <li key={p.id}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={p.url}
-                alt={p.caption ?? "Villa photo"}
-                className="w-full h-full object-cover"
-              />
-              {i === 0 && (
-                <span className="absolute bottom-1.5 left-1.5 rounded bg-black/60 text-white text-[10px] px-1.5 py-0.5">
-                  Hero
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => onDelete(p.id)}
-                disabled={pending}
-                className="absolute top-1.5 right-1.5 rounded bg-black/60 text-white text-xs px-2 py-1 opacity-0 group-hover:opacity-100 disabled:opacity-50"
-              >
+              <img src={p.url} alt={p.caption ?? "The villa"} loading="lazy" />
+              <button type="button" className="btn btn-sm" disabled={pending} onClick={() => remove(p.id)}>
                 Delete
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-
-      <div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={pending}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onPick(f);
-          }}
-          className="block text-sm file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:text-white"
-        />
-        {pending && <p className="mt-2 text-xs text-ink-secondary">Uploading…</p>}
-        <p className="mt-1.5 text-xs text-ink-secondary">
-          First photo becomes the hero shown to owners. JPEG/PNG/WEBP, ≤ 10MB.
-        </p>
-      </div>
-    </div>
+    </section>
   );
 }

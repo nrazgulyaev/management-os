@@ -1,47 +1,36 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { Forbidden } from "@/components/ui/state";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { autoRepliesOn } from "@/features/guest-replies/auto-reply";
-import { TOPIC_LABEL, TOPICS } from "@/features/guest-replies/topics-pure";
+import { TOPICS } from "@/features/guest-replies/topics-pure";
 import { automaticAnswerVillas, autoReplyJournal, missingFact, teamLanguage } from "@/features/inbox/guest-queries";
 import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
 import { safeQuery } from "@/lib/development/safe-query";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { stayMoment } from "@/lib/stay-dates";
 import { readsStayTimes } from "@/features/stay-times/store";
 import { aiReady } from "@/features/inbox/translate";
 import { MasterSwitch, StayTimesSwitch, TeamLanguage, TopicSwitch } from "./_switches";
 
-export const metadata = { title: "Automatic answers" };
+export const metadata = { title: "Answers by themselves" };
 export const dynamic = "force-dynamic";
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const SHORT: Record<(typeof TOPICS)[number], string> = { wifi: "Wi-Fi", address: "Address", times: "Arrival and departure hours", parking: "Parking" };
 
-function VillaTopics({ villas }: { villas: Awaited<ReturnType<typeof automaticAnswerVillas>> }) {
+function Villas({ villas }: { villas: Awaited<ReturnType<typeof automaticAnswerVillas>> }) {
   return (
-    <ul className="m-0 p-0 list-none flex flex-col gap-4">
+    <ul className="stays topics">
       {villas.map((v) => (
-        <li key={v.villaId} className="border-t border-line-soft pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <strong>{v.name}</strong>
-            {!v.messagesOn && (
-              <span className="text-xs text-ink-3">
-                Platform messages are off, so nothing is answered. <Link href={`/dashboard/channels/connect/${v.villaId}`} className="underline">Channel screen</Link>
-              </span>
-            )}
+        <li key={v.villaId}>
+          <div className="who">
+            <b>{v.name}</b>
+            {!v.messagesOn && <Link href={`/dashboard/channels/connect/${v.villaId}`}>Turn on its letters first</Link>}
           </div>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {TOPICS.map((t) => (
-              <div key={t} className="min-w-0">
-                <TopicSwitch villaId={v.villaId} villaName={v.name} topic={t} label={TOPIC_LABEL[t]} on={v.topics[t].on} />
-                <div className="text-xs break-words">
-                  {v.topics[t].fact ? <span className="text-ink-2">{v.topics[t].fact}</span> : <span className="text-ink-3">Missing: {missingFact(t)}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
+          {TOPICS.map((t) => (
+            <TopicSwitch key={t} villaId={v.villaId} villaName={v.name} topic={t} label={SHORT[t]} on={v.topics[t].on} fact={v.topics[t].fact} missing={missingFact(t)} />
+          ))}
         </li>
       ))}
     </ul>
@@ -51,7 +40,7 @@ function VillaTopics({ villas }: { villas: Awaited<ReturnType<typeof automaticAn
 export default async function AutomaticAnswersPage() {
   const ctx = await getCurrentUserContext();
   if (!hasPermission(ctx, "channels.write") || (ctx.mode !== "demo" && !ctx.isInternal)) {
-    return <Forbidden title="Automatic answers are restricted" reason="Ask a director or operations manager to set them up." homeHref="/dashboard/inbox" homeLabel="Back to the inbox" />;
+    return <Forbidden title="Closed for your role" reason="A director or an operations manager sets this up." homeHref="/dashboard/inbox" homeLabel="Inbox" />;
   }
   const org = await requireOrgId();
   if (!(await safeQuery("inbox.tools", getWorkTools(org), NO_TOOLS)).guestInbox) notFound();
@@ -64,87 +53,94 @@ export default async function AutomaticAnswersPage() {
   ]);
   const ready = (villas ?? []).filter((v) => v.messagesOn);
   const waiting = (villas ?? []).filter((v) => !v.messagesOn);
-  const failed = (what: string) => <p role="alert" className="m-0 text-sm text-danger">{what} could not be read. Reload the page to try again.</p>;
+  const failed = (what: string) => (
+    <p role="alert" className="case-none text-danger">
+      {what} could not be read. Reload the page.
+    </p>
+  );
+  const answered = (journal ?? []).filter((d) => d.decision === "answered").length;
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inbox">Inbox</Link> / <span>Automatic answers</span>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/inbox", label: "Inbox" }} title="Answers by themselves" lead="Simple questions from the booking platforms get an answer at once. Everything else waits for a person." />
+      <FigureStrip
+        lead={{ label: "Now", value: on ? "On" : on === null ? "Not known" : "Off", sub: on ? "guests get the answer at once" : "your team answers everything" }}
+        rest={[
+          { label: "Villas that can answer", value: villas === null ? "Not known" : `${ready.filter((v) => TOPICS.some((t) => v.topics[t].on && v.topics[t].fact)).length} of ${villas.length}` },
+          { label: "Answered", value: answered, sub: `of the last ${journal?.length ?? 0} letters` },
+          { label: "Left to a person", value: (journal?.length ?? 0) - answered },
+        ]}
+      />
+      <WorkCard title="Answer simple questions">
+        {on === null ? (
+          failed("The switch")
+        ) : (
+          <div className="ask">
+            <p className="case-text">
+              A guest who asks only about the Wi-Fi, the address, the hours or the parking gets a ready sentence from our records. No assistant writes it. Complaints, money, changes, door codes and a second question about the same thing always wait for a
+              person.
+            </p>
+            <MasterSwitch on={on} />
           </div>
-          <h1>Automatic answers</h1>
+        )}
+      </WorkCard>
+      <WorkCard title="Read the hours of arrival and departure">
+        {readTimes === null ? (
+          failed("The switch")
+        ) : (
+          <div className="ask">
+            <p className="case-text">
+              The assistant finds the hour that a guest names and puts it next to the booking, with the words of the guest. It writes to nobody.
+              {!aiReady() && " The assistant is not connected yet, so nothing is read."} To ask guests about it, turn on both questions in <Link href="/dashboard/guest-journey/rules">the steps for guests</Link>.
+            </p>
+            <StayTimesSwitch on={readTimes} />
+          </div>
+        )}
+      </WorkCard>
+      <WorkCard title="Language of your team">
+        <div className="ask">
+          <p className="case-text">Letters from guests are translated into it.</p>
+          <TeamLanguage value={language} />
         </div>
-      </div>
-
-      <div className="flex flex-col gap-4">
-      <Card padding="default">
-        {on === null ? failed("The switch") : <MasterSwitch on={on} />}
-        <p className="mt-2 mb-0 text-sm text-ink-2">
-          When on, a guest on a booking platform who asks only about a topic you allowed for that villa gets a fixed sentence built from the stored fact, at once. No AI writes it.
-          Anything else waits for a person: complaints, money, changes, door codes, or a second question about the same thing.
-        </p>
-        <TeamLanguage value={language} />
-      </Card>
-
-      <Card padding="default">
-        <h2 className="mt-0">Arrival and departure times</h2>
-        {readTimes === null ? failed("The switch") : <StayTimesSwitch on={readTimes} />}
-        <p className="mt-2 mb-0 text-sm text-ink-2">
-          When on, the AI reads new guest messages and puts the hour a guest names next to the booking, with the guest&apos;s own words. It writes to nobody.
-          {!aiReady() && " The AI helper is not set up yet, so nothing is read."}
-        </p>
-        <p className="mt-2 mb-0 text-sm text-ink-2">
-          To have guests asked automatically, switch on “Ask for the arrival time” and “Ask for the departure time and a car” in{" "}
-          <Link href="/dashboard/guest-journey/rules" className="underline">Automations</Link>. Their answers are read either way, and a car becomes a request for your concierge.
-        </p>
-      </Card>
-
-      <Card padding="default">
-        <h2 className="mt-0">What may be answered, per villa</h2>
+      </WorkCard>
+      <WorkCard title="What each villa may answer" count={villas?.length || undefined}>
         {villas === null ? (
           failed("The villas")
         ) : villas.length === 0 ? (
-          <p className="m-0 text-sm text-ink-3">No villas yet. Add a villa first.</p>
+          <p className="case-none">No villas yet. Add a villa first.</p>
         ) : (
           <>
-            {ready.length === 0 && <p className="m-0 text-sm text-ink-3">No villa has platform messages on yet. Switch them on from a villa&apos;s channel screen.</p>}
-            <VillaTopics villas={ready} />
+            {ready.length > 0 ? <Villas villas={ready} /> : <p className="case-none">No villa takes letters from the platforms yet. Turn them on where the villa is connected.</p>}
             {waiting.length > 0 && (
-              <details className="mt-4 border-t border-line-soft pt-3" open={ready.length === 0 && waiting.length <= 10}>
-                <summary className="cursor-pointer text-sm min-h-11 flex items-center">Villas without platform messages ({waiting.length})</summary>
-                <VillaTopics villas={waiting} />
+              <details className="chat-tech" open={ready.length === 0 && waiting.length <= 10}>
+                <summary>{`Villas without letters from the platforms, ${waiting.length}`}</summary>
+                <Villas villas={waiting} />
               </details>
             )}
           </>
         )}
-      </Card>
-
-      <Card padding="default">
-        <h2 className="mt-0">Journal</h2>
+      </WorkCard>
+      <WorkCard title="What was decided" count={journal?.length || undefined}>
         {journal === null ? (
-          failed("The journal")
+          failed("The list")
         ) : journal.length === 0 ? (
-          <p className="m-0 text-sm text-ink-3">Nothing yet. Each guest message that is looked at appears here with what was decided and why.</p>
+          <p className="case-none">Nothing yet. Each letter we look at appears here, with what was decided and why.</p>
         ) : (
-          <ul className="m-0 p-0 list-none">
+          <ul className="stays runs">
             {journal.map((d) => (
-              <li key={d.id} className="border-t border-line-soft py-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
-                  <HandoffBadge tone={d.decision === "answered" ? "ok" : "soft"}>{d.decision === "answered" ? "Answered" : "Left to a person"}</HandoffBadge>
-                  <span className="num">{when(d.at)}</span>
-                  {d.villa && <span>{d.villa}</span>}
-                  <Link href={`/dashboard/inbox?status=all&c=thread:${d.threadId}`} className="underline inline-flex items-center max-lg:min-h-11">
-                    {d.guest ?? "Open conversation"}
-                  </Link>
+              <li key={d.id}>
+                <div className="who">
+                  <Link href={`/dashboard/inbox?status=all&c=thread:${d.threadId}`}>{d.guest ?? "Open the letter"}</Link>
+                  <small>{d.villa}</small>
                 </div>
-                <div className="text-sm break-words">{d.reason}</div>
+                <div className="said">{d.reason}</div>
+                <StateDot tone={d.decision === "answered" ? "ok" : "quiet"}>{d.decision === "answered" ? "Answered" : "Left to a person"}</StateDot>
+                <span className="at">{stayMoment(d.at)}</span>
               </li>
             ))}
           </ul>
         )}
-      </Card>
-      </div>
-    </>
+      </WorkCard>
+    </div>
   );
 }

@@ -104,7 +104,7 @@ const CATALOG_META: Record<
       "Taking cards online. Until launch, payments are marked as paid by hand.",
     icon: <CreditCard className="w-6 h-6" />,
     scope: "platform",
-    configureHref: "/dashboard/payments/providers",
+    configureHref: "/dashboard/payments",
   },
   ota_push: {
     name: "Booking platforms",

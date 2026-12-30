@@ -42,7 +42,7 @@ export function CommitmentsPanel({ bookingId, sessionId }: { bookingId?: string;
     const res = await scanCommitmentsNowAction(target);
     if (res.ok) {
       setItems(res.items);
-      setNote(res.aiConfigured ? "Scanned recent staff messages (AI + keyword rules)." : "Scanned recent staff messages with keyword rules (AI is not configured).");
+      setNote("We looked through the latest messages of the team.");
     } else setError(res.error);
     setBusy(null);
   }
@@ -83,7 +83,7 @@ export function CommitmentsPanel({ bookingId, sessionId }: { bookingId?: string;
                   <div className="text-xs text-ink-3 mt-1 flex flex-wrap items-center gap-2">
                     <span>{fmt(c.dueAt)}</span>
                     {c.ownerName && <span>· {c.ownerName}</span>}
-                    <span>· {c.extractedBy === "ai" ? "AI" : "keyword rule"}</span>
+                    <span>· {c.extractedBy === "ai" ? "found by the assistant" : "found by words"}</span>
                     {overdue && <HandoffBadge tone="danger">Overdue</HandoffBadge>}
                     {c.status !== "open" && <HandoffBadge tone="soft">{c.status === "done" ? "Done" : "Dismissed"}</HandoffBadge>}
                   </div>

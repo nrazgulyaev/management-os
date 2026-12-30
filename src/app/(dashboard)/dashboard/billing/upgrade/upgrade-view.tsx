@@ -23,16 +23,19 @@
 
 import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { eq, asc, and } from "drizzle-orm";
+import { eq, asc, and, inArray } from "drizzle-orm";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { PlansList } from "@/components/billing/plans-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getDb } from "@/lib/db/client";
 import {
+  planFeatures,
   planPackaging,
   orgSubscriptions,
 } from "@/lib/db/schema/subscriptions";
 import { organizations } from "@/lib/db/schema/saas";
 import { requireOrgId } from "@/features/auth/require-org";
+import { ENFORCED_LIMITS, LIMIT_LABELS } from "@/lib/billing/entitlements-pure";
 import { UpgradeButton } from "./upgrade-button";
 
 function formatPriceMinor(minor: bigint, currency: string): string {
@@ -183,6 +186,47 @@ export async function UpgradeView({
       );
       currentPackagingKey = match?.packagingKey ?? null;
     }
+  }
+
+  if (scope === "mgmt") {
+    const limits = await db
+      .select({ planCode: planFeatures.planCode, flagCode: planFeatures.flagCode, limit: planFeatures.limitValue })
+      .from(planFeatures)
+      .where(inArray(planFeatures.flagCode, [...ENFORCED_LIMITS]));
+    const allows = (planCode: string) => {
+      const parts = ENFORCED_LIMITS.flatMap((code) => {
+        const n = limits.find((l) => l.planCode === planCode && l.flagCode === code)?.limit;
+        const word = code === "limit.user_seats" ? { singular: "person", plural: "people" } : LIMIT_LABELS[code];
+        return n == null ? [] : [`${n} ${n === 1n ? word.singular : word.plural}`];
+      });
+      return parts.length > 0 ? `Up to ${parts.join(", ")}` : "As many villas and people as you need";
+    };
+    const note = sp.locked
+      ? "What you opened is not part of your plan. A bigger plan has it."
+      : sp.checkout === "success"
+        ? "Paid, thank you. The new plan starts in a minute."
+        : sp.checkout === "cancelled"
+          ? "The payment was cancelled. Your plan did not change."
+          : sp.reason === "no_customer"
+            ? "You have no payments yet. Choose a plan to start."
+            : null;
+    return (
+      <PlansList
+        cycle={cycle}
+        current={currentPackagingKey}
+        note={note}
+        plans={packagings.map((p) => ({
+          packagingKey: p.packagingKey,
+          planKind: p.planKind,
+          tierKey: p.tierKey,
+          displayName: p.displayName,
+          allows: allows(p.planCode),
+          priceMinor: cycle === "annual" ? p.annualPriceMinor : p.monthlyPriceMinor,
+          currency: p.currency,
+          canBuy: cycle === "annual" ? p.hasAnnualPriceId : p.hasMonthlyPriceId,
+        }))}
+      />
+    );
   }
 
   return (

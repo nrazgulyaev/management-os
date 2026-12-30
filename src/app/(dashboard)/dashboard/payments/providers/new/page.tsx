@@ -1,73 +1,18 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Card } from "@/components/dashboard/primitives";
-import { getDb } from "@/lib/db/client";
-import { requireOrgId } from "@/features/auth/require-org";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { ConnectPaymentForm } from "@/components/payments/connect-payment-form";
+import { requireOrgId } from "@/features/auth/require-org";
 
-export const metadata = { title: "Add payment processor" };
+export const metadata = { title: "Connect a payment account" };
 export const dynamic = "force-dynamic";
 
 export default async function NewPaymentConnectionPage() {
-  const db = getDb();
-  if (!db) {
-    return (
-      <div className="flex flex-col gap-10">
-        <div className="page-header">
-          <div className="left">
-            <h1>Add payment processor</h1>
-          </div>
-        </div>
-        <p className="text-sm text-ink-tertiary">Database not configured.</p>
-      </div>
-    );
-  }
-  let orgId: string;
-  try {
-    orgId = await requireOrgId();
-  } catch {
-    return (
-      <div className="flex flex-col gap-10">
-        <div className="page-header">
-          <div className="left">
-            <h1>Add payment processor</h1>
-          </div>
-        </div>
-        <p className="text-sm text-ink-tertiary">No active organization.</p>
-      </div>
-    );
-  }
-
+  const organizationId = await requireOrgId();
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/payments">Payments</Link> /{" "}
-            <Link href="/dashboard/payments/providers">Providers</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>Connect a payment processor</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Xendit (QRIS, e-wallets, virtual accounts) and Stripe work today. Wise and PayPal can be saved but don&apos;t send money yet.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/payments/providers"
-            className="btn btn-secondary btn-sm"
-          >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-            All providers
-          </Link>
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Provider and sign-in details</h2>
-        <Card padding="default">
-          <ConnectPaymentForm organizationId={orgId} />
-        </Card>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payments", label: "Payments" }} title="Connect an account" lead="Xendit and Stripe take real money today. Wise and PayPal can be saved, but they do not take money yet." />
+      <WorkCard title="The account">
+        <ConnectPaymentForm organizationId={organizationId} />
+      </WorkCard>
     </div>
   );
 }

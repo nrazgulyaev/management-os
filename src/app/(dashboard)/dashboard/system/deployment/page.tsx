@@ -1,310 +1,90 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getEnvReadinessReport } from "@/lib/env/validation";
-import { getProductionGateReport } from "@/lib/deployment/production-gates";
-import { backupRunbookUrl } from "@/lib/env";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { FigureStrip, StateDot, WorkCard } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { SystemHead } from "@/components/system/system-head";
+import { AREA, gateName, MODE, SETTING } from "@/components/system/words";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { getProductionGateReport } from "@/lib/deployment/production-gates";
+import { getEnvReadinessReport, type EnvReportItem } from "@/lib/env/validation";
 
-export const metadata = { title: "Deployment readiness" };
+export const metadata = { title: "Before a release" };
 export const dynamic = "force-dynamic";
+
+const inDir = (path: string, keep: (f: string) => boolean) => {
+  const dir = join(process.cwd(), path);
+  return existsSync(dir) ? readdirSync(dir).filter(keep).sort() : [];
+};
+
+function Settings({ items }: { items: EnvReportItem[] }) {
+  return (
+    <ul className="stays runs">
+      {items.map((i) => {
+        const state = SETTING[i.status] ?? SETTING.warning!;
+        return (
+          <li key={i.key}>
+            <div className="who">
+              <b className="setting-key">{i.key}</b>
+              <small>{AREA[i.category]}</small>
+            </div>
+            <div className="said">{i.message}</div>
+            <StateDot tone={state.tone}>{state.label}</StateDot>
+            <span className="at">{i.redactedValue}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export default async function DeploymentReadinessPage() {
   const { allowed } = await requireCabinetAccess("system");
   if (!allowed) return <CabinetGate cabinet="System" />;
   const env = getEnvReadinessReport();
   const gates = getProductionGateReport();
-
-  // Static migration count from drizzle/.
-  let migrationCount = 0;
-  let lastMigration: string | null = null;
-  const drizzleDir = join(process.cwd(), "drizzle");
-  if (existsSync(drizzleDir)) {
-    const sqls = readdirSync(drizzleDir)
-      .filter((f) => f.endsWith(".sql") && f !== "seed.sql")
-      .sort();
-    migrationCount = sqls.length;
-    lastMigration = sqls[sqls.length - 1] ?? null;
-  }
-
-  // Static cron route count.
-  let cronRouteCount = 0;
-  const cronDir = join(process.cwd(), "src/app/api/cron");
-  if (existsSync(cronDir)) {
-    cronRouteCount = readdirSync(cronDir).filter((f) =>
-      existsSync(join(cronDir, f, "route.ts")),
-    ).length;
-  }
-
-  const fatals = env.items.filter((i) => i.status === "fatal");
-  const warnings = env.items.filter((i) => i.status === "warning");
+  const migrations = inDir("drizzle", (f) => f.endsWith(".sql") && f !== "seed.sql");
+  const jobs = inDir("src/app/api/cron", (f) => existsSync(join(process.cwd(), "src/app/api/cron", f, "route.ts"))).length;
+  const go = gates.ok && env.fatalCount === 0;
+  const passed = gates.results.filter((g) => g.ok).length;
+  const look = env.items.filter((i) => ["fatal", "missing", "warning"].includes(i.status)).sort((a, b) => Number(b.status === "fatal") - Number(a.status === "fatal"));
+  const fine = env.items.filter((i) => !look.includes(i));
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">System</Link> /{" "}
-            <span>Deployment readiness</span>
-          </div>
-          <h1>Deployment readiness</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Mode: ${humanize(env.mode)}. Run \`npm run preflight:deploy\` before promoting a build to staging or production.`}
-          </p>
-        </div>
-      </div>
-
-      <div
-        className={`rounded-md border px-5 py-4 leading-relaxed text-sm ${
-          gates.ok && env.fatalCount === 0
-            ? "border-success/40 bg-success-weak/30 text-success"
-            : "border-danger/40 bg-danger-weak/30 text-danger"
-        }`}
-      >
-        <div className="font-medium">
-          {gates.ok && env.fatalCount === 0
-            ? "Go for staging promotion."
-            : "No-go — resolve the failing items below."}
-        </div>
-        <div className="mt-1 text-xs">
-          {gates.ok && env.fatalCount === 0
-            ? "All checks passed. Go through the launch checklist by hand before releasing."
-            : "Release is blocked until every critical setting and check is green."}
-        </div>
-        <div className="mt-3 text-xs">
-          Runbooks live in the repo —{" "}
-          <span className="font-mono">docs/STAGING-LAUNCH-CHECKLIST.md</span>,{" "}
-          <span className="font-mono">docs/DEPLOYMENT-RUNBOOK.md</span>,{" "}
-          <span className="font-mono">
-            docs/MANAGEMENT_OS_LAUNCH_READINESS_SUMMARY.md
-          </span>
-          .
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Env mode" value={humanize(env.mode)} />
-        <Kpi
-          label="Env fatal"
-          value={String(env.fatalCount)}
-          tone={env.fatalCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Env warnings"
-          value={String(env.warningCount)}
-          tone={env.warningCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Production gates"
-          value={gates.ok ? "OK" : "Failed"}
-          tone={!gates.ok ? "accent" : undefined}
-        />
-      </div>
-
-      <div>
-        <h2 className="section-title">
-          Env readiness — {env.fatalCount} fatal · {env.warningCount} warning
-        </h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Secret values are hidden.
-        </p>
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Key</th>
-                <th scope="col">Category</th>
-                <th scope="col">Status</th>
-                <th scope="col">Value</th>
-                <th scope="col">Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {env.items.map((i) => (
-                <tr key={i.key}>
-                  <td className="mono text-xs">{i.key}</td>
-                  <td className="text-xs">{humanize(i.category)}</td>
-                  <td>
-                    <HandoffBadge
-                      tone={
-                        i.status === "fatal"
-                          ? "danger"
-                          : i.status === "warning"
-                            ? "warn"
-                            : i.status === "not_required"
-                              ? "soft"
-                              : "ok"
-                      }
-                    >
-                      {humanize(i.status)}
-                    </HandoffBadge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-tertiary">
-                    {i.redactedValue ?? "—"}
-                  </td>
-                  <td className="text-[11px] text-ink-secondary">
-                    {i.message}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">
-          Production gates — {gates.results.length} gate(s) —{" "}
-          {gates.ok ? "OK" : "Failed"}
-        </h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Gates only fire in staging / production. In development they always
-          pass.
-        </p>
-        <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
-          {gates.results.map((g) => (
-            <li
-              key={g.key}
-              className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
-            >
-              <div>
-                <div className="text-sm text-ink">{g.key.replace(/_/g, " ")}</div>
-                <div className="text-ink-tertiary mt-0.5">{g.message}</div>
-              </div>
-              <HandoffBadge
-                tone={
-                  g.ok
-                    ? "ok"
-                    : g.severity === "critical"
-                      ? "danger"
-                      : "warn"
-                }
-              >
-                {g.ok ? "ok" : humanize(g.severity)}
-              </HandoffBadge>
-            </li>
-          ))}
+    <div className="work">
+      <SystemHead on="/dashboard/system/deployment" title={go ? "Ready for a release" : "Not ready for a release"} lead={go ? "Go for staging: all checks passed. Look through the launch list by hand before the live site." : "No-go for now: first fix what is marked in red below."} />
+      <FigureStrip
+        lead={{ label: "Checks passed", value: `${passed} of ${gates.results.length}`, share: passed / gates.results.length, sub: MODE[env.mode] }}
+        rest={[
+          { label: "Must be fixed", value: env.fatalCount, sub: "settings", tone: env.fatalCount ? "danger" : undefined },
+          { label: "Worth a look", value: env.warningCount, sub: "settings", tone: env.warningCount ? "warn" : undefined },
+          ...(migrations.length ? [{ label: "Database changes", value: migrations.length, sub: `the last is ${migrations.at(-1)!.slice(0, 4)}` }] : []),
+          ...(jobs ? [{ label: "Background jobs", value: jobs }] : []),
+        ]}
+      />
+      <WorkCard title="Checks">
+        <ul className="stays runs">
+          {[...gates.results]
+            .sort((a, b) => Number(a.ok) - Number(b.ok))
+            .map((g) => (
+              <li key={g.key}>
+                <div className="who">
+                  <b>{gateName(g.key)}</b>
+                </div>
+                <div className="said">{!g.ok ? g.message : /^Skipped/.test(g.message) ? <small>Checked only on the test and the live site</small> : null}</div>
+                <StateDot tone={g.ok ? "ok" : g.severity === "critical" ? "danger" : "warn"}>{g.ok ? "Passed" : g.severity === "critical" ? "Must be fixed" : "Worth a look"}</StateDot>
+                <span className="at" />
+              </li>
+            ))}
         </ul>
-      </div>
-
-      <div>
-        <h2 className="section-title">Supabase</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Pending migrations are applied automatically on each deploy. Contact
-          support if a migration is missing in production. See
-          {" "}
-          <code>docs/SUPABASE-PROVISIONING-CHECKLIST.md</code> for the full
-          provisioning steps.
-        </p>
-        <div className="rounded-md border border-line-soft bg-surface p-5 grid grid-cols-2 md:grid-cols-3 gap-4 text-xs">
-          <Stat label="Migration count" value={String(migrationCount)} />
-          <Stat label="Last migration" value={lastMigration ?? "—"} />
-          <Stat
-            label="Database URL"
-            value={process.env.DATABASE_URL ? "set" : "missing"}
-          />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Storage</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          See `docs/STORAGE-BUCKETS-CHECKLIST.md` for privacy rules + cleanup
-          jobs.
-        </p>
-        <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft text-xs">
-          <li className="px-4 py-3 flex justify-between">
-            <span>task-attachments</span>
-            <HandoffBadge tone="warn">private · signed URL only</HandoffBadge>
-          </li>
-          <li className="px-4 py-3 flex justify-between">
-            <span>guest-request-attachments</span>
-            <HandoffBadge tone="warn">private · temporary links · daily clean-up</HandoffBadge>
-          </li>
-        </ul>
-      </div>
-
-      <div>
-        <h2 className="section-title">Cron — {cronRouteCount} Scheduled jobs</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          See `docs/VERCEL-CRON-CHECKLIST.md` for schedules + Vercel setup.
-        </p>
-        <Card padding="default">
-          <p className="text-xs text-ink-tertiary m-0">
-            {process.env.CRON_SECRET
-              ? "Scheduled jobs can run."
-              : "Scheduled jobs are blocked: their secret is not set."}
-          </p>
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Demo vs production</h2>
-        <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft text-xs">
-          <li className="px-4 py-3 flex justify-between">
-            <span>ARCONIQUE_FORCE_MOCK</span>
-            <HandoffBadge tone={process.env.ARCONIQUE_FORCE_MOCK === "1" ? "warn" : "soft"}>
-              {process.env.ARCONIQUE_FORCE_MOCK === "1" ? "ON" : "off"}
-            </HandoffBadge>
-          </li>
-          <li className="px-4 py-3 flex justify-between">
-            <span>NEXT_PUBLIC_ENABLE_DEMO_MODE</span>
-            <HandoffBadge
-              tone={
-                process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE === "1"
-                  ? "warn"
-                  : "soft"
-              }
-            >
-              {process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE === "1" ? "ON" : "off"}
-            </HandoffBadge>
-          </li>
-        </ul>
-        <p className="text-xs text-ink-tertiary">
-          Production deployments must keep both flags off.  See{" "}
-          <code>docs/PRODUCTION-SEED-STRATEGY.md</code>.
-        </p>
-      </div>
-
-      {fatals.length > 0 && (
-        <p className="rounded-md border border-danger/40 bg-danger-weak text-danger p-3 text-xs">
-          {fatals.length} critical setting(s) missing. Fix them before releasing.
-        </p>
+      </WorkCard>
+      {look.length > 0 && (
+        <WorkCard title="Settings to look at" count={look.length}>
+          <Settings items={look} />
+        </WorkCard>
       )}
-      {warnings.length > 0 && fatals.length === 0 && (
-        <p className="rounded-md border border-warning/40 bg-warning-weak text-warning p-3 text-xs">
-          {warnings.length} warning(s) — review before deploying to production.
-        </p>
-      )}
-
-      <p className="text-xs text-ink-tertiary">
-        Last preflight run: not tracked.  Run{" "}
-        <code>npm run preflight:deploy</code> from your CI runner before
-        promotion.
-        {backupRunbookUrl() && (
-          <>
-            {" "}
-            Backup runbook:{" "}
-            <a className="underline" href={backupRunbookUrl()!} target="_blank" rel="noreferrer">
-              link
-            </a>
-            .
-          </>
-        )}
-      </p>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="text-sm text-ink mt-1 font-mono">{value}</div>
+      <WorkCard title="Settings in order" count={fine.length} note="Secret values are hidden">
+        <Settings items={fine} />
+      </WorkCard>
     </div>
   );
 }

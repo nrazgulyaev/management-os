@@ -1,234 +1,96 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Badge } from "@/components/ui/badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { NotificationStatusPill } from "@/components/jobs/job-status-pill";
-import { NotificationActions } from "@/components/notifications/notification-actions";
-import {
-  DeliverPendingButton,
-  QueueDigestNowButton,
-  RetryNotificationButton,
-} from "@/components/notifications/queue-actions";
-import {
-  countUnreadForCurrentUser,
-  listNotificationsWithAttempts,
-} from "@/features/notifications/services";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { moment } from "@/components/integrations/calendar-link-rows";
+import { MessageButtons, QueueButtons } from "@/components/notifications/message-buttons";
+import { NoteHead } from "@/components/notifications/note-head";
+import { CHANNEL, MESSAGE_STATE, TO, about } from "@/components/notifications/words";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { listNotificationsWithAttempts } from "@/features/notifications/services";
 import { isNotificationsDryRun, isResendConfigured, isTwilioConfigured } from "@/lib/env";
 
-export const metadata = { title: "Notifications" };
+export const metadata = { title: "Sent by the system" };
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["queued", "sent", "suppressed", "failed", "cancelled"];
+const LIMIT = 200;
+const SHOW = { "": "All", queued: "Wait", failed: "Not sent", sent: "Sent" } as const;
+type Show = keyof typeof SHOW;
 
-export default async function NotificationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string; channel?: string; templateKey?: string }>;
-}) {
-  const sp = await searchParams;
-  const [rows, unreadCount] = await Promise.all([
-    listNotificationsWithAttempts({ status: sp.status, limit: 200 }),
-    countUnreadForCurrentUser(),
-  ]);
-  const ctx = await getCurrentUserContext();
+export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const asked = (await searchParams).status ?? "";
+  const show: Show = asked in SHOW ? (asked as Show) : "";
+  const [all, ctx] = await Promise.all([listNotificationsWithAttempts({ limit: LIMIT }), getCurrentUserContext()]);
+  const rows = show ? await listNotificationsWithAttempts({ status: show, limit: LIMIT }) : all;
   const canManage = hasPermission(ctx, "notifications.manage");
   const canWrite = hasPermission(ctx, "notifications.write");
-
-  const queued = rows.filter((r) => r.status === "queued").length;
-  const sent = rows.filter((r) => r.status === "sent").length;
-  const failed = rows.filter((r) => r.status === "failed").length;
-  const dryRun = isNotificationsDryRun();
-  const resendOn = isResendConfigured();
-  const twilioOn = isTwilioConfigured();
+  const count = (s: string) => all.filter((r) => r.status === s).length;
+  const [sent, waits, failed] = [count("sent"), count("queued"), count("failed")];
+  const test = isNotificationsDryRun();
+  const off = [!isResendConfigured() && "Email", !isTwilioConfigured() && "SMS and WhatsApp"].filter(Boolean).join(", ");
 
   return (
-    <>
-      <div className="section-heading flex items-end gap-[18px]">
-        <div className="flex-1 min-w-0">
-          <div className="eyebrow label">System · delivery inbox</div>
-          <h1>Notifications</h1>
-          <p>
-            Messages waiting, sent and failed, by email and in the app. Nothing is sent twice.
-          </p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Link
-            href="/dashboard/notifications/deliveries"
-            className="btn btn-secondary btn-sm"
-          >
-            Deliveries
-          </Link>
-          <Link
-            href="/dashboard/notifications/inbox"
-            className="btn btn-secondary btn-sm inline-flex items-center gap-2"
-          >
-            Inbox
-            {unreadCount > 0 && <Badge tone="warning">{unreadCount}</Badge>}
-          </Link>
-          <Link
-            href="/dashboard/notifications/preferences"
-            className="btn btn-accent btn-sm"
-          >
-            Preferences
-          </Link>
-        </div>
-      </div>
-
-      <div className="gs-kpis">
-        <div className="kpi accent">
-          <div className="label">Queued</div>
-          <div className="v">{queued}</div>
-          <div className="sub">pending delivery</div>
-        </div>
-        <div className={`kpi${sent > 0 ? " ok" : ""}`}>
-          <div className="label">Sent</div>
-          <div className="v">{sent}</div>
-          <div className="sub">delivered</div>
-        </div>
-        <div className={`kpi${failed > 0 ? " warn" : ""}`}>
-          <div className="label">Failed</div>
-          <div className="v">{failed}</div>
-          <div className="sub">{failed > 0 ? "need retry" : "none"}</div>
-        </div>
-        <div className={`kpi${unreadCount > 0 ? " accent" : ""}`}>
-          <div className="label">Unread</div>
-          <div className="v">{unreadCount}</div>
-          <div className="sub">your inbox</div>
-        </div>
-      </div>
-
+    <div className="work">
+      <NoteHead on="/dashboard/notifications" title="Sent by the system" lead="Every message to guests, owners and the team. Nothing goes out twice." actions={canManage && <QueueButtons waiting={waits > 0} />} />
       <DbStatusNotice />
-
-      {/* Provider mode */}
-      <div className="rounded-md border border-line-soft bg-surface px-4 py-3 flex items-center gap-3 flex-wrap text-xs mt-[18px]">
-        <span className="text-ink-tertiary">Provider mode</span>
-        <Badge tone={dryRun ? "warning" : "success"}>
-          {dryRun ? "test mode" : "live"}
-        </Badge>
-        <Badge tone={resendOn ? "success" : "neutral"}>
-          email · {resendOn ? "Resend" : "noop"}
-        </Badge>
-        <Badge tone={twilioOn ? "success" : "neutral"}>
-          sms / wa · {twilioOn ? "Twilio" : "noop"}
-        </Badge>
-        {canManage && (
-          <div className="flex items-center gap-2 ml-auto">
-            <DeliverPendingButton />
-            <QueueDigestNowButton />
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-2 mt-4">
-        <FilterPill label="All" href="/dashboard/notifications" active={!sp.status} />
-        {STATUSES.map((s) => (
-          <FilterPill
-            key={s}
-            label={s}
-            href={`/dashboard/notifications?status=${s}`}
-            active={sp.status === s}
-          />
-        ))}
-      </div>
-
-      <div className="card card-pad mt-[18px]">
-        <div className="gs-card-h">
-          <h3>Recent envelopes</h3>
-          <span className="meta">{rows.length} VISIBLE</span>
-        </div>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Status</th>
-              <th scope="col">Channel</th>
-              <th scope="col">Template</th>
-              <th scope="col">Title / body</th>
-              <th scope="col">Recipient</th>
-              <th scope="col" className="num">Attempts</th>
-              <th scope="col">Created</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <TableEmpty colSpan={8}>No notifications match these filters.</TableEmpty>
-            ) : (
-              rows.map((r) => (
-                <tr key={r.id} className={r.status === "queued" ? "bg-cream-warm" : ""}>
-                  <td>
-                    <NotificationStatusPill status={r.status} />
-                  </td>
-                  <td>
-                    <Badge tone="outline">{humanize(r.channel)}</Badge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">{r.templateKey}</td>
-                  <td className="max-w-[420px]">
-                    <div className="text-ink text-[13px]">{r.title}</div>
-                    <div className="text-ink-3 text-[12px] truncate">{r.body}</div>
-                  </td>
-                  <td>
-                    <Badge tone="outline">{humanize(r.recipientType)}</Badge>
-                  </td>
-                  <td className="num mono text-[12px]">
-                    <div>{r.deliveryAttempts}</div>
-                    {r.lastAttemptedAt && (
-                      <div className="text-[10px] text-ink-4">
-                        last {r.lastAttemptedAt.slice(0, 16).replace("T", " ")}
-                      </div>
-                    )}
-                    {r.nextAttemptAt && (
-                      <div className="text-[10px] text-warning">
-                        next {r.nextAttemptAt.slice(0, 16).replace("T", " ")}
-                      </div>
-                    )}
-                  </td>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {r.createdAt.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td>
-                    <div className="flex flex-col gap-1">
-                      <NotificationActions
-                        id={r.id}
-                        status={r.status}
-                        canManage={canManage}
-                        canWrite={canWrite}
-                      />
-                      {canManage && (r.status === "failed" || r.status === "queued") && (
-                        <RetryNotificationButton id={r.id} />
+      <FigureStrip
+        lead={{ label: "Sent", value: sent, share: all.length ? sent / all.length : 0, sub: all.length === LIMIT ? `of the last ${LIMIT}` : `of ${all.length}` }}
+        rest={[
+          { label: "Wait to go out", value: waits, tone: waits ? "warn" : undefined },
+          { label: "Not sent", value: failed, sub: failed ? "try them again" : "none", tone: failed ? "danger" : undefined },
+          { label: test ? "Only a test" : "Not connected", value: test ? "On" : off || "Nothing", sub: test ? "nobody gets anything" : off ? "these messages stay here" : "all ways of writing work", tone: test || off ? "warn" : undefined },
+        ]}
+      />
+      {all.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No messages yet">
+          The first one appears when a guest books, an owner gets a statement, or a cleaner gets a villa.
+        </WorkEmpty>
+      ) : (
+        <WorkCard
+          title="Messages"
+          count={rows.length < LIMIT ? rows.length : undefined}
+          aside={
+            <nav className="work-seg" aria-label="Which messages">
+              {(Object.keys(SHOW) as Show[]).map((k) => (
+                <Link key={k} href={k ? `?status=${k}` : "?"} scroll={false} aria-current={k === show ? "page" : undefined}>
+                  {SHOW[k]}
+                </Link>
+              ))}
+            </nav>
+          }
+        >
+          {rows.length === 0 ? (
+            <p className="case-none">Nothing here.</p>
+          ) : (
+            <ul className="stays launch letters-out">
+              {rows.map((r) => {
+                const state = MESSAGE_STATE[r.status] ?? MESSAGE_STATE.queued!;
+                return (
+                  <li key={r.id}>
+                    <div className="who">
+                      <b>{TO[r.recipientType] ?? "To someone"}</b>
+                      <small>{[CHANNEL[r.channel] ?? r.channel, moment(r.sentAt ?? r.createdAt)].join(", ")}</small>
+                    </div>
+                    <div className="said">
+                      {r.title || about(r.templateKey)}
+                      <small className="one-line">{r.body}</small>
+                      {r.status === "failed" && r.errorMessage && <small className="text-danger">{r.errorMessage}</small>}
+                    </div>
+                    <StateDot tone={state.tone}>{state.label}</StateDot>
+                    <div className="acts">
+                      <MessageButtons id={r.id} status={r.status} canManage={canManage} canWrite={canWrite} />
+                      {(r.status === "failed" || r.status === "queued") && r.deliveryAttempts > 0 && (
+                        <small className="tries">
+                          {`Tried ${r.deliveryAttempts} ${r.deliveryAttempts === 1 ? "time" : "times"}${r.nextAttemptAt ? `, again ${moment(r.nextAttemptAt)}` : ""}`}
+                        </small>
                       )}
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
-function FilterPill({
-  label,
-  href,
-  active,
-}: {
-  label: string;
-  href: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`text-[11px] uppercase tracking-widest px-3 py-1.5 rounded-full border ${
-        active
-          ? "bg-accent text-ink-inverse border-accent"
-          : "border-line-soft text-ink-secondary hover:border-line-strong"
-      }`}
-    >
-      {label}
-    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </WorkCard>
+      )}
+    </div>
   );
 }

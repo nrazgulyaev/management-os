@@ -1,5 +1,6 @@
 "use client";
 
+import { taken } from "./words";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FormShell, Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
@@ -46,13 +47,13 @@ export function CalendarBlockForm({
             >
               Cancel
             </Button>
-            <SubmitButton>Create block</SubmitButton>
+            <SubmitButton>Close the days</SubmitButton>
           </>
         }
       >
         <Field label="Villa" required>
           <select name="villaId" required className={selectCls} defaultValue="">
-            <option value="">Select villa…</option>
+            <option value="">Choose the villa</option>
             {villas.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.label}
@@ -61,49 +62,49 @@ export function CalendarBlockForm({
           </select>
         </Field>
 
-        <Field label="Block type" required>
+        <Field label="Why" required>
           <select name="blockType" required className={selectCls} defaultValue="">
-            <option value="">Select type…</option>
+            <option value="">Choose</option>
             {MANUAL_BLOCK_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t.replace(/_/g, " ")}
+                {taken(t).label}
               </option>
             ))}
           </select>
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Starts at" required>
+          <Field label="From" required>
             <input type="datetime-local" name="startsAt" required className={inputCls} />
           </Field>
-          <Field label="Ends at" required>
+          <Field label="Until" required>
             <input type="datetime-local" name="endsAt" required className={inputCls} />
           </Field>
         </div>
 
-        <Field label="Title" required>
+        <Field label="In short" required>
           <input
             type="text"
             name="title"
             required
             maxLength={160}
             className={inputCls}
-            placeholder="e.g. Quarterly AC service"
+            placeholder="Air conditioners are serviced"
           />
         </Field>
 
-        <Field label="Description">
+        <Field label="Details">
           <textarea name="description" rows={3} maxLength={1000} className={textareaCls} />
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="ownerVisible" />
-            Visible to owner
+            The owner sees it
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="guestVisible" />
-            Visible to guest
+            Guests see it
           </label>
         </div>
       </FormShell>

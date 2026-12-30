@@ -1,176 +1,67 @@
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { listBuckets } from "@/features/system/storage-overview";
-import { getStorageBucketHealth } from "@/features/system/storage-health";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { FigureStrip, StateDot, WorkCard } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { SystemHead } from "@/components/system/system-head";
+import { folder } from "@/components/system/words";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { getStorageBucketHealth } from "@/features/system/storage-health";
+import { listBuckets } from "@/features/system/storage-overview";
 
-export const metadata = { title: "Storage health overview" };
+export const metadata = { title: "Files" };
 export const dynamic = "force-dynamic";
 
 export default async function StorageOverviewPage() {
   const { allowed } = await requireCabinetAccess("system");
   if (!allowed) return <CabinetGate cabinet="System" />;
-  const buckets = listBuckets();
   const health = await getStorageBucketHealth();
   const live = new Map(health.ok ? health.buckets.map((b) => [b.name, b]) : []);
+  const state = (name: string) => {
+    if (!health.ok) return { label: "Not checked", tone: "quiet" as const, rank: 1 };
+    const b = live.get(name);
+    if (!b?.exists) return { label: "Missing", tone: "danger" as const, rank: 0 };
+    return b.privacyMatches === false ? { label: b.isPublic ? "Open to everyone" : "Closed, should be open", tone: "danger" as const, rank: 0 } : { label: "In order", tone: "ok" as const, rank: 1 };
+  };
+  const buckets = listBuckets()
+    .map((b) => ({ ...b, state: state(b.name) }))
+    .sort((a, b) => a.state.rank - b.state.rank);
+  const good = buckets.filter((b) => b.state.tone === "ok").length;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">System</Link> /{" "}
-            <span>Storage</span>
-          </div>
-          <h1>Storage health overview</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every storage folder the app uses ({buckets.length}), whether it should be private, and whether it exists right now.
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Bucket inventory</h2>
-        {health.ok ? (
-          <p className="text-[13px] mb-2.5 max-w-[680px]">
-            {health.missing.length === 0 && health.misconfigured.length === 0 ? (
-              <HandoffBadge tone="ok">
-                Live check: all {health.buckets.length} buckets exist
-              </HandoffBadge>
-            ) : (
-              <HandoffBadge tone="danger">
-                Live check: {health.missing.length} missing ·{" "}
-                {health.misconfigured.length} wrong privacy
-              </HandoffBadge>
-            )}
-          </p>
-        ) : (
-          <p className="text-[13px] mb-2.5 max-w-[680px]">
-            <HandoffBadge tone="warn">Live check unavailable</HandoffBadge>{" "}
-            <span className="text-ink-3">{health.error}</span>
-          </p>
-        )}
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Cross-reference with docs/STORAGE-BUCKETS-CHECKLIST.md. The static
-          check `npm run check:storage` keeps this list in sync with the docs.
+    <div className="work">
+      <SystemHead on="/dashboard/system/storage" title="Folders for files" lead="Photos and documents lie in separate folders. Private ones open only through a short-lived link." />
+      <FigureStrip
+        lead={{ label: "In order", value: health.ok ? `${good} of ${buckets.length}` : "Not checked", share: health.ok ? good / buckets.length : undefined, sub: health.ok ? "checked just now" : "the storage did not answer" }}
+        rest={[
+          { label: "Missing", value: health.ok ? health.missing.length : "?", tone: health.ok && health.missing.length ? "danger" : undefined },
+          { label: "Wrong access", value: health.ok ? health.misconfigured.length : "?", tone: health.ok && health.misconfigured.length ? "danger" : undefined },
+          { label: "Private", value: buckets.filter((b) => b.privacy === "private").length, sub: `of ${buckets.length}` },
+        ]}
+      />
+      {!health.ok && (
+        <p className="case-none text-danger" role="alert">
+          {health.error}
         </p>
-        <Table>
-          <THead>
-            <TR>
-              <TH>Bucket</TH>
-              <TH>Exists</TH>
-              <TH>Privacy</TH>
-              <TH>Used by</TH>
-              <TH>Max size</TH>
-              <TH>Cleanup</TH>
-              <TH>EXIF strip</TH>
-              <TH>Health page</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {buckets.map((b) => (
-              <TR key={b.name}>
-                <TD className="font-mono text-xs">{b.name}</TD>
-                <TD>
-                  {!health.ok ? (
-                    <span className="text-xs text-ink-tertiary">—</span>
-                  ) : live.get(b.name)?.exists ? (
-                    live.get(b.name)?.privacyMatches === false ? (
-                      <HandoffBadge tone="danger">wrong privacy</HandoffBadge>
-                    ) : (
-                      <HandoffBadge tone="ok">exists</HandoffBadge>
-                    )
-                  ) : (
-                    <HandoffBadge tone="danger">missing</HandoffBadge>
-                  )}
-                </TD>
-                <TD>
-                  <HandoffBadge tone={b.privacy === "private" ? "ok" : "warn"}>
-                    {b.privacy}
-                  </HandoffBadge>
-                </TD>
-                <TD className="text-xs text-ink-secondary">{b.usedBy}</TD>
-                <TD className="text-xs tabular-nums">
-                  {b.maxSizeMb !== null ? `${b.maxSizeMb} MiB` : "—"}
-                </TD>
-                <TD>
-                  {b.hasCleanupCron ? (
-                    <HandoffBadge tone="ok">Scheduled job</HandoffBadge>
-                  ) : (
-                    <HandoffBadge tone="soft">manual</HandoffBadge>
-                  )}
-                </TD>
-                <TD>
-                  {b.hasMetadataStrip ? (
-                    <HandoffBadge tone="ok">yes</HandoffBadge>
-                  ) : (
-                    <HandoffBadge tone="warn">no</HandoffBadge>
-                  )}
-                </TD>
-                <TD>
-                  {b.name === "guest-request-attachments" ? (
-                    <Link
-                      className="text-accent text-xs underline"
-                      href="/dashboard/guest-ai/storage"
-                    >
-                      Open
-                    </Link>
-                  ) : (
-                    <span className="text-xs text-ink-tertiary">
-                      —
-                    </span>
-                  )}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-      </div>
-
-      <div>
-        <h2 className="section-title">Operator runbook</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          When a bucket is misconfigured, follow these steps.
-        </p>
-        <ol className="list-decimal pl-5 text-sm text-ink-secondary space-y-2">
-          <li>
-            Run{" "}
-            <code className="font-mono text-xs bg-canvas-elevated px-1.5 py-0.5 rounded">
-              npm run check:storage
-            </code>{" "}
-            to confirm every bucket constant in code is present in the docs.
-          </li>
-          <li>
-            Visit{" "}
-            <Link
-              className="text-accent underline"
-              href="/dashboard/guest-ai/storage"
-            >
-              /dashboard/guest-ai/storage
-            </Link>{" "}
-            for live bucket-exists / signed-URL probes for{" "}
-            <code className="font-mono text-xs">guest-request-attachments</code>.
-          </li>
-          <li>
-            For <code className="font-mono text-xs">task-attachments</code>, check in Supabase, Storage, that the folder is{" "}
-            <strong>private</strong> and that its access rules{" "}
-            <code className="font-mono text-xs">storage.objects</code> only
-            allow the service role to read/write.
-          </li>
-          <li>
-            See{" "}
-            <Link
-              className="text-accent underline"
-              href="/dashboard/system/deployment"
-            >
-              /dashboard/system/deployment
-            </Link>{" "}
-            for all settings needed before release.
-          </li>
-        </ol>
-      </div>
+      )}
+      <WorkCard title="Folders" count={buckets.length}>
+        <ul className="stays runs">
+          {buckets.map((b) => {
+            const [name, text] = folder(b.name, b.usedBy);
+            return (
+              <li key={b.name}>
+                <div className="who">
+                  <b>{name}</b>
+                  <small>{text}</small>
+                </div>
+                <div className="said">
+                  {b.privacy === "private" ? "Private" : "Open to everyone, only pictures for the site"}
+                  <small>{[b.maxSizeMb !== null && `up to ${b.maxSizeMb} MB a file`, b.hasMetadataStrip && "the place of the photo is removed", b.hasCleanupCron && "old files are deleted by themselves"].filter(Boolean).join(", ")}</small>
+                </div>
+                <StateDot tone={b.state.tone}>{b.state.label}</StateDot>
+                <span className="at">{b.name}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </WorkCard>
     </div>
   );
 }

@@ -9,7 +9,8 @@ import {
   type NewGuestStaySecurityEvent,
 } from "@/lib/db/schema/guest-stay-security";
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
+import { villas } from "@/lib/db/schema/projects";
 
 export type SecurityEventType =
   | "verification_sent"
@@ -100,6 +101,8 @@ export function defaultSeverityFor(
 
 export interface SecurityEventRow extends GuestStaySecurityEvent {
   tokenPrefix: string | null;
+  guestName: string | null;
+  villaCode: string | null;
 }
 
 export async function listSecurityEvents(opts?: {
@@ -126,18 +129,28 @@ export async function listSecurityEvents(opts?: {
     .select({
       e: guestStaySecurityEvents,
       tokenPrefix: guestStayTokens.tokenPrefix,
+      guestName: guests.fullName,
+      villaCode: villas.unitCode,
     })
     .from(guestStaySecurityEvents)
     .leftJoin(
       guestStayTokens,
       eq(guestStayTokens.id, guestStaySecurityEvents.guestStayTokenId),
     )
+    .leftJoin(
+      bookings,
+      sql`${bookings.id} = coalesce(${guestStaySecurityEvents.bookingId}, ${guestStayTokens.bookingId})`,
+    )
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(desc(guestStaySecurityEvents.createdAt))
     .limit(opts?.limit ?? 200);
   return rows.map((r) => ({
     ...r.e,
-    tokenPrefix: r.tokenPrefix ?? null,
+    tokenPrefix: r.tokenPrefix,
+    guestName: r.guestName,
+    villaCode: r.villaCode,
   }));
 }
 

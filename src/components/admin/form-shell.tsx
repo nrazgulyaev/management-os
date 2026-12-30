@@ -1,4 +1,5 @@
 import * as React from "react";
+import { KeepTyped } from "@/components/admin/keep-typed";
 import { cn } from "@/lib/utils";
 
 export function FormShell({
@@ -16,6 +17,7 @@ export function FormShell({
 }) {
   return (
     <div className={cn("form-shell rounded-lg bg-surface border border-line-soft", className)}>
+      <KeepTyped />
       {(title || description) && (
         <div className="form-shell-head px-6 md:px-8 pt-6 pb-5 border-b border-line-soft">
           {title && <h3 className="text-base font-medium text-ink">{title}</h3>}

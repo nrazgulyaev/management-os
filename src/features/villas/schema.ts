@@ -32,7 +32,7 @@ export const createVillaSchema = z.object({
     .string()
     .min(2)
     .max(64)
-    .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "Lowercase, hyphenated"),
+    .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "Small letters and numbers, words joined by a dash"),
   name: z.string().max(160).optional().or(z.literal("")),
   status: villaStatusEnum.default("ready"),
   bedrooms: z.coerce.number().int().min(0).max(20).default(0),
@@ -49,7 +49,7 @@ export const createVillaSchema = z.object({
     .max(2000)
     .optional()
     .refine((v) => parseCoordinates(v) !== "invalid", {
-      message: "Paste \"lat, lng\" (e.g. -8.650000, 115.130000) or a Google Maps link",
+      message: "Paste the coordinates, like -8.650000, 115.130000, or a Google Maps link",
     }),
 });
 

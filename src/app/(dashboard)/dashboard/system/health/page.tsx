@@ -1,42 +1,28 @@
-import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getDb, rowsOf } from "@/lib/db/client";
-import {
-  getApproximateRowCounts,
-  type SafeReadResult,
-} from "@/features/system/db-health";
-import {
-  isDbConfigured,
-  isSupabaseAuthConfigured,
-  backupRunbookUrl,
-  isSecurityEncryptionConfigured,
-  isStayLinkKmsConfigured,
-  isNotificationsDryRun,
-} from "@/lib/env";
-import { env } from "@/lib/env";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { FigureStrip, StateDot, WorkCard } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { SystemHead } from "@/components/system/system-head";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { getApproximateRowCounts } from "@/features/system/db-health";
+import { getDb, rowsOf } from "@/lib/db/client";
+import { backupRunbookUrl, env, isDbConfigured, isNotificationsDryRun, isSecurityEncryptionConfigured, isStayLinkKmsConfigured, isSupabaseAuthConfigured } from "@/lib/env";
 
 export const metadata = { title: "System health" };
 export const dynamic = "force-dynamic";
 
-/**
- * P114 — module-grouped tracked tables.  One row per major feature
- * area so an operator can spot which subsystem is missing migrations.
- */
+/** Tables by part of the platform: a missing one names the part whose migration has not run. */
 const TRACKED_TABLE_GROUPS: Array<{ group: string; tables: string[] }> = [
   {
     group: "Identity & access",
-    tables: ["app_users", "roles", "permissions", "user_roles", "access_grants"],
+    tables: ["app_users", "roles", "permissions", "user_roles", "role_access_overrides"],
   },
   {
     group: "Owners & villas",
-    tables: ["owners", "villas", "owner_villa_links", "villa_units"],
+    tables: ["owners", "villas", "ownership_shares"],
   },
   {
     group: "Bookings",
-    tables: ["bookings", "booking_channels", "booking_holds", "rate_plans"],
+    tables: ["bookings", "booking_channels", "direct_booking_holds", "rate_plans"],
   },
   {
     group: "Direct booking",
@@ -44,7 +30,7 @@ const TRACKED_TABLE_GROUPS: Array<{ group: string; tables: string[] }> = [
       "direct_booking_holds",
       "direct_booking_requests",
       "direct_booking_finance_links",
-      "direct_booking_messages",
+      "direct_booking_guest_messages",
     ],
   },
   {
@@ -59,14 +45,14 @@ const TRACKED_TABLE_GROUPS: Array<{ group: string; tables: string[] }> = [
   },
   {
     group: "Operations",
-    tables: ["operation_tasks", "maintenance_tickets", "checklist_items"],
+    tables: ["operation_tasks", "maintenance_tickets", "task_checklist_items"],
   },
   {
     group: "Guest experience",
     tables: [
       "guest_stay_tokens",
-      "guest_service_requests",
-      "guest_ai_conversations",
+      "guest_service_orders",
+      "guest_ai_concierge_sessions",
       "guest_ai_handoffs",
     ],
   },
@@ -80,7 +66,7 @@ const TRACKED_TABLE_GROUPS: Array<{ group: string; tables: string[] }> = [
   },
   {
     group: "Jobs & cron",
-    tables: ["job_runs", "job_locks", "cron_job_catalog"],
+    tables: ["job_runs", "job_locks"],
   },
   {
     group: "Security baseline",
@@ -102,202 +88,75 @@ export default async function SystemHealthPage() {
   const { allowed } = await requireCabinetAccess("system");
   if (!allowed) return <CabinetGate cabinet="System" />;
   const db = getDb();
-  // 8.A.1 — single round-trip via pg_stat_user_tables. The previous
-  // 39-way Promise.all of COUNT(*) saturated the postgres pool on
-  // Vercel cold-start and hung the page >60s.
-  const exec = db
-    ? async (s: string): Promise<unknown[]> => {
-        const rows = await db.execute(sql.raw(s));
-        return rowsOf<unknown>(rows);
-      }
-    : null;
-  const countMap = await getApproximateRowCounts(exec, TRACKED_TABLES);
-  const counts: Array<{ table: string; result: SafeReadResult<number> }> =
-    TRACKED_TABLES.map((t) => ({
-      table: t,
-      result: countMap.get(t) ?? {
-        ok: false,
-        value: 0,
-        error: { queryName: t, kind: "unknown", message: "no result" },
-      },
-    }));
-  const missing = counts.filter((c) => !c.result.ok).length;
-  const okCount = counts.length - missing;
-  const checklist: Array<{ label: string; ok: boolean; hint?: string }> = [
-    { label: "DATABASE_URL", ok: isDbConfigured() },
-    { label: "Sign-in service", ok: isSupabaseAuthConfigured() },
-    { label: "CRON_SECRET", ok: Boolean(env.server.CRON_SECRET) },
-    { label: "APP_BASE_URL", ok: Boolean(env.server.APP_BASE_URL) },
-    {
-      label: "SECURITY_ENCRYPTION_SECRET",
-      ok: isSecurityEncryptionConfigured(),
-      hint: "Required in production for MFA secret encryption.",
-    },
-    {
-      label: "STAY_LINK_KMS_SECRET",
-      ok: isStayLinkKmsConfigured(),
-      hint: "Required in production for Wi-Fi password encryption.",
-    },
-    {
-      label: "Notifications in test mode",
-      ok: !isNotificationsDryRun(),
-      hint: isNotificationsDryRun()
-        ? "Currently dry-run. Set NOTIFICATIONS_DRY_RUN=0 to deliver."
-        : undefined,
-    },
-    {
-      label: "Backup runbook URL",
-      ok: Boolean(backupRunbookUrl()),
-      hint: "Add a link to your team's backup guide.",
-    },
+  const exec = db ? async (s: string): Promise<unknown[]> => rowsOf<unknown>(await db.execute(sql.raw(s))) : null;
+  // One round trip through pg_stat_user_tables, not a COUNT(*) per table.
+  const counts = await getApproximateRowCounts(exec, TRACKED_TABLES);
+  const parts = TRACKED_TABLE_GROUPS.map((g) => {
+    const missing = g.tables.filter((t) => !counts.get(t)?.ok);
+    return { name: g.group, total: g.tables.length, missing, rows: g.tables.reduce((n, t) => n + (counts.get(t)?.value ?? 0), 0) };
+  }).sort((a, b) => b.missing.length - a.missing.length);
+  const missing = parts.reduce((n, p) => n + p.missing.length, 0);
+  const backup = backupRunbookUrl();
+  const settings: { label: string; ok: boolean; hint: string }[] = [
+    { label: "The database", ok: isDbConfigured(), hint: "DATABASE_URL" },
+    { label: "Sign-in", ok: isSupabaseAuthConfigured(), hint: "The Supabase address and key" },
+    { label: "Background jobs", ok: Boolean(env.server.CRON_SECRET), hint: "CRON_SECRET" },
+    { label: "Address of the site", ok: Boolean(env.server.APP_BASE_URL), hint: "APP_BASE_URL" },
+    { label: "Protection of two-step sign-in", ok: isSecurityEncryptionConfigured(), hint: "SECURITY_ENCRYPTION_SECRET" },
+    { label: "Protection of Wi-Fi passwords", ok: isStayLinkKmsConfigured(), hint: "STAY_LINK_KMS_SECRET" },
+    { label: "Messages go to real people", ok: !isNotificationsDryRun(), hint: isNotificationsDryRun() ? "Now nobody gets them. Set NOTIFICATIONS_DRY_RUN to 0" : "NOTIFICATIONS_DRY_RUN is 0" },
+    { label: "Guide for restoring a copy", ok: Boolean(backup), hint: backup ? "" : "Add a link to your guide" },
   ];
+  const ready = settings.filter((s) => s.ok).length;
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">System</Link> /{" "}
-            <span>Health</span>
-          </div>
-          <h1>System health</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Quick view of migration status, environment readiness, and recent
-            table counts. Failed counts here usually mean a migration has not
-            been applied yet.
-          </p>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Tables present" value={String(okCount)} />
-        <Kpi
-          label="Tables missing"
-          value={String(missing)}
-          tone={missing > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Env keys ready"
-          value={String(checklist.filter((c) => c.ok).length)}
-        />
-        <Kpi
-          label="Env keys missing"
-          value={String(checklist.filter((c) => !c.ok).length)}
-          tone={checklist.some((c) => !c.ok) ? "accent" : undefined}
-        />
-      </div>
-      <div
-        className={`rounded-md border px-5 py-3 text-xs leading-relaxed ${
-          missing === 0
-            ? "border-success/40 bg-success-weak/30 text-success"
-            : "border-warning/40 bg-warning-weak/30 text-warning"
-        }`}
-      >
-        <div className="font-medium">
-          {missing === 0
-            ? "All critical modules: ready"
-            : `Some modules incomplete (${missing} table${missing === 1 ? "" : "s"} missing)`}
-        </div>
-        <div className="mt-1">
-          Each section below is one module group. A &ldquo;migration
-          pending&rdquo; badge means the table doesn&rsquo;t exist yet on
-          this database — contact support to apply pending migrations.
-        </div>
-      </div>
-      {TRACKED_TABLE_GROUPS.map((group, idx) => {
-        const groupCounts = counts.filter((c) =>
-          group.tables.includes(c.table),
-        );
-        const groupOk = groupCounts.filter((c) => c.result.ok).length;
-        const groupTotal = groupCounts.length;
-        const allGroupOk = groupOk === groupTotal;
-        return (
-          <div key={group.group}>
-            <div className="flex items-center gap-3 mb-2.5">
-              <div className="label flex-1 min-w-0">
-                {idx + 1}. {group.group} — {groupOk}/{groupTotal} tables present.
+    <div className="work">
+      <SystemHead on="/dashboard/system/health" title="Database and settings" lead="Every part of the platform keeps its records in the database. Here you see if any part is missing." />
+      <FigureStrip
+        lead={{ label: "Parts in place", value: `${parts.filter((p) => p.missing.length === 0).length} of ${parts.length}`, share: parts.filter((p) => p.missing.length === 0).length / parts.length, sub: missing ? "some tables are not there" : "all of the main ones" }}
+        rest={[
+          { label: "Tables missing", value: missing, tone: missing ? "danger" : undefined },
+          { label: "Settings ready", value: `${ready} of ${settings.length}`, tone: ready < settings.length ? "warn" : undefined },
+        ]}
+      />
+      <WorkCard title="Parts of the platform">
+        <ul className="stays runs">
+          {parts.map((p) => (
+            <li key={p.name}>
+              <div className="who">
+                <b>{p.name}</b>
               </div>
-              <HandoffBadge tone={allGroupOk ? "ok" : "warn"}>
-                {allGroupOk ? "ready" : "incomplete"}
-              </HandoffBadge>
-            </div>
-            <Card padding="none" overflowHidden>
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Table</th>
-                    <th scope="col" className="num">Rows</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groupCounts.map(({ table, result }) => (
-                    <tr key={table}>
-                      <td className="mono text-xs">{table}</td>
-                      <td className="num text-xs">
-                        {result.ok ? result.value : "—"}
-                      </td>
-                      <td>
-                        {result.ok ? (
-                          <HandoffBadge tone="ok">present</HandoffBadge>
-                        ) : result.error?.kind === "missing_relation" ? (
-                          <HandoffBadge tone="warn">migration pending</HandoffBadge>
-                        ) : result.error?.kind === "no_db" ? (
-                          <HandoffBadge tone="soft">no db</HandoffBadge>
-                        ) : (
-                          <HandoffBadge tone="danger">error</HandoffBadge>
-                        )}
-                      </td>
-                      <td className="text-[11px] text-ink-tertiary">
-                        {result.ok
-                          ? ""
-                          : result.error?.kind === "missing_relation"
-                            ? `Apply migration that creates "${table}".`
-                            : result.error?.message ?? ""}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          </div>
-        );
-      })}
-      <div>
-        <h2 className="section-title">Environment</h2>
-        <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
-          {checklist.map((c) => (
-            <li
-              key={c.label}
-              className="px-4 py-3 flex items-center justify-between gap-4"
-            >
-              <div>
-                <div className="text-sm text-ink">{c.label}</div>
-                {c.hint && (
-                  <div className="text-[11px] text-ink-tertiary mt-0.5">
-                    {c.hint}
-                  </div>
-                )}
+              <div className="said">
+                {`${p.rows.toLocaleString("en-US")} records`}
+                {p.missing.length > 0 && <small>{`Not found: ${p.missing.join(", ")}`}</small>}
               </div>
-              <HandoffBadge tone={c.ok ? "ok" : "warn"}>
-                {c.ok ? "ready" : "missing"}
-              </HandoffBadge>
+              <StateDot tone={p.missing.length ? "warn" : "ok"}>{p.missing.length ? `${p.missing.length} of ${p.total} missing` : "In place"}</StateDot>
+              <span className="at">{`${p.total} tables`}</span>
             </li>
           ))}
         </ul>
-      </div>
-      {backupRunbookUrl() && (
-        <p className="text-xs text-ink-tertiary">
-          Backup / restore runbook:{" "}
-          <a
-            href={backupRunbookUrl() ?? "#"}
-            className="underline"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {backupRunbookUrl()}
-          </a>
-        </p>
-      )}
+      </WorkCard>
+      <WorkCard title="Settings">
+        <ul className="stays runs">
+          {settings.map((s) => (
+            <li key={s.label}>
+              <div className="who">
+                <b>{s.label}</b>
+              </div>
+              <div className="said">
+                {s.hint}
+                {s.label === "Guide for restoring a copy" && backup && (
+                  <a href={backup} target="_blank" rel="noreferrer">
+                    Open the guide
+                  </a>
+                )}
+              </div>
+              <StateDot tone={s.ok ? "ok" : "warn"}>{s.ok ? "Ready" : "Missing"}</StateDot>
+              <span className="at" />
+            </li>
+          ))}
+        </ul>
+      </WorkCard>
     </div>
   );
 }

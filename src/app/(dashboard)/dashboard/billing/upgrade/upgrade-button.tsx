@@ -45,18 +45,18 @@ export function UpgradeButton({
       if (!resp.ok || !body.ok || !body.sessionUrl) {
         if (body.reason === "stripe_not_configured") {
           setError(
-            "Live billing is being activated — please contact support@arconique.com to upgrade in the meantime.",
+            "Paying online is not switched on yet. Write to support@arconique.com, and we change the plan for you.",
           );
         } else if (body.reason === "packaging_not_purchasable") {
           setError(
-            `${displayName} isn't yet purchasable — Stripe price ID not mapped. Run scripts/stripe-provision.ts (or contact support).`,
+            `${displayName} is not on sale yet. Write to support@arconique.com.`,
           );
         } else if (body.reason === "packaging_not_found") {
           setError(
-            `${displayName} isn't in the catalog. This is likely a bug — please contact support.`,
+            `${displayName} was not found. Write to support@arconique.com.`,
           );
         } else {
-          setError(body.reason ?? `Checkout failed (${resp.status}).`);
+          setError("The payment page did not open. Try again in a minute.");
         }
         return;
       }
@@ -71,9 +71,9 @@ export function UpgradeButton({
         type="button"
         onClick={start}
         disabled={pending}
-        className="inline-flex items-center justify-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
+        className="btn btn-primary btn-sm"
       >
-        {pending ? "Opening Stripe…" : `Switch to ${displayName}`}
+        {pending ? "Opening…" : `Choose ${displayName}`}
       </button>
       {error && (
         <p className="text-xs text-danger" role="alert">

@@ -89,8 +89,6 @@ const KEY_PAGES = [
   "src/app/(dashboard)/dashboard/guest-stays/page.tsx",
   "src/app/(dashboard)/dashboard/guest-stays/security/page.tsx",
   "src/app/(dashboard)/dashboard/guest-stays/security/verifications/page.tsx",
-  "src/app/(dashboard)/dashboard/guest-stays/security/events/page.tsx",
-  "src/app/(dashboard)/dashboard/guest-stays/tokens/page.tsx",
   "src/app/(dashboard)/dashboard/guest-stays/tokens/[id]/page.tsx",
   "src/app/(dashboard)/dashboard/guest-ai/page.tsx",
   "src/app/(dashboard)/dashboard/guest-ai/storage/page.tsx",

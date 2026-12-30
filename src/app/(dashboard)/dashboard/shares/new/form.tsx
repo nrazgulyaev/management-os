@@ -36,8 +36,8 @@ export function ShareForm({
   return (
     <form action={submitAction}>
       <FormShell
-        title="Share details"
-        description="Active shares for the same villa or pool must total exactly 100%. The platform warns when they don't."
+        title="Share"
+        description="All shares of one villa together make 100%. We warn when they do not."
         footer={
           <>
             {onCancel ? (
@@ -49,7 +49,7 @@ export function ShareForm({
                 <Link href="/dashboard/shares">Cancel</Link>
               </Button>
             )}
-            <SubmitButton>Create share</SubmitButton>
+            <SubmitButton>Save the share</SubmitButton>
           </>
         }
       >
@@ -73,9 +73,9 @@ export function ShareForm({
             </select>
           </Field>
           <Field
-            label="Model"
+            label="How the income is shared"
             required
-            hint="individual = one owner per villa · pooled = shared yield across project · hybrid = villa-specific revenue with shared costs"
+            hint="Shared pool: all villas of the project divide the income. Mixed: own income, shared costs."
           >
             <select
               name="model"
@@ -83,9 +83,9 @@ export function ShareForm({
               onChange={(e) => setModel(e.target.value as typeof model)}
               className={selectCls}
             >
-              <option value="individual">Individual (villa)</option>
-              <option value="pooled">Pooled (project)</option>
-              <option value="hybrid">Hybrid (villa)</option>
+              <option value="individual">The villa keeps its own income</option>
+              <option value="pooled">Shared pool of the project</option>
+              <option value="hybrid">Mixed</option>
             </select>
           </Field>
         </div>
@@ -121,7 +121,7 @@ export function ShareForm({
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Share %" required hint="Max 100" error={errs.sharePercent?.[0]}>
+          <Field label="Share, %" required hint="Not more than 100" error={errs.sharePercent?.[0]}>
             <input
               name="sharePercent"
               type="number"
@@ -133,18 +133,18 @@ export function ShareForm({
               placeholder="100"
             />
           </Field>
-          <Field label="Effective from" required error={errs.startsOn?.[0]}>
+          <Field label="From" required error={errs.startsOn?.[0]}>
             <input name="startsOn" type="date" required className={inputCls} />
           </Field>
-          <Field label="Ends on">
+          <Field label="Until">
             <input name="endsOn" type="date" className={inputCls} />
           </Field>
         </div>
 
         <Field label="Status" required>
           <select name="status" defaultValue="active" className={selectCls}>
-            <option value="active">Active</option>
-            <option value="scheduled">Scheduled</option>
+            <option value="active">Works now</option>
+            <option value="scheduled">Starts later</option>
             <option value="ended">Ended</option>
           </select>
         </Field>

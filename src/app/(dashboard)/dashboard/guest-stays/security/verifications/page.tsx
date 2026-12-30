@@ -1,133 +1,68 @@
-import { humanize, showMoment } from "@/lib/display";
+import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { getDb } from "@/lib/db/client";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { LinksHead } from "@/components/guest-stays/links-head";
+import { CODE_STATE, CODE_WAY, guestOf } from "@/components/guest-stays/words";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getDb } from "@/lib/db/client";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 import { guestStayTokenVerifications } from "@/lib/db/schema/guest-stay-security";
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
-import { bookings } from "@/lib/db/schema/bookings";
+import { villas } from "@/lib/db/schema/projects";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Stay verifications" };
+export const metadata = { title: "Entry codes" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  string,
-  "soft" | "info" | "warn" | "ok" | "danger"
-> = {
-  pending: "info",
-  verified: "ok",
-  expired: "soft",
-  failed: "danger",
-  cancelled: "soft",
-};
+const LIMIT = 200;
 
-export default async function VerificationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const sp = await searchParams;
+export default async function EntryCodesPage() {
   const db = getDb();
   const organizationId = await requireOrgId();
   const rows = db
     ? await db
-        .select({
-          v: guestStayTokenVerifications,
-          tokenPrefix: guestStayTokens.tokenPrefix,
-          bookingCode: bookings.bookingCode,
-        })
+        .select({ v: guestStayTokenVerifications, bookingCode: bookings.bookingCode, guestName: guests.fullName, villaCode: villas.unitCode })
         .from(guestStayTokenVerifications)
-        .innerJoin(
-          guestStayTokens,
-          eq(guestStayTokens.id, guestStayTokenVerifications.guestStayTokenId),
-        )
+        .innerJoin(guestStayTokens, eq(guestStayTokens.id, guestStayTokenVerifications.guestStayTokenId))
         .leftJoin(bookings, eq(bookings.id, guestStayTokens.bookingId))
-        .where(
-          and(
-            eq(guestStayTokens.organizationId, organizationId),
-            sp.status
-              ? eq(guestStayTokenVerifications.status, sp.status)
-              : undefined,
-          ),
-        )
+        .leftJoin(guests, eq(guests.id, bookings.guestId))
+        .leftJoin(villas, eq(villas.id, bookings.villaId))
+        .where(eq(guestStayTokens.organizationId, organizationId))
         .orderBy(desc(guestStayTokenVerifications.createdAt))
-        .limit(200)
+        .limit(LIMIT)
     : [];
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> /{" "}
-            <Link href="/dashboard/guest-stays/security">Security</Link> /{" "}
-            <span>Verifications</span>
-          </div>
-          <h1>Verifications</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            One-time codes for a guest&apos;s first visit. They last 10 minutes and allow 5 attempts.
-          </p>
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Recent</h2>
-        <div className="card p-0 overflow-x-auto">
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">Token</th>
-                <th scope="col">Booking</th>
-                <th scope="col">Channel</th>
-                <th scope="col">Recipient</th>
-                <th scope="col">Status</th>
-                <th scope="col">Attempts</th>
-                <th scope="col">Expires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="text-center text-ink-3">
-                    No verifications yet. Issued automatically when a guest first scans their stay link; expires after 10 minutes.
-                  </td>
-                </tr>
-              )}
-              {rows.map(({ v, tokenPrefix, bookingCode }) => (
-                <tr key={v.id}>
-                  <td className="mono text-[12px] text-ink-3">
-                    {showMoment(new Date(v.createdAt)
-                      )}
-                  </td>
-                  <td className="mono text-[12px]">
-                    {tokenPrefix ? `${tokenPrefix}…` : "—"}
-                  </td>
-                  <td className="mono text-[12px]">
-                    {bookingCode ?? "—"}
-                  </td>
-                  <td className="text-[12px]">{humanize(v.channel)}</td>
-                  <td className="text-[12px] text-ink-3">
-                    {v.recipientMasked ?? "—"}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={STATUS_TONES[v.status] ?? "soft"}>
-                      {humanize(v.status)}
-                    </HandoffBadge>
-                  </td>
-                  <td className="num text-[12px]">
-                    {v.attempts}/{v.maxAttempts}
-                  </td>
-                  <td className="mono text-[12px] text-ink-3">
-                    {showMoment(new Date(v.expiresAt)
-                      )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div className="work">
+      <LinksHead on="/dashboard/guest-stays/security/verifications" title="Entry codes" lead="On the first visit the guest enters a code of six digits. It lasts 10 minutes and allows 5 tries." safety />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="No codes yet">
+          When a guest opens their link for the first time, the code sent to them appears here.
+        </WorkEmpty>
+      ) : (
+        <WorkCard title="Codes" count={rows.length < LIMIT ? rows.length : undefined} note={rows.length === LIMIT ? `The last ${LIMIT}` : undefined}>
+          <ul className="stays runs">
+            {rows.map(({ v, ...r }) => {
+              // A waiting code whose ten minutes are over is only closed on the guest's next try.
+              const state = CODE_STATE[v.status === "pending" && v.expiresAt < new Date() ? "expired" : v.status] ?? CODE_STATE.expired!;
+              return (
+                <li key={v.id}>
+                  <div className="who">
+                    <Link href={`/dashboard/guest-stays/tokens/${v.guestStayTokenId}`}>{guestOf(r)}</Link>
+                    <small>{r.villaCode}</small>
+                  </div>
+                  <div className="said">
+                    {[CODE_WAY[v.channel], v.recipientMasked].filter(Boolean).join(", ")}
+                    <small>{v.attempts === 0 ? "No wrong tries" : `${v.attempts} of ${v.maxAttempts} tries used`}</small>
+                  </div>
+                  <StateDot tone={state.tone}>{state.label}</StateDot>
+                  <span className="at">{stayMoment(v.createdAt)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </WorkCard>
+      )}
     </div>
   );
 }

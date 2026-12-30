@@ -1,141 +1,52 @@
-import { humanize, showMoment } from "@/lib/display";
-import Link from "next/link";
-import { Card, Kpi } from "@/components/dashboard/primitives";
-import { TableEmpty } from "@/components/ui/table-empty";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { moment } from "@/components/integrations/calendar-link-rows";
+import { FreeLockButton, FreeOldLocksButton } from "@/components/jobs/job-buttons";
+import { JobHead } from "@/components/jobs/job-head";
+import { jobName } from "@/components/jobs/words";
+import { QueryWarningCard } from "@/components/system/query-warning-card";
 import { listJobLocks } from "@/features/jobs/locks";
 import { safeList } from "@/features/system/db-health";
-import {
-  ExpireStaleLocksButton,
-  ForceReleaseLockButton,
-} from "@/components/security/job-lock-buttons";
 
-export const metadata = { title: "Job locks" };
+export const metadata = { title: "Stuck work" };
 export const dynamic = "force-dynamic";
 
-export default async function JobLocksAdminPage() {
-  const locks = await safeList("job_locks.list", () => listJobLocks());
-  const now = new Date();
-  const lockedCount = locks.value.filter((l) => l.status === "locked").length;
-  const staleCount = locks.value.filter((l) => {
-    const expiresAt = l.expiresAt as unknown as Date;
-    return (
-      l.status === "locked" && expiresAt instanceof Date && expiresAt < now
-    );
-  }).length;
-  const expiredCount = locks.value.filter((l) => l.status === "expired").length;
+const at = (d: unknown) => moment(new Date(d as Date).toISOString());
+
+export default async function JobLocksPage() {
+  const result = await safeList("job_locks.list", () => listJobLocks());
+  const now = Date.now();
+  const busy = result.value.filter((l) => l.status === "locked").map((l) => ({ ...l, stuck: new Date(l.expiresAt).getTime() < now }));
+  const stuck = busy.filter((l) => l.stuck);
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/jobs">Jobs</Link> / <span>Locks</span>
-          </div>
-          <h1>Job locks</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Each job runs once at a time. If one is stuck, release it here.
-          </p>
-        </div>
-        <div className="actions">
-          <ExpireStaleLocksButton />
-        </div>
-      </div>
-
-      {!locks.ok && (
-        <p className="rounded-md border border-warning/40 bg-warning-weak text-warning p-3 text-xs mb-[18px]">
-          {locks.error?.kind === "missing_relation"
-            ? "Migration pending — apply 0033_security_baseline_operational_hardening.sql."
-            : `Could not load locks: ${locks.error?.message}`}
-        </p>
+    <div className="work">
+      <JobHead on="/dashboard/jobs/locks" title="Stuck work" lead="Each job runs once at a time. If one stopped halfway, it holds its place until you free it." actions={stuck.length > 0 && <FreeOldLocksButton />} />
+      <QueryWarningCard result={result} tableName="job_locks" />
+      {busy.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="Nothing is stuck">
+          Everything that ran has finished and freed its place.
+        </WorkEmpty>
+      ) : (
+        <WorkCard title="Running or stuck" count={busy.length}>
+          <ul className="stays launch">
+            {busy.map((l) => (
+              <li key={l.id}>
+                <div className="who">
+                  <b>{jobName(l.jobKey)}</b>
+                </div>
+                <div className="said">
+                  {`Started ${at(l.lockedAt)}`}
+                  <small>{l.stuck ? `Should have finished by ${at(l.expiresAt)}` : `Has time until ${at(l.expiresAt)}`}</small>
+                </div>
+                <StateDot tone={l.stuck ? "danger" : "warn"}>{l.stuck ? "Stuck" : "Works now"}</StateDot>
+                <div className="acts">
+                  <FreeLockButton jobKey={l.jobKey} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
       )}
-
-      <div className="gs-kpis">
-        <Kpi label="Locks" value={String(locks.value.length)} sub="on file" />
-        <Kpi
-          label="Held"
-          value={String(lockedCount)}
-          tone={lockedCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Stale"
-          value={String(staleCount)}
-          tone={staleCount > 0 ? "warn" : undefined}
-        />
-        <Kpi label="Expired" value={String(expiredCount)} />
-      </div>
-
-      <Card padding="none" overflowHidden>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Job key</th>
-              <th scope="col">Status</th>
-              <th scope="col">Held by</th>
-              <th scope="col">Locked at</th>
-              <th scope="col">Expires</th>
-              <th scope="col">Released</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {locks.value.length === 0 ? (
-              <TableEmpty colSpan={7}>No locks recorded.</TableEmpty>
-            ) : (
-              locks.value.map((l) => {
-                const expiresAt = l.expiresAt as unknown as Date;
-                const stale =
-                  l.status === "locked" &&
-                  expiresAt instanceof Date &&
-                  expiresAt < now;
-                return (
-                  <tr key={l.id}>
-                    <td className="mono text-[11px]">{l.jobKey}</td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          l.status === "locked"
-                            ? stale
-                              ? "badge-warn"
-                              : "badge-info"
-                            : l.status === "expired"
-                              ? "badge-warn"
-                              : "badge-soft"
-                        }`}
-                      >
-                        {stale ? "stale" : humanize(l.status)}
-                      </span>
-                    </td>
-                    <td className="mono text-[11px] text-ink-4">
-                      {l.lockedBy}
-                    </td>
-                    <td className="mono text-[11px] text-ink-4">
-                      {(l.lockedAt as unknown as Date)
-                        ?.toISOString?.()
-                        .slice(0, 16)
-                        .replace("T", " ") ?? ""}
-                    </td>
-                    <td className="mono text-[11px] text-ink-4">
-                      {expiresAt instanceof Date
-                        ? showMoment(expiresAt)
-                        : ""}
-                    </td>
-                    <td className="mono text-[11px] text-ink-4">
-                      {l.releasedAt instanceof Date
-                        ? showMoment(l.releasedAt
-                            )
-                        : "—"}
-                    </td>
-                    <td>
-                      {l.status === "locked" && (
-                        <ForceReleaseLockButton jobKey={l.jobKey} />
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </Card>
-    </>
+    </div>
   );
 }

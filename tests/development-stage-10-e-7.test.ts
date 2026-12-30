@@ -97,7 +97,7 @@ const STRAGGLERS: Array<{
   },
   {
     path: "src/components/guest-stays/revoke-token-button.tsx",
-    primitive: "RevokeConfirmDialog",
+    primitive: "askText",
   },
   {
     path: "src/components/development/finance/cost-category-archive-button.tsx",
@@ -129,8 +129,8 @@ test("10.E.7: 6 stand-alone destructive buttons wrap their action in a confirm p
     );
     assert.match(
       src,
-      new RegExp(`<${s.primitive}\\b`),
-      `${s.path} must render <${s.primitive}>`,
+      new RegExp(`<${s.primitive}\\b|${s.primitive}\\(`),
+      `${s.path} must render or call ${s.primitive}`,
     );
     if (s.forbidden) {
       // Strip comments before checking — historical mentions of the

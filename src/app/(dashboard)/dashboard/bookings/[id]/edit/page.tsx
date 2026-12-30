@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { BookingForm } from "@/features/bookings/form";
 import { getBookingById, listBookings } from "@/features/bookings/services";
 import { listVillas } from "@/features/villas/services";
@@ -31,44 +31,37 @@ export default async function EditBookingPage({
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> /{" "}
-            <Link href={`/dashboard/bookings/${b.id}`}>{b.bookingCode}</Link> /{" "}
-            <span>Edit</span>
-          </div>
-          <h1>{`Edit · ${b.bookingCode}`}</h1>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: `/dashboard/bookings/${b.id}`, label: `Booking ${b.bookingCode}` }} title="Change the booking" lead="New dates are checked against the calendar when you save." />
       <DbStatusNotice />
-      <BookingForm
-        mode="edit"
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-        channels={channels.map((c) => ({ id: c.id, label: c.name, key: c.key }))}
-        guests={guests.map((g) => ({ id: g.id, label: g.fullName }))}
-        defaults={{
-          id: b.id,
-          villaId: b.villaId,
-          channelId: b.channelId,
-          guestId: b.guestId,
-          bookingCode: b.bookingCode,
-          sourceReference: b.sourceReference,
-          status: b.status,
-          checkIn: b.checkIn,
-          checkOut: b.checkOut,
-          adults: b.adults,
-          children: b.children,
-          currency: b.currency,
-          grossAmount: b.grossAmount,
-          cleaningFeeAmount: b.cleaningFeeAmount,
-          channelFeeAmount: b.channelFeeAmount,
-          paymentFeeAmount: b.paymentFeeAmount,
-          notes: b.notes,
-        }}
-        cancelHref={`/dashboard/bookings/${b.id}`}
-      />
+      <div className="sheet-form">
+        <BookingForm
+          mode="edit"
+          villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
+          channels={channels.map((c) => ({ id: c.id, label: c.name, key: c.key }))}
+          guests={guests.map((g) => ({ id: g.id, label: g.fullName }))}
+          defaults={{
+            id: b.id,
+            villaId: b.villaId,
+            channelId: b.channelId,
+            guestId: b.guestId,
+            bookingCode: b.bookingCode,
+            sourceReference: b.sourceReference,
+            status: b.status,
+            checkIn: b.checkIn,
+            checkOut: b.checkOut,
+            adults: b.adults,
+            children: b.children,
+            currency: b.currency,
+            grossAmount: b.grossAmount,
+            cleaningFeeAmount: b.cleaningFeeAmount,
+            channelFeeAmount: b.channelFeeAmount,
+            paymentFeeAmount: b.paymentFeeAmount,
+            notes: b.notes,
+          }}
+          cancelHref={`/dashboard/bookings/${b.id}`}
+        />
+      </div>
     </div>
   );
 }

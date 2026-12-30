@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { SectionHeading } from "@/components/dashboard/primitives";
+import { WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { EmptyState } from "@/components/ui/empty-state";
 import { listProjects } from "@/features/projects/services";
 import { VillaForm } from "./form";
 
@@ -17,29 +16,29 @@ export default async function NewVillaPage({
   const projects = await listProjects();
 
   return (
-    <div className="flex flex-col gap-8">
-      <SectionHeading
-        eyebrow="Portfolio · villas · new"
-        title="New villa"
-        subtitle="Create a new villa unit. The unit code must be unique inside the project."
-      />
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/villas", label: "Villas" }} title="New villa" lead="The number has to be different from the other villas of the same project." />
       <DbStatusNotice />
       {projects.length === 0 ? (
-        <EmptyState
+        <WorkEmpty
+          photo="project-aerial"
           title="Add a project first"
-          description="Every villa is created under a project. Create your first project, then come back to register villas under it."
-          action={
-            <Link href="/dashboard/projects/new" className="btn btn-primary btn-sm">
-              Create a project
+          actions={
+            <Link href="/dashboard/projects/new" className="btn btn-primary">
+              New project
             </Link>
           }
-        />
+        >
+          A project is a complex, and every villa belongs to one. Make the project, then come back here.
+        </WorkEmpty>
       ) : (
-        <VillaForm
-          mode="create"
-          projects={projects.map((p) => ({ id: p.id, name: p.name }))}
-          defaultProjectId={project}
-        />
+        <div className="sheet-form">
+          <VillaForm
+            mode="create"
+            projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+            defaultProjectId={project}
+          />
+        </div>
       )}
     </div>
   );

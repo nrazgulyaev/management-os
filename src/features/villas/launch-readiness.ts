@@ -180,19 +180,19 @@ export async function villaLaunchReadiness(organizationId: string, villaId: stri
     },
     {
       key: "listing",
-      title: "Listing card",
+      title: "Text for the platforms",
       mandatory: true,
       done: missing.length === 0,
       detail: missing.length === 0 ? "Title, description, guests and photos are filled in." : `Missing: ${missing.join(", ")}.`,
-      links: [{ href: `/dashboard/villas/${villaId}/listing`, label: "Edit the listing card" }],
+      links: [{ href: `/dashboard/villas/${villaId}/listing`, label: "Write the text" }],
     },
     {
       key: "channels",
       title: "Channels",
       mandatory: true,
       done: chosen > 0,
-      detail: chosen > 0 ? `${chosen} ${chosen === 1 ? "platform listing" : "platform listings"} chosen.` : "No platform listing is chosen yet.",
-      links: [{ href: "/dashboard/channels", label: "Open channels" }],
+      detail: chosen > 0 ? `${chosen} ${chosen === 1 ? "platform listing" : "platform listings"} chosen.` : "The villa is not on any platform yet.",
+      links: [{ href: "/dashboard/channels", label: "Open platforms" }],
     },
   ];
 

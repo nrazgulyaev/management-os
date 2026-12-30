@@ -1,124 +1,82 @@
 "use client";
 
-/**
- * Stage 7.F.C.1 — Payment processor connection form.
- *
- * Xendit (Indonesia: QRIS / e-wallets / Virtual Accounts) and Stripe
- * fire real API calls today; Wise Payments / PayPal / Manual default to
- * DryRun until each provider's implementation lands. The form still
- * saves credentials so the implementation slots in transparently when
- * ready.
- */
-
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  createPaymentConnectionAction,
-  testPaymentConnectionAction,
-  type CreatePaymentConnectionInput,
-} from "@/lib/payment-processors/connection-actions";
+import { Choice, Problem, Row } from "@/components/finance/finance-form";
+import { createPaymentConnectionAction, testPaymentConnectionAction, type CreatePaymentConnectionInput } from "@/lib/payment-processors/connection-actions";
 
 type ProviderKey = CreatePaymentConnectionInput["provider"];
+type FieldDef = { name: string; label: string; hint?: string; example?: string; secret?: boolean; optional?: boolean };
 
-const PROVIDER_OPTIONS: Array<{
-  key: ProviderKey;
-  label: string;
-  description: string;
-}> = [
-  {
-    key: "xendit",
+const NAME: FieldDef = { name: "accountName", label: "Name for yourself", example: "Main account in rupiah" };
+
+const PROVIDERS: Record<ProviderKey, { label: string; says: string; fields: FieldDef[] }> = {
+  xendit: {
     label: "Xendit",
-    description:
-      "Indonesia rails — QRIS, e-wallets, bank virtual accounts via hosted invoice (live API today)",
+    says: "For Indonesia: QRIS, local wallets and bank accounts.",
+    fields: [
+      NAME,
+      { name: "secretKey", label: "Secret key", example: "xnd_production_…", secret: true, hint: "In Xendit: Settings, API keys. A test key starts with xnd_development_." },
+      { name: "callbackToken", label: "Token that proves the news is from Xendit", secret: true, hint: "In Xendit: Settings, Webhooks." },
+    ],
   },
-  {
-    key: "stripe",
+  stripe: {
     label: "Stripe",
-    description: "Card payments + refunds + payouts (live API today)",
+    says: "Bank cards from all countries.",
+    fields: [
+      NAME,
+      { name: "secretKey", label: "Secret key", example: "sk_live_…", secret: true },
+      { name: "publishableKey", label: "Publishable key", example: "pk_live_…" },
+      { name: "webhookSecret", label: "Secret for the news", example: "whsec_…", secret: true },
+      { name: "accountId", label: "Account number", example: "acct_…", optional: true },
+    ],
   },
-  {
-    key: "wise_payments",
-    label: "Wise Payments",
-    description: "International transfers (test mode for now)",
+  wise_payments: {
+    label: "Wise",
+    says: "Transfers between countries. Saved for later, it does not take money yet.",
+    fields: [NAME, { name: "apiToken", label: "API token", secret: true }, { name: "profileId", label: "Profile number" }, { name: "webhookPublicKey", label: "Public key for the news", optional: true }],
   },
-  {
-    key: "paypal",
+  paypal: {
     label: "PayPal",
-    description: "Cards and wallets (test mode for now)",
+    says: "Cards and PayPal wallets. Saved for later, it does not take money yet.",
+    fields: [NAME, { name: "clientId", label: "Client ID" }, { name: "clientSecret", label: "Client secret", secret: true }, { name: "webhookId", label: "Number of the webhook", optional: true }],
   },
-  {
-    key: "manual",
-    label: "Manual",
-    description: "Hand-entered payment rail (cash, bank wire, custom)",
+  manual: {
+    label: "By hand",
+    says: "Cash or a bank transfer that you mark as paid yourself.",
+    fields: [NAME, { name: "label", label: "How people pay", example: "Transfer to our BCA account" }],
   },
-];
+};
 
-interface FormProps {
-  organizationId: string;
-}
-
-export function ConnectPaymentForm({ organizationId }: FormProps) {
+export function ConnectPaymentForm({ organizationId }: { organizationId: string }) {
   const router = useRouter();
-  const [provider, setProvider] = useState<ProviderKey>("xendit");
+  const [key, setKey] = useState<ProviderKey>("xendit");
+  const [mode, setMode] = useState<"live" | "test">("live");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [statusTone, setStatusTone] = useState<"ok" | "warn" | "err">("ok");
+  const [said, setSaid] = useState<string | null>(null);
+  const one = PROVIDERS[key];
 
   function handleSubmit(formData: FormData) {
     setError(null);
-    setStatusMsg(null);
-    setStatusTone("ok");
-    const data = buildPayload(provider, formData);
-    if (!data) {
-      setError("Form data invalid.");
-      return;
-    }
+    setSaid(null);
+    formData.set("mode", mode);
+    const data = buildPayload(key, formData);
+    if (!data) return setError("Fill in all the fields.");
     startTransition(async () => {
       // A thrown action (no permission, server fault) has to say so too.
       const failed = "Nothing was saved. Check that your role may add payment accounts, then try again.";
-      const result = await createPaymentConnectionAction({
-        organizationId,
-        data,
-      }).catch(() => ({ ok: false as const, error: failed }));
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setStatusMsg("Connection saved. Running test…");
-      const test = await testPaymentConnectionAction({
-        connectionId: result.connectionId,
-      }).catch(() => ({ ok: false as const, error: "The provider could not be reached. Run the test again." }));
+      const result = await createPaymentConnectionAction({ organizationId, data }).catch(() => ({ ok: false as const, error: failed }));
+      if (!result.ok) return setError(result.error);
+      setSaid("Saved. Checking the keys…");
+      const test = await testPaymentConnectionAction({ connectionId: result.connectionId }).catch(() => ({ ok: false as const, error: "The account did not answer. Check it again on its page." }));
       if (test.ok && !test.connected && test.mode !== "dry_run") {
         // Stay here: the fields are kept, so the keys can be fixed and sent again.
-        setError(String(test.details?.error ?? "Saved, but the test failed. Check the keys and send them again."));
-        setStatusMsg(null);
-        return;
+        setSaid(null);
+        return setError(String(test.details?.error ?? "Saved, but the keys do not work. Check them and send again."));
       }
-      if (test.ok) {
-        setStatusMsg(
-          test.mode === "dry_run"
-            ? "Saved in dry-run mode — no live provider is wired, so nothing will actually charge. Add live credentials to transact."
-            : test.connected
-              ? "Connection verified ✓ — redirecting…"
-              : "Connection saved but test returned negative.",
-        );
-        setStatusTone(
-          test.mode === "dry_run"
-            ? "warn"
-            : test.connected
-              ? "ok"
-              : "warn",
-        );
-      } else {
-        setStatusMsg(`Saved but test failed: ${test.error}`);
-        setStatusTone("err");
-      }
-      setTimeout(() => {
-        router.push(
-          `/dashboard/payments/providers/${result.connectionId}`,
-        );
-      }, 1000);
+      setSaid(!test.ok ? `Saved, but the check failed: ${test.error}` : test.mode === "dry_run" ? "Saved. This service does not take money here yet." : "It works. Opening the account…");
+      setTimeout(() => router.push(`/dashboard/payments/providers/${result.connectionId}`), 1200);
     });
   }
 
@@ -129,253 +87,42 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
         e.preventDefault();
         handleSubmit(new FormData(e.currentTarget));
       }}
-      className="space-y-6 max-w-2xl"
     >
-      <div>
-        <label className="block text-sm font-medium mb-1">Provider</label>
-        <select
-          value={provider}
-          onChange={(e) => {
-            setProvider(e.target.value as ProviderKey);
-            setError(null);
-            setStatusMsg(null);
-          }}
-          disabled={pending}
-          className="w-full rounded border border-line-strong px-3 py-2 bg-white"
-        >
-          {PROVIDER_OPTIONS.map((p) => (
-            <option key={p.key} value={p.key}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-ink-tertiary mt-1">
-          {PROVIDER_OPTIONS.find((p) => p.key === provider)?.description}
-        </p>
-      </div>
-
-      <ProviderFields provider={provider} pending={pending} />
-
-      {error && (
-        <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
-          {error}
-        </div>
-      )}
-      {statusMsg && (
-        <div
-          className={`rounded border px-3 py-2 text-sm ${
-            statusTone === "err"
-              ? "border-danger/30 bg-danger-weak text-danger"
-              : statusTone === "warn"
-                ? "border-warning/30 bg-warning-weak text-warning"
-                : "border-success/30 bg-success-weak text-success"
-          }`}
-        >
-          {statusMsg}
-        </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="px-4 py-2 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
-      >
-        {pending ? "Saving…" : "Connect"}
-      </button>
-    </form>
-  );
-}
-
-function ProviderFields({
-  provider,
-  pending,
-}: {
-  provider: ProviderKey;
-  pending: boolean;
-}) {
-  switch (provider) {
-    case "xendit":
-      return (
-        <fieldset disabled={pending} className="space-y-3">
-          <Field
-            name="accountName"
-            label="Account label"
-            placeholder="Xendit — Bali ops (IDR)"
-          />
-          <Field
-            name="secretKey"
-            label="Secret API key"
-            type="password"
-            placeholder="xnd_development_… or xnd_production_…"
-          />
-          <Field
-            name="callbackToken"
-            label="Callback verification token"
-            type="password"
-            placeholder="In Xendit: Settings → Webhooks"
-          />
-          <Select
-            name="mode"
-            label="Mode"
-            options={[
-              { v: "live", l: "Live (xnd_production_…)" },
-              { v: "test", l: "Test (xnd_development_…)" },
-            ]}
-          />
-          <p className="text-xs text-ink-tertiary">
-            After connecting, enter this address in Xendit for invoice events:{" "}
-            <code>/api/webhooks/xendit</code> on this domain. Inbound
-            callbacks are verified against the token above.
-          </p>
-        </fieldset>
-      );
-    case "stripe":
-      return (
-        <fieldset disabled={pending} className="space-y-3">
-          <Field
-            name="accountName"
-            label="Account label"
-            placeholder="Stripe — main GBP account"
-          />
-          <Field
-            name="secretKey"
-            label="Secret key"
-            type="password"
-            placeholder="sk_test_… or sk_live_…"
-          />
-          <Field
-            name="publishableKey"
-            label="Publishable key"
-            placeholder="pk_test_… or pk_live_…"
-          />
-          <Field
-            name="webhookSecret"
-            label="Signing secret"
-            type="password"
-            placeholder="whsec_…"
-          />
-          <Field
-            name="accountId"
-            label="Connect account ID (optional)"
-            placeholder="acct_…"
-            optional
-          />
-          <Select
-            name="mode"
-            label="Mode"
-            options={[
-              { v: "live", l: "Live" },
-              { v: "test", l: "Test" },
-            ]}
-          />
-        </fieldset>
-      );
-    case "wise_payments":
-      return (
-        <fieldset disabled={pending} className="space-y-3">
-          <Field name="accountName" label="Account label" />
-          <Field name="apiToken" label="API token" type="password" />
-          <Field name="profileId" label="Profile ID" />
-          <Field
-            name="webhookPublicKey"
-            label="Public key for events (optional)"
-            optional
-          />
-          <Select
-            name="mode"
-            label="Mode"
-            options={[
-              { v: "live", l: "Live" },
-              { v: "test", l: "Sandbox" },
-            ]}
-          />
-        </fieldset>
-      );
-    case "paypal":
-      return (
-        <fieldset disabled={pending} className="space-y-3">
-          <Field name="accountName" label="Account label" />
-          <Field name="clientId" label="Client ID" />
-          <Field name="clientSecret" label="Client secret" type="password" />
-          <Field
-            name="webhookId"
-            label="Event link ID (optional)"
-            optional
-          />
-          <Select
-            name="mode"
-            label="Mode"
-            options={[
-              { v: "live", l: "Live" },
-              { v: "test", l: "Sandbox" },
-            ]}
-          />
-        </fieldset>
-      );
-    case "manual":
-      return (
-        <fieldset disabled={pending} className="space-y-3">
-          <Field name="accountName" label="Account label" />
-          <Field name="label" label="Description" />
-        </fieldset>
-      );
-  }
-}
-
-function Field({
-  name,
-  label,
-  type = "text",
-  placeholder,
-  optional = false,
-}: {
-  name: string;
-  label: string;
-  type?: "text" | "password";
-  placeholder?: string;
-  optional?: boolean;
-}) {
-  return (
-    <div>
-      <label className="block text-sm font-medium mb-1">
-        {label}
-        {!optional && <span className="text-danger"> *</span>}
-      </label>
-      <input
-        name={name}
-        type={type}
-        required={!optional}
-        placeholder={placeholder}
-        className="w-full rounded border border-line-strong px-3 py-2 font-mono text-sm"
-      />
-    </div>
-  );
-}
-
-function Select({
-  name,
-  label,
-  options,
-}: {
-  name: string;
-  label: string;
-  options: Array<{ v: string; l: string }>;
-}) {
-  return (
-    <div>
-      <label className="block text-sm font-medium mb-1">{label}</label>
-      <select
-        name={name}
-        required
-        className="w-full rounded border border-line-strong px-3 py-2 bg-white text-sm"
-      >
-        {options.map((o) => (
-          <option key={o.v} value={o.v}>
-            {o.l}
-          </option>
+      <div className="pay-pick" role="radiogroup" aria-label="Service">
+        {(Object.keys(PROVIDERS) as ProviderKey[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={k === key}
+            disabled={pending}
+            onClick={() => {
+              setKey(k);
+              setError(null);
+              setSaid(null);
+            }}
+          >
+            {PROVIDERS[k].label}
+          </button>
         ))}
-      </select>
-    </div>
+      </div>
+      <p className="pay-says">{one.says}</p>
+      <fieldset className="fin-form" disabled={pending} key={key}>
+        {one.fields.map((f) => (
+          <Row key={f.name} label={f.optional ? `${f.label}, if you have one` : f.label} hint={f.hint}>
+            <input name={f.name} type={f.secret ? "password" : "text"} autoComplete="off" required={!f.optional} placeholder={f.example} />
+          </Row>
+        ))}
+        {key !== "manual" && <Choice label="What it is for" name="mode" value={mode} options={{ live: "Real money", test: "Test payments" }} onChange={setMode} />}
+      </fieldset>
+      <Problem>{error}</Problem>
+      <div className="chat-press handed-acts">
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Saving…" : "Connect"}
+        </button>
+        {said && <span role="status">{said}</span>}
+      </div>
+    </form>
   );
 }
 

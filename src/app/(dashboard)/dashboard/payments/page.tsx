@@ -1,204 +1,141 @@
-import { humanize } from "@/lib/display";
+import { eq } from "drizzle-orm";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { safeQuery } from "@/lib/development/safe-query";
-import {
-  getDepositMetrics,
-  listPaymentProviderAccounts,
-  listPaymentWebhookEvents,
-} from "@/features/direct-booking/deposits";
-import { requireOrgId } from "@/features/auth/require-org";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { SettingsRowActions } from "@/components/dashboard/settings/settings-row-actions";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { moment } from "@/components/integrations/calendar-link-rows";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { EventRows } from "@/components/payments/event-rows";
+import { ACCOUNT_STATE, provider } from "@/components/payments/words";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDepositMetrics, listPaymentProviderAccounts, listPaymentWebhookEvents } from "@/features/direct-booking/deposits";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { getDb } from "@/lib/db/client";
+import { paymentProcessorConnections } from "@/lib/db/schema/payment-processors";
+import { safeQuery } from "@/lib/development/safe-query";
+import { formatMoneyMinor } from "@/lib/money";
 
 export const metadata = { title: "Payments" };
 export const dynamic = "force-dynamic";
 
-const PROVIDER_TONE: Record<string, "success" | "warning" | "neutral"> = {
-  active: "success",
-  paused: "warning",
-  archived: "neutral",
-};
-
-const WEBHOOK_TONE: Record<
-  string,
-  "info" | "success" | "warning" | "neutral" | "danger"
-> = {
-  received: "info",
-  processed: "success",
-  ignored: "neutral",
-  failed: "danger",
-};
-
-function money(minor: bigint, currency: string | null): string {
-  const whole = minor / 100n;
-  const frac = (minor < 0n ? -minor : minor) % 100n;
-  return `${whole}.${String(frac).padStart(2, "0")} ${currency ?? ""}`.trim();
-}
-
-function fmtTime(d: Date | string): string {
-  return new Date(d).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
-export default async function PaymentsHub() {
+export default async function PaymentsPage() {
   const { allowed } = await requireCabinetAccess("finance");
   if (!allowed) return <CabinetGate cabinet="Payments" />;
   const organizationId = await requireOrgId();
-  const [m, providers, webhooks] = await Promise.all([
+  const db = getDb();
+  const [m, accounts, older, events] = await Promise.all([
     getDepositMetrics(organizationId),
     safeQuery(
-      "payments.listProviderAccounts",
-      listPaymentProviderAccounts(organizationId),
-      [] as Awaited<ReturnType<typeof listPaymentProviderAccounts>>,
+      "payments.connections",
+      db
+        ? db
+            .select({
+              id: paymentProcessorConnections.id,
+              provider: paymentProcessorConnections.provider,
+              name: paymentProcessorConnections.accountName,
+              externalId: paymentProcessorConnections.externalAccountId,
+              mode: paymentProcessorConnections.mode,
+              status: paymentProcessorConnections.status,
+              payments: paymentProcessorConnections.totalPaymentsProcessed,
+              lastEventAt: paymentProcessorConnections.lastEventAt,
+            })
+            .from(paymentProcessorConnections)
+            .where(eq(paymentProcessorConnections.organizationId, organizationId))
+        : Promise.resolve([]),
+      [],
     ),
-    safeQuery(
-      "payments.listWebhookEvents",
-      listPaymentWebhookEvents({ limit: 10, organizationId }),
-      [] as Awaited<ReturnType<typeof listPaymentWebhookEvents>>,
-    ),
+    safeQuery("payments.listProviderAccounts", listPaymentProviderAccounts(organizationId), []),
+    safeQuery("payments.listWebhookEvents", listPaymentWebhookEvents({ limit: 8, organizationId }), []),
   ]);
+  const [first, ...others] = m.collected;
+  const paid = m.paid + m.manuallyMarkedPaid;
+  const add = (
+    <Link href="/dashboard/payments/providers/new" className="btn btn-primary">
+      Connect an account
+    </Link>
+  );
 
   return (
-    <>
-      <SectionHeading
-        eyebrow="Payments"
-        title="Payments"
-        subtitle="Payment providers and the events they send. Today deposits are confirmed by hand before a booking is created."
-        actions={
-          <>
-            <Link
-              href="/dashboard/payments/webhooks"
-              className="btn btn-secondary btn-sm"
-            >
-              Payment events
-            </Link>
-            <Link
-              href="/dashboard/payments/providers/new"
-              className="btn btn-accent btn-sm"
-            >
-              Add connection
-            </Link>
-          </>
-        }
-      />
-
-      <div className="dist-kpis">
-        <Kpi label="Pending deposits" value={String(m.pending)} sub="awaiting payment" />
-        <Kpi
-          label="Paid"
-          value={String(m.paid)}
-          sub="incl. manual"
-          tone={m.paid > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Collected"
-          value={m.collected.map((c) => money(c.minor, c.currency)).join(" + ") || money(0n, null)}
-          sub="paid, less money returned"
-          tone="gold"
-        />
-        <Kpi
-          label="Failed / expired"
-          value={String(m.failed)}
-          sub={m.failed > 0 ? "needs review" : "none"}
-          tone={m.failed > 0 ? "warn" : undefined}
-        />
-      </div>
-
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/finance", label: "Finance" }} title="Payments" lead="Prepayments of guests, and the accounts that take money online." actions={accounts.length > 0 && add} />
       <DbStatusNotice />
-
-      <div className="dist-2col mt-[18px]">
-        {/* Webhook envelopes */}
-        <Card padding="none" overflowHidden>
-          <div className="dist-card-h px-5 pt-[18px]">
-            <h3>Payment events</h3>
-            <span className="meta">Most recent</span>
-          </div>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Event</th>
-                <th scope="col">Provider</th>
-                <th scope="col">External ID</th>
-                <th scope="col">Received</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {webhooks.length === 0 ? (
-                <TableEmpty colSpan={5}>No payment events yet. Connected providers send them here.</TableEmpty>
-              ) : (
-                webhooks.map((e) => (
-                  <tr key={e.id}>
-                    <td className="mono text-[12px]">{humanize(e.eventType)}</td>
-                    <td className="mono text-[12px]">{e.providerKey}</td>
-                    <td className="mono text-[11px] text-ink-3">{e.externalEventId ?? "—"}</td>
-                    <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                      {fmtTime(e.createdAt)}
-                    </td>
-                    <td>
-                      <Badge tone={WEBHOOK_TONE[e.status] ?? "neutral"}>{humanize(e.status)}</Badge>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </Card>
-
-        {/* Providers */}
-        <Card padding="default">
-          <div className="dist-card-h">
-            <h3>Providers</h3>
-            <Link
-              href="/dashboard/payments/providers"
-              className="meta hover:text-ink"
-            >
-              Manage
+      <FigureStrip
+        lead={{
+          label: "Prepayments received",
+          value: first ? formatMoneyMinor(first.minor, first.currency) : "Nothing yet",
+          sub: others.length ? `and ${others.map((c) => formatMoneyMinor(c.minor, c.currency)).join(", ")}` : first ? "without the money given back" : "the first one appears here",
+        }}
+        rest={[
+          { label: "Paid", value: paid, sub: m.manuallyMarkedPaid ? `${m.manuallyMarkedPaid} marked by hand` : paid === 1 ? "prepayment" : "prepayments" },
+          { label: "Waiting for the guest", value: m.pending, tone: m.pending ? "warn" : undefined },
+          { label: "Did not work or ran out", value: m.failed, tone: m.failed ? "danger" : undefined },
+        ]}
+      />
+      {accounts.length + older.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="No account takes money online" actions={add}>
+          Connect Xendit or Stripe, and guests can pay by card or by a local wallet. Until then, mark payments by hand in the booking.
+        </WorkEmpty>
+      ) : (
+        <WorkCard title="Accounts" count={accounts.length + older.length}>
+          <ul className="stays launch">
+            {accounts.map((c) => {
+              const state = ACCOUNT_STATE[c.status] ?? ACCOUNT_STATE.pending!;
+              return (
+                <li key={c.id}>
+                  <div className="who">
+                    <Link href={`/dashboard/payments/providers/${c.id}`}>{provider(c.provider)}</Link>
+                    <small>{c.name ?? c.externalId}</small>
+                  </div>
+                  <div className="said">
+                    {c.mode === "live" ? "Real money" : "Test payments only"}
+                    <small>{c.lastEventAt ? `${c.payments} ${c.payments === 1 ? "payment" : "payments"}, the last news ${moment(c.lastEventAt.toISOString())}` : "No payments yet"}</small>
+                  </div>
+                  <StateDot tone={state.tone}>{state.label}</StateDot>
+                  <div className="acts">
+                    <SettingsRowActions kind="payment_connection" row={{ id: c.id, displayName: c.name ?? provider(c.provider), detailHref: `/dashboard/payments/providers/${c.id}`, values: {} }} />
+                  </div>
+                </li>
+              );
+            })}
+            {older.map((p) => {
+              const state = ACCOUNT_STATE[p.status] ?? ACCOUNT_STATE.pending!;
+              return (
+                <li key={p.id}>
+                  <div className="who">
+                    <b>{p.displayName}</b>
+                    <small>{provider(p.providerKey)}</small>
+                  </div>
+                  <div className="said">
+                    {p.mode === "live" ? "Real money" : "Test payments only"}
+                    <small>{["Old way of connecting", p.supportedCurrencies?.join(", ")].filter(Boolean).join(", ")}</small>
+                  </div>
+                  <StateDot tone={state.tone}>{state.label}</StateDot>
+                  <div className="acts" />
+                </li>
+              );
+            })}
+          </ul>
+        </WorkCard>
+      )}
+      {events.length > 0 && (
+        <WorkCard
+          title="Last news from the accounts"
+          aside={
+            <Link className="btn btn-ghost" href="/dashboard/payments/webhooks">
+              All news
             </Link>
-          </div>
-          {providers.length === 0 ? (
-            <p className="text-[13px] text-ink-3 mt-0">
-              No providers yet. Connect Stripe or Xendit, or record payments by hand.
-            </p>
-          ) : (
-            <div className="dist-prov-list">
-              {providers.map((p) => (
-                <div key={p.id} className="dist-prov">
-                  <span className="dist-prov-logo">
-                    {p.providerKey.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="dist-prov-body">
-                    <span className="dist-prov-name">{p.displayName}</span>
-                    <span className="dist-prov-sub">
-                      {p.status === "active" ? "Active" : humanize(p.status)} ·{" "}
-                      {humanize(p.mode)}
-                    </span>
-                  </span>
-                  <Badge tone={PROVIDER_TONE[p.status] ?? "neutral"}>
-                    {p.status === "active" ? "On" : "Off"}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <p className="text-[11px] text-ink-4 mt-6 max-w-[720px]">
-        Private credentials live in <code>config_private_encrypted</code> and
-        never surface in any UI. Public config is in{" "}
-        <code>config_public_json</code>. Repeats are skipped by{" "}
-        <code>UNIQUE (provider_key, external_event_id)</code>.
-      </p>
-    </>
+          }
+        >
+          <EventRows events={events} />
+        </WorkCard>
+      )}
+      <WorkLinks
+        label="Next to it"
+        links={[
+          { href: "/dashboard/direct-bookings/deposits", label: "Prepayments one by one" },
+          { href: "/dashboard/finance", label: "Finance" },
+        ]}
+      />
+    </div>
   );
 }

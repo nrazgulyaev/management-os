@@ -1,175 +1,110 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { SectionHeading, Card, Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listOwners, listOwnershipShares } from "@/features/owners/services";
-import { listProjects } from "@/features/projects/services";
-import { listVillas } from "@/features/villas/services";
-import { computeShareTotals } from "@/features/shares/totals";
 import { OwnersRowActions } from "@/components/dashboard/owners/owners-row-actions";
-import { ShareAddButton } from "@/components/shares/share-add-button";
-import { NoItemsYet } from "@/components/ui/primitives";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { FigureStrip, VillaThumb, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { ShareAddButton } from "@/components/shares/share-add-button";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listOwners, listOwnershipShares, type OwnershipShareRow } from "@/features/owners/services";
+import { listProjects } from "@/features/projects/services";
+import { computeShareTotals } from "@/features/shares/totals";
+import { listVillas } from "@/features/villas/services";
+import { stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Ownership shares" };
+export const metadata = { title: "Shares in the villas" };
 export const dynamic = "force-dynamic";
+
+const percent = (n: number) => `${Number(n.toFixed(2))}%`;
+const keyOf = (s: OwnershipShareRow) => (s.villaId ? `villa:${s.villaId}` : `pool:${s.projectId}`);
+const day = (iso: string) => `${stayDay(iso)} ${iso.slice(0, 4)}`;
 
 export default async function SharesPage() {
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Ownership shares" />;
-  const [shares, owners, projects, villas] = await Promise.all([
-    listOwnershipShares(),
-    listOwners(),
-    listProjects(),
-    listVillas(),
-  ]);
+  const [shares, owners, projects, villas] = await Promise.all([listOwnershipShares(), listOwners(), listProjects(), listVillas()]);
   const totals = computeShareTotals(shares);
-  const issues = totals.filter((t) => t.exceedsHundred || t.underAllocated);
-  const fullyAllocated = totals.filter((t) => !t.exceedsHundred && !t.underAllocated).length;
-  const overCount = totals.filter((t) => t.exceedsHundred).length;
-  const underCount = totals.filter((t) => t.underAllocated).length;
-  const source = shares[0]?.source ?? "mock";
-  const ownerOpts = owners.map((o) => ({ id: o.id, label: o.displayName }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }));
+  const totalOf = new Map(totals.map((t) => [`${t.scope}:${t.scopeId}`, t]));
+  const wrong = totals.filter((t) => t.exceedsHundred || t.underAllocated).length;
+  const groups = [...new Set(shares.map(keyOf))]
+    .map((key) => {
+      const rows = shares.filter((s) => keyOf(s) === key).sort((a, b) => Number(b.status === "active") - Number(a.status === "active") || b.sharePercent - a.sharePercent);
+      const villa = villas.find((v) => v.id === rows[0]!.villaId);
+      return { key, rows, villa, total: totalOf.get(key), name: villa ? villa.name || villa.unitCode : (rows[0]!.villaCode ?? rows[0]!.projectName ?? "Pool") };
+    })
+    .sort((a, b) => Number(Boolean(b.total && (b.total.exceedsHundred || b.total.underAllocated))) - Number(Boolean(a.total && (a.total.exceedsHundred || a.total.underAllocated))) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const photos = await getVillaHeroUrls(groups.flatMap((g) => g.villa?.id ?? [])).catch(() => ({}) as Record<string, string>);
+  const without = villas.filter((v) => v.status !== "archived" && !shares.some((s) => s.status === "active" && (s.villaId === v.id || (!s.villaId && s.projectId === v.projectId)))).length;
+  const add = (
+    <ShareAddButton owners={owners.map((o) => ({ id: o.id, label: o.displayName }))} projects={projects.map((p) => ({ id: p.id, label: p.name }))} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))} />
+  );
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        eyebrow="Portfolio · ownership shares"
-        title="Ownership shares"
-        subtitle="Active shares per villa or per project pool must total exactly 100%. Anything over- or under-allocated is flagged before it reaches an owner statement."
-        actions={
-          <div className="flex items-center gap-2">
-            <SourceBadge source={source} />
-            <ShareAddButton owners={ownerOpts} projects={projectOpts} villas={villaOpts} />
-          </div>
-        }
-      />
-
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/owners", label: "Owners" }} title="Shares in the villas" lead="Who owns which part. All shares of one villa together make 100%, and statements divide the income by them." actions={shares.length > 0 && add} />
       <DbStatusNotice />
-
-      <section className="flex flex-col gap-[22px]">
-        <div className="pf-kpis">
-          <Kpi label="Share groups" value={totals.length} sub="villas + pools" />
-          <Kpi tone="success" label="Fully allocated" value={fullyAllocated} sub="= 100%" />
-          <Kpi tone="danger" label="Over 100%" value={overCount} sub="needs review" />
-          <Kpi tone="warn" label="Under-allocated" value={underCount} sub="owner missing?" />
-        </div>
-
-        {issues.length > 0 && (
-          <div className="flex flex-col gap-[18px]">
-            <div className="pf-card-h">
-              <h3 className="!text-[16px]">Groups needing review</h3>
-              <span className="meta">
-                {issues.length} OF {totals.length}
-              </span>
-            </div>
-            <div className="pf-alloc">
-              {issues.map((t) => {
-                const variant = t.exceedsHundred ? "bad" : "warn";
-                const width = Math.min(100, t.totalPercent);
-                const message = t.exceedsHundred
-                  ? "Exceeds 100% — needs review"
-                  : "Under-allocated — owner missing?";
-                return (
-                  <div key={`${t.scope}:${t.scopeId}`} className={`pf-acard ${variant}`}>
-                    <div className="top">
-                      <span className="sub">{t.scopeLabel}</span>
-                      <span className="pct">{t.totalPercent.toFixed(1)}%</span>
+      {shares.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="No shares yet" actions={add}>
+          Write down who owns each villa. Without it we cannot divide the income between the owners.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Villas divided in full", value: `${totals.length - wrong} of ${totals.length}`, share: totals.length ? (totals.length - wrong) / totals.length : 0, sub: wrong ? "the rest do not make 100%" : "every one makes 100%" }}
+            rest={[
+              { label: "Need a look", value: wrong, sub: wrong ? "fix before the next statement" : "nothing to fix", tone: wrong ? "danger" : undefined },
+              { label: "Villas without an owner", value: without, sub: without ? "add who owns them" : "none", tone: without ? "warn" : undefined },
+              { label: "Owners with a share", value: new Set(shares.filter((s) => s.status === "active").map((s) => s.ownerId)).size },
+            ]}
+          />
+          <ul className="shares">
+            {groups.map((g) => {
+              const total = g.total?.totalPercent ?? 0;
+              const bad = g.total?.exceedsHundred || g.total?.underAllocated || undefined;
+              return (
+                <li key={g.key} className="work-card">
+                  <header>
+                    <VillaThumb url={g.villa ? photos[g.villa.id] : undefined} code={g.villa?.unitCode ?? null} />
+                    <div>
+                      <h2>{g.name}</h2>
+                      <small>{g.villa ? g.villa.projectName : "Shared pool of the project"}</small>
                     </div>
-                    <div className="bar">
-                      <i style={{ width: `${width}%` }} />
-                    </div>
-                    <div className="msg">{message}</div>
+                    <b data-wrong={bad}>{percent(total)}</b>
+                  </header>
+                  <div className="split" data-wrong={bad} aria-hidden>
+                    {g.rows
+                      .filter((s) => s.status === "active")
+                      .map((s) => (
+                        <i key={s.id} style={{ width: `${(s.sharePercent / Math.max(100, total)) * 100}%` }} />
+                      ))}
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <Card padding="lg">
-          <div className="pf-card-h">
-            <h3>All allocations</h3>
-            <span className="meta">Active and scheduled</span>
-          </div>
-
-          {shares.length === 0 ? (
-            <NoItemsYet
-              entityLabel="ownership shares"
-              description="Allocate ownership across villas and pools. Active shares per villa or per project must total 100%."
-              addHref="/dashboard/shares/new"
-              addLabel="New share"
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Owner</th>
-                    <th>Subject</th>
-                    <th>Model</th>
-                    <th>Effective</th>
-                    <th>Status</th>
-                    <th className="num">Share %</th>
-                    <th className="text-right" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {shares.map((s) => (
-                    <tr key={s.id}>
-                      <td className="row-title">
-                        <Link
-                          href={`/dashboard/owners/${s.ownerId}`}
-                          className="hover:text-accent transition-colors"
-                        >
-                          {s.ownerName}
-                        </Link>
-                      </td>
-                      <td className="text-ink-secondary">
-                        {s.villaCode ? `Villa · ${s.villaCode}` : `Pool · ${s.projectName ?? "—"}`}
-                      </td>
-                      <td>
-                        <Badge tone="outline">{s.model}</Badge>
-                      </td>
-                      <td className="mono text-[12px] text-ink-secondary">{showDate(s.startsOn)}</td>
-                      <td>
-                        <Badge tone={s.status === "active" ? "success" : "neutral"}>
-                          {humanize(s.status)}
-                        </Badge>
-                      </td>
-                      <td className="num">{s.sharePercent.toFixed(2)}%</td>
-                      <td className="text-right">
+                  {g.total?.exceedsHundred && <p className="say">{percent(total - 100)} too much. Make one of the shares smaller.</p>}
+                  {g.total?.underAllocated && <p className="say">{percent(100 - total)} belongs to nobody. Is an owner missing?</p>}
+                  <dl>
+                    {g.rows.map((s) => (
+                      <div key={s.id}>
+                        <dt>
+                          <Link href={`/dashboard/owners/${s.ownerId}`}>{s.ownerName}</Link>
+                          <small>{s.status === "active" ? `Since ${day(s.startsOn)}` : s.status === "scheduled" ? `Starts ${day(s.startsOn)}` : `Ended${s.endsOn ? ` ${day(s.endsOn)}` : ""}`}</small>
+                        </dt>
+                        <dd>{percent(s.sharePercent)}</dd>
                         <OwnersRowActions
                           kind="share"
                           row={{
                             id: s.id,
-                            displayName: `${s.ownerName} · ${s.villaCode ?? s.projectName ?? "—"}`,
-                            values: {
-                              ownerId: s.ownerId,
-                              villaId: s.villaId ?? "",
-                              projectId: s.projectId ?? "",
-                              sharePercent: s.sharePercent,
-                              model: s.model,
-                              startsOn: s.startsOn,
-                              endsOn: s.endsOn ?? "",
-                              status: s.status,
-                            },
+                            displayName: `${s.ownerName}, ${g.name}`,
+                            values: { ownerId: s.ownerId, villaId: s.villaId ?? "", projectId: s.projectId ?? "", sharePercent: s.sharePercent, model: s.model, startsOn: s.startsOn, endsOn: s.endsOn ?? "", status: s.status },
                           }}
                         />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </section>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
-import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { ConfirmModal, Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import { StateDot } from "@/components/dashboard/work-page";
+import { Problem, Row } from "@/components/finance/finance-form";
+import { askConfirm } from "@/components/ui/ask";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import type { ConversationDetail, TimelineEntryDto } from "@/features/inbox/inbox-actions";
 import {
   archiveSavedReplyAction,
@@ -26,16 +27,10 @@ import {
 import type { ConversationExtras, LinkCandidate, SavedReply } from "@/features/inbox/guest-queries";
 import type { ReplyDraft } from "@/features/guest-replies/draft";
 import { baliInput, LANGUAGES, REPLY_FIELDS, TASK_CATEGORY_LABEL } from "@/features/inbox/guest-pure";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { stayDay, stayMoment } from "@/lib/stay-dates";
 
 /** What the guest inbox adds to a conversation, once the company switched it on. */
 
-export const TAP = "max-lg:min-h-11";
-export const SMALL = `btn btn-secondary btn-sm ${TAP}`;
-const LINK_BUTTON = `inline-flex items-center text-xs underline disabled:opacity-50 ${TAP}`;
-
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const LOST = "That did not work. Check your connection and try again.";
 
 type Done = { ok: true } | { ok: false; error: string };
@@ -71,65 +66,63 @@ export function GuestMessage({
 
   if (meta.contentType === "system") {
     return (
-      <div className="self-center max-w-[92%] rounded-md border border-dashed border-line-soft px-3 py-2 text-center">
-        <div className="text-[11px] text-ink-3">Notice from the platform · {when(entry.at)}</div>
-        <div className="text-xs text-ink-2 whitespace-pre-wrap break-words">{entry.text}</div>
-      </div>
+      <li data-note="">
+        {entry.text} <span>{stayMoment(entry.at)}</span>
+      </li>
     );
   }
   const guest = entry.from === "guest";
   const translated = meta.translatedText;
   const who =
-    meta.origin === "auto_reply" ? "Automatic answer" : meta.origin === "automation" ? "Automation" : meta.origin === "platform" ? "Sent on the platform"
-      : entry.authorName ? `${fromLabel} - ${entry.authorName}` : fromLabel;
+    meta.origin === "auto_reply" ? "Answered by itself" : meta.origin === "automation" ? "By our rule" : meta.origin === "platform" ? "Sent on the platform" : (entry.authorName ?? (guest ? (detail.personName ?? fromLabel) : fromLabel));
   const status = entry.deliveryStatus;
   // Incoming: the translation first. Outgoing: what was really sent first.
   const shown = guest && translated && !original ? translated : entry.text;
 
   return (
-    <div className={`max-w-[88%] rounded-md border px-3 py-2 ${guest ? "self-start bg-canvas border-line-soft" : "self-end bg-surface border-line-strong"}`}>
-      <div className="text-[11px] text-ink-3 flex flex-wrap gap-2">
-        <span>{who}</span>
-        <span className="num">{when(entry.at)}</span>
-      </div>
-      <div className={`text-sm whitespace-pre-wrap break-words ${status === "cancelled" ? "line-through text-ink-3" : ""}`}>{shown}</div>
-      {!guest && translated && original && (
-        <div className="mt-1 border-t border-line-soft pt-1 text-sm text-ink-2 whitespace-pre-wrap break-words">{translated}</div>
-      )}
-      {translated && (
-        <button type="button" className={LINK_BUTTON} aria-pressed={original} onClick={() => setOriginal((v) => !v)}>
-          {guest
-            ? original ? `Show ${languageOf(meta.translatedLanguage)} translation` : "Translated · show original"
-            : original ? "Hide what was typed" : `Show what was typed in ${languageOf(meta.translatedLanguage)}`}
-        </button>
-      )}
-      <div className="flex flex-wrap items-center gap-x-3">
-        {status === "pending" && <span className="text-[11px] text-ink-3">Queued, not sent yet</span>}
-        {status === "sent" && <span className="text-[11px] text-ink-3">✓ Sent</span>}
-        {(status === "delivered" || status === "read") && <span className="text-[11px] text-ink-3">✓ {status === "read" ? "Read" : "Delivered"}</span>}
-        {status === "cancelled" && <span className="text-[11px] text-ink-3">Cancelled, not sent</span>}
+    <li data-them={guest ? "" : undefined} data-off={status === "cancelled" || undefined}>
+      <small>
+        <b>{who}</b> {stayMoment(entry.at)}
+      </small>
+      <p>{shown}</p>
+      {!guest && translated && original && <p className="typed">{translated}</p>}
+      <div className="under">
+        {status === "pending" && <span>Leaves in a minute</span>}
+        {status === "sent" && <span>Sent</span>}
+        {status === "delivered" && <span>Delivered</span>}
+        {status === "read" && <span>Read</span>}
+        {status === "cancelled" && <span>Cancelled, not sent</span>}
         {status === "scheduled" && (
           <>
-            <span className="text-xs">⏱ Scheduled for {meta.sendAfter ? `${when(meta.sendAfter)} Bali time` : "later"}</span>
-            <button type="button" className={LINK_BUTTON} disabled={busy} onClick={() => void act(() => cancelScheduledAction(ids), "Cancelled.")}>Cancel</button>
+            <span>{meta.sendAfter ? `Goes on ${stayMoment(meta.sendAfter)}` : "Goes later"}</span>
+            <button type="button" disabled={busy} onClick={() => void act(() => cancelScheduledAction(ids), "Cancelled.")}>
+              Cancel
+            </button>
           </>
         )}
         {status === "failed" && (
           <>
-            <span role="alert" className="text-xs text-danger">✕ Not sent. {meta.error}</span>
-            <button type="button" className={LINK_BUTTON} disabled={busy} onClick={() => void act(() => retryMessageAction(ids), "Sending again.")}>Send again</button>
+            <span role="alert" data-bad="">
+              Not sent. {meta.error}
+            </span>
+            <button type="button" disabled={busy} onClick={() => void act(() => retryMessageAction(ids), "Sending again.")}>
+              Send again
+            </button>
           </>
         )}
-        {guest && !translated && extras.thread && (
+        {translated && (
+          <button type="button" aria-pressed={original} onClick={() => setOriginal((v) => !v)}>
+            {guest ? (original ? `Show in ${languageOf(meta.translatedLanguage)}` : "Translated, show as written") : original ? "Hide what was typed" : `Typed in ${languageOf(meta.translatedLanguage)}, show`}
+          </button>
+        )}
+        {guest && !translated && extras.thread && extras.aiReady && (
           <button
             type="button"
-            className={LINK_BUTTON}
-            disabled={busy || !extras.aiReady}
-            title={extras.aiReady ? undefined : "The AI helper is not set up"}
+            disabled={busy}
             onClick={() =>
               void act(async () => {
                 const r = await translateMessageAction(ids);
-                if (r.ok) setNote(r.same ? `Already in ${languageOf(extras.teamLanguage)}.` : null);
+                if (r.ok) setNote(r.same ? `It is already in ${languageOf(extras.teamLanguage)}.` : null);
                 return r;
               })
             }
@@ -138,11 +131,13 @@ export function GuestMessage({
           </button>
         )}
         {guest && extras.canTask && (
-          <button type="button" data-testid="inbox-task-create-trigger" className={LINK_BUTTON} disabled={busy} onClick={() => onTask(entry.id)}>Create task</button>
+          <button type="button" data-testid="inbox-task-create-trigger" disabled={busy} onClick={() => onTask(entry.id)}>
+            Make a task
+          </button>
         )}
-        {note && <span className="text-[11px] text-ink-3">{note}</span>}
+        {note && <span>{note}</span>}
       </div>
-    </div>
+    </li>
   );
 }
 
@@ -231,69 +226,87 @@ export function GuestComposer({ detail, busy, act }: { detail: ConversationDetai
   }
 
   if (!detail.reply.canReply) {
-    return <p className="m-0 text-sm text-ink-3">{detail.reply.note ?? "Replies are not available for this conversation."}</p>;
+    return <p className="case-none">{detail.reply.note ?? "You cannot answer this one from here."}</p>;
   }
   const empty = text.trim() === "";
+  const byAi = draft !== null && text === draft.draft.slice(0, 2000);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={SMALL} data-testid="inbox-saved-replies-edit-trigger" onClick={() => setReplies(true)}>Saved replies</button>
-        {extras.aiReady && lastGuest && (
-          <button type="button" className={SMALL} disabled={drafting || busy} onClick={() => void askDraft(lastGuest.id, true)}>
-            {drafting ? "Writing a draft…" : draft ? "New draft" : "AI draft"}
-          </button>
-        )}
-      </div>
-      {!extras.aiReady && <p className="m-0 text-xs text-ink-3">AI drafts and translation are not set up. Write the reply yourself or use a saved one.</p>}
-      <label className="sr-only" htmlFor="reply-text">Reply</label>
-      <textarea
-        id="reply-text"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={4}
-        maxLength={2000}
-        placeholder={`Reply via ${detail.reply.via}…`}
-        className="textarea w-full"
-      />
-      {problem && <p role="alert" className="m-0 text-xs text-danger">{problem}</p>}
-      {draft && <DraftNotes draft={draft} used={text === draft.draft.slice(0, 2000)} onUse={() => setText(draft.draft.slice(0, 2000))} />}
-
-      {extras.aiReady && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-ink-3" htmlFor="reply-language">Guest&apos;s language</label>
-          <select id="reply-language" className={`select w-auto ${TAP}`} value={target} onChange={(e) => { setTo(e.target.value); setTranslation(null); }}>
-            {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
-          <button type="button" className={SMALL} disabled={empty || working || busy} onClick={() => void translateText()}>
-            {working ? "Translating…" : "Translate"}
-          </button>
-        </div>
-      )}
+    <form
+      className="chat-write"
+      data-draft={byAi || undefined}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!busy && !empty) void send(null);
+      }}
+    >
+      {byAi && <span className="by-ai">Written by the assistant. Read it before you send.</span>}
+      <textarea aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={`Answer through ${detail.reply.via}`} />
+      <Problem>{problem}</Problem>
+      {draft && <DraftNotes draft={draft} used={byAi} onUse={() => setText(draft.draft.slice(0, 2000))} />}
       {usable && (
-        <div className="rounded-md border border-line-strong bg-canvas px-3 py-2">
-          <div className="text-[11px] text-ink-3">The guest will get this, in {languageOf(usable.language)}:</div>
-          <div className="text-sm whitespace-pre-wrap break-words">{usable.text}</div>
-          <button type="button" className={LINK_BUTTON} onClick={() => setTranslation(null)}>Send what I typed instead</button>
+        <div className="talk-will">
+          <small>{`The guest gets this, in ${languageOf(usable.language)}`}</small>
+          <p>{usable.text}</p>
+          <button type="button" onClick={() => setTranslation(null)}>
+            Send what I typed instead
+          </button>
         </div>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={`btn btn-accent btn-sm ${TAP}`} disabled={busy || empty} onClick={() => void send(null)}>
-          {usable ? "Send translation" : `Send via ${detail.reply.via}`}
+      <div className="acts">
+        <button type="submit" className="btn btn-primary" disabled={busy || empty}>
+          {usable ? "Send the translation" : "Send"}
         </button>
         {later === null ? (
-          <button type="button" className={SMALL} disabled={empty} onClick={() => setLater(baliInput(new Date(Date.now() + 3_600_000)))}>Send later</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={empty} onClick={() => setLater(baliInput(new Date(Date.now() + 3_600_000)))}>
+            Send later
+          </button>
         ) : (
-          <>
-            <label className="text-xs text-ink-3" htmlFor="send-at">Bali time</label>
-            <input id="send-at" type="datetime-local" className={`input w-auto ${TAP}`} value={later} min={baliInput(new Date())} onChange={(e) => setLater(e.target.value)} />
-            <button type="button" className={SMALL} disabled={busy || empty || !later} onClick={() => void send(later)}>Schedule</button>
-            <button type="button" className={LINK_BUTTON} onClick={() => setLater(null)}>Not later</button>
-          </>
+          <span className="pick-days">
+            <label>
+              Time in Bali
+              <input type="datetime-local" value={later} min={baliInput(new Date())} onChange={(e) => setLater(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy || empty || !later} onClick={() => void send(later)}>
+              Send then
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLater(null)}>
+              Not later
+            </button>
+          </span>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm" data-testid="inbox-saved-replies-edit-trigger" onClick={() => setReplies(true)}>
+          Ready answers
+        </button>
+        {extras.aiReady && lastGuest && (
+          <button type="button" className="btn btn-ghost btn-sm" disabled={drafting || busy} onClick={() => void askDraft(lastGuest.id, true)}>
+            {drafting ? "Writing…" : draft ? "Write another" : "Let the assistant write"}
+          </button>
+        )}
+        {extras.aiReady && (
+          <span className="talk-lang">
+            <button type="button" className="btn btn-ghost btn-sm" disabled={empty || working || busy} onClick={() => void translateText()}>
+              {working ? "Translating…" : "Translate to"}
+            </button>
+            <select
+              aria-label="Language of the guest"
+              className="later-pick"
+              value={target}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setTranslation(null);
+              }}
+            >
+              {Object.entries(LANGUAGES).map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </span>
         )}
       </div>
-      {detail.reply.note && <span className="text-xs text-ink-3">{detail.reply.note}</span>}
+      {detail.reply.note && <span className="case-none">{detail.reply.note}</span>}
       {replies && (
         <SavedRepliesModal
           threadId={detail.id}
@@ -304,42 +317,36 @@ export function GuestComposer({ detail, busy, act }: { detail: ConversationDetai
           }}
         />
       )}
-    </div>
+    </form>
   );
 }
 
 function DraftNotes({ draft, used, onUse }: { draft: ReplyDraft; used: boolean; onUse: () => void }) {
+  if (used && draft.removed === 0 && draft.missing.length === 0 && draft.sources.length === 0) return null;
   return (
-    <div className="rounded-md border border-line-soft bg-canvas px-3 py-2 text-xs flex flex-col gap-1">
-      <div className="font-medium">AI draft. Read it before you send.</div>
+    <div className="talk-will">
       {!used && (
-        <div>
-          <div className="whitespace-pre-wrap break-words text-ink-2">{draft.draft}</div>
-          <button type="button" className={LINK_BUTTON} onClick={onUse}>Replace my text with the draft</button>
-        </div>
+        <>
+          <small>The assistant suggests</small>
+          <p>{draft.draft}</p>
+          <button type="button" onClick={onUse}>
+            Put it in place of my text
+          </button>
+        </>
       )}
-      {draft.removed > 0 && (
-        <div className="text-ink-2">{draft.removed} sentence{draft.removed === 1 ? " was" : "s were"} removed because the stored facts do not say it.</div>
-      )}
-      {draft.missing.length > 0 && (
-        <div>
-          <span className="text-ink-3">Not known:</span>
-          <ul className="m-0 pl-4">{draft.missing.map((m) => <li key={m}>{m}</li>)}</ul>
-        </div>
-      )}
-      {draft.sources.length > 0 ? (
+      {draft.missing.length > 0 && <small>{`We do not know: ${draft.missing.join("; ")}`}</small>}
+      {draft.removed > 0 && <small>{`${draft.removed} ${draft.removed === 1 ? "sentence was" : "sentences were"} taken out: our records do not say it.`}</small>}
+      {draft.sources.length > 0 && (
         <details>
-          <summary className={`cursor-pointer ${TAP}`}>Sources ({draft.sources.length})</summary>
-          <ul className="m-0 pl-4">
-            {draft.sources.map((s, i) => (
-              <li key={i} className="break-words">
-                {s.href ? <Link href={s.href} className="underline">{s.label}</Link> : <strong>{s.label}</strong>}: {s.text}
+          <summary>{`Where it is from, ${draft.sources.length}`}</summary>
+          <ul>
+            {draft.sources.map((x, i) => (
+              <li key={i}>
+                {x.href ? <Link href={x.href}>{x.label}</Link> : <b>{x.label}</b>}: {x.text}
               </li>
             ))}
           </ul>
         </details>
-      ) : (
-        <div className="text-ink-3">No stored fact was used.</div>
       )}
     </div>
   );
@@ -354,7 +361,6 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
   const [editing, setEditing] = React.useState<{ id: string | null; name: string; text: string } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [archive, setArchive] = React.useState<SavedReply | null>(null);
 
   const load = React.useCallback(async () => {
     const r = await listSavedRepliesAction({ threadId }).catch(() => ({ ok: false as const, error: LOST }));
@@ -374,41 +380,41 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
 
   return (
     <Modal open onOpenChange={(open) => !open && onClose()} ariaLabel="Saved replies">
-      <ModalHeader title="Saved replies" description="Fields in double braces are filled from the conversation." onClose={onClose} />
+      <ModalHeader title={editing ? (editing.id ? editing.name : "New ready answer") : "Saved replies"} description="Names in double brackets are filled in from the letter: the guest, the villa, the dates." onClose={onClose} />
       <ModalBody>
-        {error && <p role="alert" className="mt-0 text-xs text-danger">{error}</p>}
+        <Problem>{error}</Problem>
         {editing ? (
-          <div className="flex flex-col gap-2">
-            <label className="field">
-              <span className="field-label">Name</span>
-              <input className={`input ${TAP}`} value={editing.name} maxLength={120} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-            </label>
-            <label className="field">
-              <span className="field-label">Text</span>
-              <textarea className="textarea" rows={5} maxLength={2000} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
-            </label>
-            <div className="flex flex-wrap gap-1">
+          <div className="fin-form">
+            <Row label="Name" wide>
+              <input value={editing.name} maxLength={120} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            </Row>
+            <Row label="Text" wide>
+              <textarea rows={5} maxLength={2000} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+            </Row>
+            <div className="chips-line wide">
               {Object.entries(REPLY_FIELDS).map(([field, meaning]) => (
-                <button key={field} type="button" title={meaning} className={SMALL} onClick={() => setEditing({ ...editing, text: `${editing.text}{{${field}}}` })}>
-                  {`{{${field}}}`}
+                <button key={field} type="button" onClick={() => setEditing({ ...editing, text: `${editing.text}{{${field}}}` })}>
+                  {meaning}
                 </button>
               ))}
             </div>
           </div>
         ) : list === null ? (
-          !error && <p className="m-0 text-sm text-ink-3">Loading…</p>
+          !error && <p className="case-none">Opening…</p>
         ) : list.length === 0 ? (
-          <p className="m-0 text-sm text-ink-3">No saved replies yet. Press New reply to write the first one.</p>
+          <p className="case-none">Nothing yet. Write what you answer often, and put it in with one press.</p>
         ) : (
-          <ul className="m-0 p-0 list-none flex flex-col gap-3">
+          <ul className="stays ready-texts">
             {list.map((r) => (
-              <li key={r.id} className="border-b border-line-soft pb-2">
-                <div className="text-sm font-medium">{r.name}</div>
-                <div className="text-xs text-ink-2 whitespace-pre-wrap break-words">{r.text}</div>
-                <div className="mt-1 flex flex-wrap gap-2">
+              <li key={r.id}>
+                <div className="who">
+                  <b>{r.name}</b>
+                  <p>{r.text}</p>
+                </div>
+                <div className="acts">
                   <button
                     type="button"
-                    className={SMALL}
+                    className="btn btn-primary btn-sm"
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
@@ -418,10 +424,28 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
                       })
                     }
                   >
-                    Insert
+                    Use
                   </button>
-                  <button type="button" className={SMALL} onClick={() => { setError(null); setEditing(r); }}>Edit</button>
-                  <button type="button" className={SMALL} onClick={() => setArchive(r)}>Archive</button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setError(null);
+                      setEditing(r);
+                    }}
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy}
+                    onClick={async () => {
+                      if ((await askConfirm(`Put away “${r.name}”? Nobody in your team sees it after that.`, "Put away")) && (await run(() => archiveSavedReplyAction({ templateId: r.id })))) await load();
+                    }}
+                  >
+                    Put away
+                  </button>
                 </div>
               </li>
             ))}
@@ -431,10 +455,19 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
       <ModalFooter>
         {editing ? (
           <>
-            <button type="button" className={SMALL} onClick={() => { setEditing(null); setError(null); }}>Back</button>
             <button
               type="button"
-              className={`btn btn-primary btn-sm ${TAP}`}
+              className="btn btn-ghost"
+              onClick={() => {
+                setEditing(null);
+                setError(null);
+              }}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
               disabled={busy}
               onClick={async () => {
                 if (await run(() => saveSavedReplyAction({ templateId: editing.id, name: editing.name, text: editing.text }))) {
@@ -448,22 +481,22 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
           </>
         ) : (
           <>
-            <button type="button" className={SMALL} onClick={onClose}>Close</button>
-            <button type="button" className={`btn btn-primary btn-sm ${TAP}`} onClick={() => { setError(null); setEditing({ id: null, name: "", text: "" }); }}>New reply</button>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              Close
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setError(null);
+                setEditing({ id: null, name: "", text: "" });
+              }}
+            >
+              New answer
+            </button>
           </>
         )}
       </ModalFooter>
-      <ConfirmModal
-        open={archive !== null}
-        onOpenChange={(open) => !open && setArchive(null)}
-        title={`Archive "${archive?.name ?? ""}"?`}
-        body="It leaves the list for everyone in your company."
-        confirmLabel="Archive"
-        intent="destructive"
-        onConfirm={async () => {
-          if (archive && (await run(() => archiveSavedReplyAction({ templateId: archive.id })))) await load();
-        }}
-      />
     </Modal>
   );
 }
@@ -474,62 +507,72 @@ function SavedRepliesModal({ threadId, onClose, onInsert }: { threadId: string; 
 
 const PAYMENT: Record<string, string> = {
   paid: "Paid in full",
-  part: "Partly paid",
+  part: "Paid in part",
   due: "Not paid",
-  platform: "No payment recorded here. It is a platform booking.",
-  none: "The booking has no amount",
+  platform: "The platform takes the money",
+  none: "No price in the booking",
 };
+const STAY: Record<string, string> = { tentative: "Not confirmed", confirmed: "Confirmed", checked_in: "Guests are in", checked_out: "Guests have left", cancelled: "Cancelled", no_show: "Did not come" };
+const TASK: Record<string, string> = { open: "Not started", scheduled: "Planned", in_progress: "In work", blocked: "Stopped", done: "Done" };
 
 export function ContextPanel({ extras, onLink }: { extras: ConversationExtras; onLink: () => void }) {
   const b = extras.booking;
+  const pay = b?.payment;
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <section>
-        <h3 className="m-0 text-label">Booking</h3>
-        {b ? (
-          <dl className="m-0 mt-1 flex flex-col gap-0.5">
-            <div><Link href={`/dashboard/bookings/${b.id}`} className={`underline ${TAP} inline-flex items-center`}>{b.code}</Link> · {b.status.replace("_", " ")}</div>
-            <div>{day(b.checkIn)} to {day(b.checkOut)} · {b.nights} night{b.nights === 1 ? "" : "s"}</div>
-            {b.adults !== null && <div>{b.adults} adult{b.adults === 1 ? "" : "s"}{b.children ? `, ${b.children} child${b.children === 1 ? "" : "ren"}` : ""}</div>}
-            {b.payment && (
-              <div>
-                <HandoffBadge tone={b.payment.state === "paid" ? "ok" : b.payment.state === "due" || b.payment.state === "part" ? "warn" : "soft"}>{PAYMENT[b.payment.state]}</HandoffBadge>
-                {(b.payment.state === "part" || b.payment.state === "due") && <div className="num text-xs text-ink-2">{b.payment.paid} of {b.payment.total}, {b.payment.due} to receive</div>}
-                {b.payment.state === "paid" && <div className="num text-xs text-ink-2">{b.payment.total}</div>}
-              </div>
+    <>
+      <dl className="case-facts chat-facts">
+        <div>
+          <dt>Booking</dt>
+          <dd>
+            {b ? (
+              <>
+                <Link href={`/dashboard/bookings/${b.id}`}>{b.code}</Link>, {(STAY[b.status] ?? b.status.replace("_", " ")).toLowerCase()}
+                <br />
+                {`${stayDay(b.checkIn)} to ${stayDay(b.checkOut)}, ${b.nights} ${b.nights === 1 ? "night" : "nights"}`}
+              </>
+            ) : (
+              "Not linked to a booking"
             )}
-          </dl>
-        ) : (
-          <p className="m-0 mt-1 text-ink-3">No booking is linked.</p>
+          </dd>
+        </div>
+        {b && b.adults !== null && (
+          <div>
+            <dt>Guests</dt>
+            <dd>{`${b.adults} ${b.adults === 1 ? "adult" : "adults"}${b.children ? `, ${b.children} ${b.children === 1 ? "child" : "children"}` : ""}`}</dd>
+          </div>
         )}
-        {extras.canLink && (
-          <button type="button" data-testid="inbox-booking-link-edit-trigger" className={`${SMALL} mt-2`} onClick={onLink}>Link a booking</button>
+        {pay && (
+          <div>
+            <dt>Payment</dt>
+            <dd>
+              <StateDot tone={pay.state === "paid" ? "ok" : pay.state === "due" || pay.state === "part" ? "warn" : "quiet"}>{PAYMENT[pay.state]}</StateDot>
+              {(pay.state === "part" || pay.state === "due") && <span>{` ${pay.due} of ${pay.total} to receive`}</span>}
+            </dd>
+          </div>
         )}
-      </section>
-      <section>
-        <h3 className="m-0 text-label">Villa</h3>
-        {extras.villaId ? (
-          <Link href={`/dashboard/villas/${extras.villaId}`} className={`underline inline-flex items-center ${TAP}`}>{extras.villaName ?? "Open villa"}</Link>
-        ) : (
-          <p className="m-0 mt-1 text-ink-3">No villa is known.</p>
-        )}
-      </section>
-      <section>
-        <h3 className="m-0 text-label">Open tasks</h3>
-        {extras.tasks.length === 0 ? (
-          <p className="m-0 mt-1 text-ink-3">None.</p>
-        ) : (
-          <ul className="m-0 mt-1 p-0 list-none flex flex-col gap-1">
-            {extras.tasks.map((t) => (
-              <li key={t.id}>
-                <Link href={`/dashboard/operations/tasks/${t.id}`} className={`underline inline-flex items-center ${TAP}`}>{t.title}</Link>
-                <div className="text-[11px] text-ink-3">{t.status.replace("_", " ")}{t.priority === "urgent" || t.priority === "high" ? ` · ${humanize(t.priority)}` : ""}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+        <div>
+          <dt>Villa</dt>
+          <dd>{extras.villaId ? <Link href={`/dashboard/villas/${extras.villaId}`}>{extras.villaName ?? "Open the villa"}</Link> : "Not known"}</dd>
+        </div>
+        <div>
+          <dt>Open tasks</dt>
+          <dd>
+            {extras.tasks.length === 0
+              ? "None"
+              : extras.tasks.map((t) => (
+                  <span key={t.id} className="task">
+                    <Link href={`/dashboard/operations/tasks/${t.id}`}>{t.title}</Link>, {(TASK[t.status] ?? t.status.replace("_", " ")).toLowerCase()}
+                  </span>
+                ))}
+          </dd>
+        </div>
+      </dl>
+      {extras.canLink && (
+        <button type="button" data-testid="inbox-booking-link-edit-trigger" className="btn btn-ghost btn-sm talk-link" onClick={onLink}>
+          {b ? "Another booking" : "Link a booking"}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -544,30 +587,36 @@ export function LinkBookingModal({ threadId, onClose, act }: { threadId: string;
   }, [threadId]);
   return (
     <Modal open onOpenChange={(open) => !open && onClose()} ariaLabel="Link a booking">
-      <ModalHeader title="Link a booking" description="Bookings of this conversation's villa or guest." onClose={onClose} />
+      <ModalHeader title="Link a booking" description="Bookings of this guest or this villa." onClose={onClose} />
       <ModalBody>
-        {error && <p role="alert" className="m-0 text-xs text-danger">{error}</p>}
-        {!error && list === null && <p className="m-0 text-sm text-ink-3">Loading…</p>}
+        <Problem>{error}</Problem>
+        {!error && list === null && <p className="case-none">Opening…</p>}
         {list?.length === 0 && (
-          <p className="m-0 text-sm text-ink-3">No booking matches. Create the booking first, or answer without one.</p>
+          <p className="case-none">No booking fits. Make the booking first, or answer without it.</p>
         )}
         {list && list.length > 0 && (
-          <fieldset className="m-0 p-0 border-0 flex flex-col gap-1">
-            <legend className="sr-only">Booking</legend>
+          <ul className="stays pick-booking">
             {list.map((b) => (
-              <label key={b.id} className="flex items-center gap-2 min-h-11 text-sm">
-                <input type="radio" name="booking" checked={chosen === b.id} onChange={() => setChosen(b.id)} />
-                <span>{b.code} · {b.guest ?? "No name"} · {b.villa} · {day(b.checkIn)} to {day(b.checkOut)}</span>
-              </label>
+              <li key={b.id}>
+                <label>
+                  <input type="radio" name="booking" checked={chosen === b.id} onChange={() => setChosen(b.id)} />
+                  <span>
+                    <b>{b.guest ?? "Guest without a name"}</b>
+                    <small>{`${b.villa}, ${stayDay(b.checkIn)} to ${stayDay(b.checkOut)}, ${b.code}`}</small>
+                  </span>
+                </label>
+              </li>
             ))}
-          </fieldset>
+          </ul>
         )}
       </ModalBody>
       <ModalFooter>
-        <button type="button" className={SMALL} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>
+          Cancel
+        </button>
         <button
           type="button"
-          className={`btn btn-primary btn-sm ${TAP}`}
+          className="btn btn-primary"
           disabled={!chosen}
           onClick={async () => {
             await act(() => linkBookingAction({ threadId, bookingId: chosen }), "Booking linked.");
@@ -601,61 +650,73 @@ export function TaskModal({ threadId, messageId, onClose, act }: { threadId: str
 
   return (
     <Modal open onOpenChange={(open) => !open && onClose()} ariaLabel="Create task">
-      <ModalHeader title="Create task" description="Proposed from the message. Check it before you create." onClose={onClose} />
+      <ModalHeader title="Create task" description="Filled in from the letter. Look through it before you add it." onClose={onClose} />
       <ModalBody>
-        {error && <p role="alert" className="mt-0 text-xs text-danger">{error}</p>}
+        <Problem>{error}</Problem>
         {!proposal ? (
-          !error && <p className="m-0 text-sm text-ink-3">Loading…</p>
+          !error && <p className="case-none">Reading the letter…</p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="fin-form">
             {similar.length > 0 && (
-              <div role="status" className="rounded-md border border-line-strong px-3 py-2 text-xs">
-                <strong>Similar open task at this villa:</strong>
-                <ul className="m-0 pl-4">
-                  {similar.slice(0, 3).map((t) => (
-                    <li key={t.id}><Link href={`/dashboard/operations/tasks/${t.id}`} className="underline">{t.title}</Link> ({t.status.replace("_", " ")})</li>
-                  ))}
-                </ul>
+              <div role="status" className="talk-will wide">
+                <small>This villa already has a task like this</small>
+                {similar.slice(0, 3).map((t) => (
+                  <Link key={t.id} href={`/dashboard/operations/tasks/${t.id}`}>
+                    {t.title}
+                  </Link>
+                ))}
               </div>
             )}
-            <label className="field">
-              <span className="field-label">Title</span>
-              <input className={`input ${TAP}`} value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />
-            </label>
-            <label className="field">
-              <span className="field-label">Type</span>
-              <select className={`select ${TAP}`} value={form.category} onChange={(e) => set({ category: e.target.value })}>
-                {Object.entries(TASK_CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <Row label="What to do" wide>
+              <input value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />
+            </Row>
+            <Row label="Villa">
+              <select value={form.villaId} onChange={(e) => set({ villaId: e.target.value })}>
+                <option value="">Choose</option>
+                {proposal.villas.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
               </select>
-            </label>
-            <label className="field">
-              <span className="field-label">Villa</span>
-              <select className={`select ${TAP}`} value={form.villaId} onChange={(e) => set({ villaId: e.target.value })}>
-                <option value="">Choose…</option>
-                {proposal.villas.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </Row>
+            <Row label="Kind">
+              <select value={form.category} onChange={(e) => set({ category: e.target.value })}>
+                {Object.entries(TASK_CATEGORY_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
               </select>
-            </label>
-            <label className="field">
-              <span className="field-label">Urgency</span>
-              <select className={`select ${TAP}`} value={form.priority} onChange={(e) => set({ priority: e.target.value })}>
-                {["low", "normal", "high", "urgent"].map((p) => <option key={p} value={p}>{p}</option>)}
+            </Row>
+            <Row label="Who does it">
+              <select value={form.assignedTo} onChange={(e) => set({ assignedTo: e.target.value })}>
+                <option value="">Nobody yet</option>
+                {proposal.staff.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
               </select>
-            </label>
-            <label className="field">
-              <span className="field-label">Assignee</span>
-              <select className={`select ${TAP}`} value={form.assignedTo} onChange={(e) => set({ assignedTo: e.target.value })}>
-                <option value="">Unassigned</option>
-                {proposal.staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Row>
+            <Row label="How urgent">
+              <select value={form.priority} onChange={(e) => set({ priority: e.target.value })}>
+                <option value="low">Can wait</option>
+                <option value="normal">Usual</option>
+                <option value="high">Soon</option>
+                <option value="urgent">Now</option>
               </select>
-            </label>
+            </Row>
           </div>
         )}
       </ModalBody>
       <ModalFooter>
-        <button type="button" className={SMALL} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>
+          Cancel
+        </button>
         <button
           type="button"
-          className={`btn btn-primary btn-sm ${TAP}`}
+          className="btn btn-primary"
           disabled={!proposal || busy || !form.villaId}
           onClick={async () => {
             setBusy(true);
@@ -664,12 +725,12 @@ export function TaskModal({ threadId, messageId, onClose, act }: { threadId: str
               const r = await createTaskFromMessageAction({ threadId, messageId, ...form, assignedTo: form.assignedTo || null });
               if (!r.ok) setError(r.error);
               return r;
-            }, "Task created. A note here links to it.");
+            }, "The task is added. A note in the letters leads to it.");
             setBusy(false);
             if (ok) onClose();
           }}
         >
-          {similar.length > 0 ? "Create anyway" : "Create task"}
+          {similar.length > 0 ? "Add it anyway" : "Add the task"}
         </button>
       </ModalFooter>
     </Modal>

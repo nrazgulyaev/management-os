@@ -1,154 +1,106 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  getGuestStayTokenById,
-} from "@/features/guest-stays/services";
-import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { EntryCodeButton } from "@/components/guest-stays/link-buttons";
 import { RevokeTokenButton } from "@/components/guest-stays/revoke-token-button";
-import { ConciergeVerificationCode } from "@/components/guest-stays/concierge-verification-code";
+import { CODE_STATE, CODE_WAY, guestOf, linkState, opened, stayOf } from "@/components/guest-stays/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { getGuestStayTokenById } from "@/features/guest-stays/services";
+import { listVerificationsForToken } from "@/features/guest-stays/verification";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Guest stay token" };
+export const metadata = { title: "Guest link" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  active: "ok",
-  revoked: "warn",
-  expired: "soft",
-};
-
-export default async function TokenDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function GuestLinkPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const t = await getGuestStayTokenById(id);
   if (!t) notFound();
-  const ctx = await getCurrentUserContext();
-  const canManageTokens = hasPermission(ctx, "guest_stay.token.manage");
-  // Concierge code is for walk-in guests with no delivery channel; only useful
-  // while the token is active.
-  const noDeliveryChannel = !t.issuedToEmail && !t.issuedToPhone;
+  const [ctx, codes, photos] = await Promise.all([getCurrentUserContext(), listVerificationsForToken(t.id), getVillaHeroUrls(t.villaId ? [t.villaId] : []).catch(() => ({}) as Record<string, string>)]);
+  const canManage = hasPermission(ctx, "guest_stay.token.manage") && t.works;
+  const state = linkState(t);
+  const photo = t.villaId ? photos[t.villaId] : undefined;
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> /{" "}
-            <Link href="/dashboard/guest-stays/tokens">Tokens</Link> /{" "}
-            <span>{t.tokenPrefix}…</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/guest-stays">Guest links</Link>
+        <span>{guestOf(t)}</span>
+      </nav>
+      <section className="case">
+        {photo && <div className="shot" style={{ backgroundImage: `url(${JSON.stringify(photo)})` }} aria-hidden />}
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{guestOf(t)}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.label}</StateDot>
+                <span>{stayOf(t)}</span>
+              </p>
+            </div>
+            <div className="sum">
+              <b>{t.accessCount.toLocaleString("en-US")}</b>
+              <span>{t.accessCount === 1 ? "time opened" : "times opened"}</span>
+            </div>
           </div>
-          <h1>{`Token · ${t.tokenPrefix}…`}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Booking ${t.bookingCode ?? t.bookingId.slice(0, 8)} · ${t.villaCode ?? "villa"}`}
-          </p>
+          <dl className="case-facts">
+            <div>
+              <dt>Made for</dt>
+              <dd>{t.issuedToEmail ?? t.issuedToPhone ?? "No email or phone"}</dd>
+            </div>
+            <div>
+              <dt>Last opened</dt>
+              <dd>{t.lastAccessedAt ? stayMoment(t.lastAccessedAt) : "Never"}</dd>
+            </div>
+            <div>
+              <dt>{t.revokedAt ? "Cancelled" : t.works ? "Works until" : "Ended"}</dt>
+              <dd>{stayMoment(t.revokedAt ?? t.expiresAt)}</dd>
+            </div>
+            <div>
+              <dt>Made</dt>
+              <dd>{stayMoment(t.createdAt)}</dd>
+            </div>
+            {t.revokeReason && (
+              <div>
+                <dt>Reason</dt>
+                <dd>{t.revokeReason}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="acts">
+            <Link className="btn btn-accent" href={`/dashboard/bookings/${t.bookingId}/guest-stay`}>
+              Open the stay
+            </Link>
+            {canManage && <EntryCodeButton id={t.id} />}
+            {canManage && <RevokeTokenButton id={t.id} />}
+          </div>
         </div>
-        {t.status === "active" && (
-          <div className="actions">
-            <RevokeTokenButton id={t.id} />
-          </div>
+      </section>
+      <WorkCard title="Entry codes" count={codes.length || undefined} note={t.works && !t.issuedToEmail && !t.issuedToPhone ? "There is no email or phone, so give the code in person" : undefined}>
+        {codes.length === 0 ? (
+          <p className="case-none">{opened(t)}. The first code goes out when the guest opens the link.</p>
+        ) : (
+          <ul className="stays runs">
+            {codes.map((v) => {
+              const s = CODE_STATE[v.status === "pending" && v.expiresAt < new Date() ? "expired" : v.status] ?? CODE_STATE.expired!;
+              return (
+                <li key={v.id}>
+                  <div className="who">
+                    <b>{CODE_WAY[v.channel] ?? "Another way"}</b>
+                    <small>{v.recipientMasked}</small>
+                  </div>
+                  <div className="said">{v.attempts === 0 ? "No wrong tries" : `${v.attempts} of ${v.maxAttempts} tries used`}</div>
+                  <StateDot tone={s.tone}>{s.label}</StateDot>
+                  <span className="at">{stayMoment(v.createdAt)}</span>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
-
-      <div>
-        <h2 className="section-title">Status</h2>
-        <Card padding="default">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <Field label="Status">
-            <HandoffBadge tone={STATUS_TONES[t.status] ?? "soft"}>{humanize(t.status)}</HandoffBadge>
-          </Field>
-          <Field label="Issued to">
-            {t.issuedToEmail ?? t.issuedToPhone ?? "—"}
-          </Field>
-          <Field label="Access count" value={String(t.accessCount)} />
-          <Field
-            label="Last accessed"
-            value={t.lastAccessedAt?.slice(0, 16).replace("T", " ") ?? "never"}
-          />
-          <Field
-            label="Expires"
-            value={t.expiresAt.slice(0, 16).replace("T", " ")}
-          />
-          <Field
-            label="Created"
-            value={t.createdAt.slice(0, 16).replace("T", " ")}
-          />
-          {t.revokedAt && (
-            <Field
-              label="Revoked"
-              value={t.revokedAt.slice(0, 16).replace("T", " ")}
-            />
-          )}
-          {t.revokeReason && (
-            <Field label="Revoke reason" value={humanize(t.revokeReason)} />
-          )}
-          </div>
-        </Card>
-      </div>
-
-      {canManageTokens && t.status === "active" && (
-        <div>
-          <h2 className="section-title">Verification code (concierge)</h2>
-          <Card padding="default">
-            <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-              {noDeliveryChannel ? (
-                <>
-                  This token has <strong>no email and no phone</strong>, so the
-                  guest cannot receive a code automatically. Issue one here and
-                  read it to the walk-in guest in person.
-                </>
-              ) : (
-                <>
-                  This token has an email/phone, so the guest can request a code
-                  themselves. Use this only if you need to hand one over in
-                  person.
-                </>
-              )}{" "}
-              It expires like a normal code (10 minutes).
-            </p>
-            <ConciergeVerificationCode tokenId={t.id} />
-          </Card>
-        </div>
-      )}
-
-      <div>
-        <h2 className="section-title">Public URL</h2>
-        <Card padding="default">
-          <p className="text-[13px] text-ink-3 mb-2 max-w-[680px]">
-            The raw token is shown only at issue time. After that, the prefix is
-            the only identifier — share the URL via the issued email/phone path.
-          </p>
-          <p className="text-ink-2 text-sm">
-            <span className="mono text-[12px]">guest link</span> — full token never logged.
-          </p>
-          <p className="text-[12px] text-ink-3 mt-2">
-            To re-issue: visit the booking detail page and use "Issue new token".
-          </p>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-1">{children ?? <span>{value}</span>}</div>
+      </WorkCard>
     </div>
   );
 }

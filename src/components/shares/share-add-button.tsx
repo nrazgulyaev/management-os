@@ -15,8 +15,8 @@ export function ShareAddButton({
   return (
     <ModalFirstAddButton
       label="New share"
-      modalTitle="New ownership share"
-      modalDescription="Active shares for the same villa or pool must total exactly 100%."
+      modalTitle="New share"
+      modalDescription="Who owns which part of a villa. All shares of one villa together make 100%."
       formComponent={ShareForm}
       formProps={{ owners, projects, villas }}
       newRouteHref="/dashboard/shares/new"

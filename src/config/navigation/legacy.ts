@@ -95,7 +95,6 @@ export const dashboardNav: NavGroup[] = [
     label: "Guest stays",
     items: [
       { href: "/dashboard/guest-stays", label: "Overview", icon: KeyRound },
-      { href: "/dashboard/guest-stays/tokens", label: "Tokens" },
       { href: "/dashboard/villa-guides", label: "Villa guides" },
       { href: "/dashboard/villa-guides/sections", label: "Sections" },
       { href: "/dashboard/villa-guides/wifi", label: "Wi-Fi" },
@@ -106,7 +105,6 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/guest-services/orders", label: "Orders" },
       { href: "/dashboard/guest-services/finance-bridge", label: "Income from services" },
       { href: "/dashboard/guest-stays/security", label: "Security" },
-      { href: "/dashboard/guest-stays/security/events", label: "Security events" },
       { href: "/dashboard/guest-stays/security/verifications", label: "Verifications" },
       { href: "/dashboard/villa-guides/security/wifi-migration", label: "Wi-Fi passwords" },
       // Mega-Sprint Phase 10 merged the guest-ai / guest-services /
@@ -247,7 +245,7 @@ export const dashboardNav: NavGroup[] = [
     label: "Payments",
     items: [
       { href: "/dashboard/payments", label: "Overview", icon: Coins },
-      { href: "/dashboard/payments/providers", label: "Providers" },
+      { href: "/dashboard/payments", label: "Providers" },
       { href: "/dashboard/payments/webhooks", label: "Webhooks" },
     ],
   },
@@ -308,7 +306,6 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/demo", label: "Demo walkthrough" },
       { href: "/dashboard/notifications", label: "Notifications", icon: BellRing },
       { href: "/dashboard/notifications/inbox", label: "Inbox" },
-      { href: "/dashboard/notifications/deliveries", label: "Delivery log" },
       { href: "/dashboard/notifications/preferences", label: "Notification preferences" },
       { href: "/dashboard/audit", label: "Audit log", icon: ShieldCheck },
       { href: "/dashboard/settings", label: "Settings", icon: Settings },

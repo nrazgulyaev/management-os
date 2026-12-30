@@ -1,72 +1,49 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import {
-  dismissAttentionItemAction,
-  restoreAttentionItemAction,
-  snoozeAttentionItemAction,
-} from "@/features/attention/actions";
+import { useSave, Problem } from "@/components/finance/finance-form";
+import { dismissAttentionItemAction, restoreAttentionItemAction, snoozeAttentionItemAction } from "@/features/attention/actions";
 import type { AttentionKind } from "@/features/attention/attention-pure";
 
-/** Snooze / dismiss / restore buttons for one inbox row. */
-export function AttentionRowActions({
-  kind,
-  entityId,
-  hidden,
-}: {
-  kind: AttentionKind;
-  entityId: string;
-  hidden?: boolean;
-}) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+const said = async (call: Promise<{ ok: boolean; error?: string }>) => {
+  const r = await call;
+  return r.ok ? { ok: true as const } : { ok: false as const, error: r.error ?? "That did not work. Try again." };
+};
 
-  const run = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
-    start(async () => {
-      const r = await fn();
-      setError(r.ok ? null : (r.error ?? "Failed"));
-    });
-
+/** "Later", "leave it", or bring back one matter of the list. */
+export function AttentionRowActions({ kind, entityId, hidden }: { kind: AttentionKind; entityId: string; hidden?: boolean }) {
+  const { busy, error, run } = useSave();
   if (hidden) {
     return (
-      <button
-        type="button"
-        disabled={pending}
-        className="text-xs text-ink-2 underline disabled:opacity-50"
-        onClick={() => run(() => restoreAttentionItemAction({ kind, entityId }))}
-      >
-        Restore
-      </button>
+      <>
+        <button type="button" disabled={busy} className="btn btn-sm btn-ghost" onClick={() => run(() => said(restoreAttentionItemAction({ kind, entityId })))}>
+          Bring back
+        </button>
+        <Problem>{error}</Problem>
+      </>
     );
   }
   return (
-    <span className="inline-flex items-center gap-2 text-xs">
+    <>
       <select
-        aria-label="Snooze"
-        disabled={pending}
-        defaultValue=""
-        className="rounded border border-line-soft bg-transparent px-1 py-0.5 text-xs"
+        aria-label="Remind me later"
+        disabled={busy}
+        value=""
+        className="later-pick"
         onChange={(e) => {
           const preset = e.target.value as "1d" | "3d" | "7d" | "14d" | "";
-          e.target.value = "";
-          if (preset) run(() => snoozeAttentionItemAction({ kind, entityId, preset }));
+          if (preset) run(() => said(snoozeAttentionItemAction({ kind, entityId, preset })));
         }}
       >
-        <option value="">Snooze…</option>
-        <option value="1d">1 day</option>
-        <option value="3d">3 days</option>
-        <option value="7d">1 week</option>
-        <option value="14d">2 weeks</option>
+        <option value="">Later</option>
+        <option value="1d">In a day</option>
+        <option value="3d">In 3 days</option>
+        <option value="7d">In a week</option>
+        <option value="14d">In 2 weeks</option>
       </select>
-      <button
-        type="button"
-        disabled={pending}
-        className="text-ink-2 underline disabled:opacity-50"
-        onClick={() => run(() => dismissAttentionItemAction({ kind, entityId }))}
-      >
-        Dismiss
+      <button type="button" disabled={busy} className="btn btn-sm btn-ghost" onClick={() => run(() => said(dismissAttentionItemAction({ kind, entityId })))}>
+        Hide
       </button>
-      {error && <span className="text-danger">{error}</span>}
-    </span>
+      <Problem>{error}</Problem>
+    </>
   );
 }

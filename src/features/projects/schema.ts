@@ -2,9 +2,9 @@ import { z } from "zod";
 
 const slug = z
   .string()
-  .min(2, "Slug too short")
-  .max(64, "Slug too long")
-  .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "Lowercase, hyphenated, no leading/trailing dashes");
+  .min(2, "At least 2 letters")
+  .max(64, "No more than 64 letters")
+  .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "Small letters and numbers, words joined by a dash");
 
 export const projectStatusEnum = z.enum([
   "planning",
@@ -23,9 +23,9 @@ export const projectMgmtStatusEnum = z.enum([
 
 export const createProjectSchema = z.object({
   slug,
-  name: z.string().min(2, "Name is required"),
+  name: z.string().min(2, "Write the name"),
   concept: z.string().max(280).optional().or(z.literal("")),
-  location: z.string().min(2, "Location is required"),
+  location: z.string().min(2, "Write the location"),
   area: z.string().max(120).optional().or(z.literal("")),
   description: z.string().max(2000).optional().or(z.literal("")),
   status: projectStatusEnum.default("active"),

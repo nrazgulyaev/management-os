@@ -66,18 +66,18 @@ export function OwnerForm({
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Field label="Display name" required error={errs.displayName?.[0]}>
+          <Field label="Name" required error={errs.displayName?.[0]}>
             <input name="displayName" required defaultValue={v.displayName} className={inputCls} />
           </Field>
           <Field label="Type" required>
             <select name="type" defaultValue={v.type ?? "individual"} className={selectCls}>
-              <option value="individual">Individual</option>
+              <option value="individual">Person</option>
               <option value="company">Company</option>
               <option value="family_office">Family office</option>
             </select>
           </Field>
         </div>
-        <Field label="Legal name">
+        <Field label="Name in documents">
           <input name="legalName" defaultValue={v.legalName ?? ""} className={inputCls} />
         </Field>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -98,14 +98,14 @@ export function OwnerForm({
           <Field label="Nationality">
             <input name="nationality" defaultValue={v.nationality ?? ""} className={inputCls} />
           </Field>
-          <Field label="Tax residency">
+          <Field label="Pays taxes in">
             <input name="taxResidency" defaultValue={v.taxResidency ?? ""} className={inputCls} />
           </Field>
-          <Field label="Status" required hint="active · onboarding · inactive · archived">
+          <Field label="Status" required>
             <select name="status" defaultValue={v.status ?? "onboarding"} className={selectCls}>
-              <option value="onboarding">Onboarding</option>
+              <option value="onboarding">Starting</option>
               <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="inactive">Not active</option>
               <option value="archived">Archived</option>
             </select>
           </Field>

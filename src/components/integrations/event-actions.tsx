@@ -1,39 +1,20 @@
 "use client";
 
-import { useTransition, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  ignoreCalendarEventAction,
-  materialiseCalendarEventAction,
-} from "@/features/integrations/calendar-sync/actions";
+import { ActButton } from "@/components/finance/finance-form";
+import { ignoreCalendarEventAction, materialiseCalendarEventAction } from "@/features/integrations/calendar-sync/actions";
 
-export function EventActions({ id, hasBooking }: { id: string; hasBooking: boolean }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+const run = (action: typeof materialiseCalendarEventAction, id: string) => async () => {
+  const fd = new FormData();
+  fd.set("id", id);
+  const res = await action(null, fd);
+  return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
+};
 
-  const run = (action: typeof materialiseCalendarEventAction) => {
-    setError(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set("id", id);
-      const res = await action(null, fd);
-      if (!res.ok) setError(res.error);
-    });
-  };
-
-  if (hasBooking) {
-    return <span className="text-[11px] text-ink-tertiary">Linked to booking</span>;
-  }
-
+export function EventActions({ id }: { id: string }) {
   return (
-    <div className="flex items-center gap-1">
-      <Button size="sm" disabled={pending} onClick={() => run(materialiseCalendarEventAction)}>
-        Create booking
-      </Button>
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(ignoreCalendarEventAction)}>
-        Ignore
-      </Button>
-      {error && <span className="text-xs text-danger ml-2">{error}</span>}
-    </div>
+    <>
+      <ActButton label="Make a booking" busyLabel="Making…" className="btn btn-sm" act={run(materialiseCalendarEventAction, id)} />
+      <ActButton label="Leave it out" sure="Leave this stay out? It will not become a booking." act={run(ignoreCalendarEventAction, id)} />
+    </>
   );
 }

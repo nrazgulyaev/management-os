@@ -25,9 +25,16 @@ export interface GuestStayTokenRow {
   id: string;
   bookingId: string;
   bookingCode: string | null;
+  villaId: string | null;
   villaCode: string | null;
   projectName: string | null;
+  guestName: string | null;
+  checkIn: string | null;
+  checkOut: string | null;
+  /** "active" stays in the database after the end date: see `works`. */
   status: string;
+  /** The guest can open it right now. */
+  works: boolean;
   tokenPrefix: string;
   issuedToEmail: string | null;
   issuedToPhone: string | null;
@@ -39,19 +46,24 @@ export interface GuestStayTokenRow {
   createdAt: string;
 }
 
-function mapToken(
-  r: GuestStayToken,
-  bookingCode: string | null,
-  villaCode: string | null,
-  projectName: string | null,
-): GuestStayTokenRow {
+const TOKEN_COLUMNS = {
+  t: guestStayTokens,
+  bookingCode: bookings.bookingCode,
+  villaId: bookings.villaId,
+  villaCode: villas.unitCode,
+  projectName: projectsTable.name,
+  guestName: guests.fullName,
+  checkIn: bookings.checkIn,
+  checkOut: bookings.checkOut,
+};
+
+function mapToken({ t: r, ...stay }: { t: GuestStayToken } & Pick<GuestStayTokenRow, "bookingCode" | "villaId" | "villaCode" | "projectName" | "guestName" | "checkIn" | "checkOut">): GuestStayTokenRow {
   return {
+    ...stay,
     id: r.id,
     bookingId: r.bookingId,
-    bookingCode,
-    villaCode,
-    projectName,
     status: r.status,
+    works: r.status === "active" && r.expiresAt.getTime() > Date.now(),
     tokenPrefix: r.tokenPrefix,
     issuedToEmail: r.issuedToEmail,
     issuedToPhone: r.issuedToPhone,
@@ -79,27 +91,16 @@ export async function listGuestStayTokens(opts?: {
   if (opts?.bookingId)
     filters.push(eq(guestStayTokens.bookingId, opts.bookingId));
   const rows = await db
-    .select({
-      t: guestStayTokens,
-      bookingCode: bookings.bookingCode,
-      villaCode: villas.unitCode,
-      projectName: projectsTable.name,
-    })
+    .select(TOKEN_COLUMNS)
     .from(guestStayTokens)
     .leftJoin(bookings, eq(bookings.id, guestStayTokens.bookingId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
     .leftJoin(projectsTable, eq(projectsTable.id, villas.projectId))
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(desc(guestStayTokens.createdAt))
     .limit(opts?.limit ?? 200);
-  return rows.map((r) =>
-    mapToken(
-      r.t,
-      r.bookingCode ?? null,
-      r.villaCode ?? null,
-      r.projectName ?? null,
-    ),
-  );
+  return rows.map(mapToken);
 }
 
 export async function listTokensForBooking(
@@ -114,14 +115,10 @@ export async function getGuestStayTokenById(
   const db = getDb();
   if (!db) return null;
   const [r] = await db
-    .select({
-      t: guestStayTokens,
-      bookingCode: bookings.bookingCode,
-      villaCode: villas.unitCode,
-      projectName: projectsTable.name,
-    })
+    .select(TOKEN_COLUMNS)
     .from(guestStayTokens)
     .leftJoin(bookings, eq(bookings.id, guestStayTokens.bookingId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
     .leftJoin(projectsTable, eq(projectsTable.id, villas.projectId))
     // TENANCY: a cross-org token id reads as not-found.
@@ -132,14 +129,7 @@ export async function getGuestStayTokenById(
       ),
     )
     .limit(1);
-  return r
-    ? mapToken(
-        r.t,
-        r.bookingCode ?? null,
-        r.villaCode ?? null,
-        r.projectName ?? null,
-      )
-    : null;
+  return r ? mapToken(r) : null;
 }
 
 // -----------------------------------------------------------------------------

@@ -51,6 +51,8 @@
 [data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus { border-color: var(--t-accent); background-color: var(--t-paper); box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-accent) 14%, transparent); }
 [data-product="management"] .form-shell:not(.modal *, .side-sheet *) select { appearance: none; padding-right: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236A5D51' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
 [data-product="management"] .form-shell:not(.modal *, .side-sheet *) [class~="text-[11px]"] { font-size: 13.5px; line-height: 1.45; color: var(--t-ink-3); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) [class~="text-[11px]"].text-danger { font-weight: 500; color: var(--t-danger, #a3392b); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) label:has(> .text-danger) > :is(input, select, textarea) { border-color: var(--t-danger, #a3392b); }
 [data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 20px; height: 20px; accent-color: var(--t-accent); }
 
 @media (max-width: 760px) {

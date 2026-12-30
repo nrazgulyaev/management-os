@@ -75,5 +75,5 @@ test("INT-1: routes no longer pass a global env secret; providers page copy is h
   ]) {
     assert.doesNotMatch(read(f), /secretFromEnv/, f);
   }
-  assert.doesNotMatch(read("src/app/(dashboard)/dashboard/payments/providers/page.tsx"), /wired live today/);
+  assert.doesNotMatch(read("src/app/(dashboard)/dashboard/payments/page.tsx"), /wired live today/);
 });

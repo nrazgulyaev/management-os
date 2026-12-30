@@ -1,16 +1,36 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, CircleAlert } from "lucide-react";
-import { Card, SectionHeading } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { FigureStrip, StateDot, WorkCard, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
-import { villaLaunchReadiness } from "@/features/villas/launch-readiness";
+import { villaLaunchReadiness, type LaunchStep } from "@/features/villas/launch-readiness";
 import { safeQuery } from "@/lib/development/safe-query";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
-export const metadata = { title: "Villa launch checklist" };
+export const metadata = { title: "Before the first sale" };
 export const dynamic = "force-dynamic";
+
+function Steps({ steps }: { steps: LaunchStep[] }) {
+  return (
+    <ul className="stays launch">
+      {steps.map((s) => (
+        <li key={s.key}>
+          <div className="who">
+            <b>{s.title}</b>
+          </div>
+          <div className="said">{s.detail}</div>
+          <StateDot tone={s.done ? "ok" : s.mandatory ? "danger" : "warn"}>{s.done ? "Done" : s.mandatory ? "Needed for sale" : "Better to have"}</StateDot>
+          <div className="acts">
+            {s.links.map((l, i) => (
+              <Link key={l.href + l.label} href={l.href} className={!s.done && i === 0 ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost"}>
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default async function VillaLaunchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,71 +40,46 @@ export default async function VillaLaunchPage({ params }: { params: Promise<{ id
   if (data === null) notFound();
   if (!data) {
     return (
-      <Card padding="default">
-        <p role="alert" className="m-0 text-sm text-ink">
-          We could not load the checklist. Reload the page to try again.
+      <div className="work">
+        <WorkHead crumb={{ href: `/dashboard/villas/${id}`, label: "Villa" }} title="Before the first sale" />
+        <p role="alert" className="case-none">
+          The list did not load. Reload the page.
         </p>
-      </Card>
+      </div>
     );
   }
-  const blocking = data.steps.filter((s) => s.mandatory && !s.done).length;
+  const left = data.steps.filter((s) => !s.done).sort((a, b) => Number(b.mandatory) - Number(a.mandatory));
+  const done = data.steps.filter((s) => s.done);
+  const blocking = left.filter((s) => s.mandatory).length;
 
   return (
-    <div className="max-w-[860px]">
-      <SectionHeading
-        eyebrow={`Villas · ${data.villaName} · launch`}
-        title="Launch checklist"
-        subtitle="What this villa needs before it is sold on the platforms. Each step opens the screen where you fill it in."
-        actions={
-          <Button asChild variant="secondary" className="h-11">
-            <Link href={`/dashboard/villas/${id}`}>Back to villa</Link>
-          </Button>
-        }
+    <div className="work">
+      <WorkHead crumb={{ href: `/dashboard/villas/${id}`, label: data.villaName }} title="Before the first sale" lead="What this villa needs before guests can book it on the platforms." />
+      <FigureStrip
+        lead={{ label: "Ready", value: `${data.percent}%`, share: data.percent / 100, sub: blocking === 0 ? "Sales can be switched on" : "Sales cannot be switched on yet" }}
+        rest={[
+          { label: "Needed for sale", value: blocking, sub: blocking ? "steps are left" : "nothing is left", tone: blocking ? "danger" : "ok" },
+          { label: "Better to have", value: left.length - blocking, sub: "steps are left" },
+          { label: "Done", value: `${done.length} of ${data.steps.length}` },
+        ]}
       />
-      <Card padding="default" className="mb-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="display text-[30px] text-ink tabular-nums">{data.percent}% ready</span>
-          <span className="text-sm text-ink-secondary">
-            {blocking === 0
-              ? "All required steps are done."
-              : `${blocking} required ${blocking === 1 ? "step is" : "steps are"} missing, so sales cannot be switched on.`}
-          </span>
-        </div>
-        <svg className="mt-3 block h-2 w-full overflow-hidden rounded-full" role="img" aria-label={`${data.percent}% ready`}>
-          <rect width="100%" height="100%" className="fill-line" />
-          <rect width={`${data.percent}%`} height="100%" className="fill-terra" />
-        </svg>
-      </Card>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {data.steps.map((s) => (
-          <li key={s.key}>
-            <Card padding="default">
-              <div className="flex items-start gap-3">
-                {s.done ? (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden />
-                ) : (
-                  <CircleAlert className={`mt-0.5 h-5 w-5 shrink-0 ${s.mandatory ? "text-danger" : "text-warning"}`} aria-hidden />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="m-0 text-[15px] font-medium text-ink">{s.title}</h2>
-                    <Badge tone={s.done ? "success" : s.mandatory ? "danger" : "warning"}>{s.done ? "Done" : "Missing"}</Badge>
-                    <Badge tone="outline">{s.mandatory ? "Required" : "Recommended"}</Badge>
-                  </div>
-                  <p className="mb-0 mt-1 text-sm text-ink-secondary [overflow-wrap:anywhere]">{s.detail}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {s.links.map((l) => (
-                      <Button key={l.href + l.label} asChild variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left">
-                        <Link href={l.href}>{l.label}</Link>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ol>
+      {left.length > 0 && (
+        <WorkCard title="Left to do" count={left.length}>
+          <Steps steps={left} />
+        </WorkCard>
+      )}
+      {done.length > 0 && (
+        <WorkCard title="Done" count={done.length}>
+          <Steps steps={done} />
+        </WorkCard>
+      )}
+      <WorkLinks
+        label="Next to it"
+        links={[
+          { href: `/dashboard/villas/${id}/listing`, label: "Text for the platforms" },
+          { href: `/dashboard/villas/${id}/availability`, label: "Days and prices" },
+        ]}
+      />
     </div>
   );
 }

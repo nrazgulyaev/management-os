@@ -1,48 +1,19 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { listDocumentPlaces } from "@/features/documents/places";
 import { getAiKnowledgeData } from "../ai-knowledge-queries";
 import { DocumentForm } from "./form";
 
 export const metadata = { title: "New document" };
+export const dynamic = "force-dynamic";
 
 export default async function NewDocumentPage() {
-  // Org-visible agents for the optional "Feed to AI agent" select.
-  // Hidden while ingestion is paused (missing embedding key) or when
-  // no agent is enabled — the select would be a dead control.
-  const ai = await getAiKnowledgeData().catch(() => ({
-    envReady: false,
-    agents: [],
-    assignments: [],
-  }));
-  const agentOptions = ai.envReady
-    ? ai.agents.map(({ id, displayName }) => ({ id, displayName }))
-    : [];
-
+  const [places, ai] = await Promise.all([listDocumentPlaces(), getAiKnowledgeData().catch(() => ({ envReady: false, agents: [], assignments: [] }))]);
   return (
-    <>
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Workspace</Link> /{" "}
-            <Link href="/dashboard/documents">Documents</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>
-            New document <em className="text-terra italic">· metadata</em>
-          </h1>
-          <p className="page-header-meta">
-            <span>records metadata only</span>
-            <span>storage path optional</span>
-            <span>file upload lands in v3</span>
-          </p>
-        </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/documents", label: "Documents" }} title="New document" lead="Write down what it is and what it is about." />
+      <div className="sheet-form work-card">
+        <DocumentForm places={places} agents={ai.envReady ? ai.agents.map((a) => ({ id: a.id, name: a.displayName })) : []} />
       </div>
-
-      <div className="mt-[18px] mb-6">
-        <DbStatusNotice />
-      </div>
-
-      <DocumentForm agents={agentOptions} />
-    </>
+    </div>
   );
 }

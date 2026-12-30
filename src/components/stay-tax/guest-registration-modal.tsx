@@ -25,12 +25,14 @@ export function GuestRegistrationButton({
   bookingId,
   values,
   buttonLabel,
+  className = "btn",
   numberOnFile,
   scannedLast4,
 }: {
   bookingId: string;
   values: GuestFormValues;
   buttonLabel: string;
+  className?: string;
   /** "•••• 1234" when a number is stored. */
   numberOnFile: string;
   /** Last digits of the number read from a scan at the desk, if any. */
@@ -60,7 +62,7 @@ export function GuestRegistrationButton({
     <>
       <button
         type="button"
-        className="btn btn-secondary btn-sm min-h-[44px]"
+        className={className}
         onClick={() => {
           setV(values);
           setNumber("");

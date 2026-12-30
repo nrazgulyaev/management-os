@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { SectionHeading } from "@/components/dashboard/primitives";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { OwnerForm } from "@/features/owners/form";
 import { getOwnerById } from "@/features/owners/services";
@@ -19,28 +19,26 @@ export default async function EditOwnerPage({
   if (!owner) notFound();
 
   return (
-    <div className="flex flex-col gap-8">
-      <SectionHeading
-        eyebrow={`Portfolio · owners · ${owner.displayName} · edit`}
-        title={`Edit · ${owner.displayName}`}
-        subtitle="Updates produce an audit event."
-      />
+    <div className="work">
+      <WorkHead crumb={{ href: `/dashboard/owners/${owner.id}`, label: owner.displayName }} title="Change the owner" lead="The history of the owner keeps who changed what." />
       <DbStatusNotice />
-      <OwnerForm
-        mode="edit"
-        defaults={{
-          id: owner.id,
-          type: owner.type,
-          displayName: owner.displayName,
-          legalName: owner.legalName,
-          email: owner.email,
-          phone: owner.phone,
-          nationality: owner.nationality,
-          taxResidency: owner.taxResidency,
-          status: owner.status,
-        }}
-        cancelHref={`/dashboard/owners/${owner.id}`}
-      />
+      <div className="sheet-form">
+        <OwnerForm
+          mode="edit"
+          defaults={{
+            id: owner.id,
+            type: owner.type,
+            displayName: owner.displayName,
+            legalName: owner.legalName,
+            email: owner.email,
+            phone: owner.phone,
+            nationality: owner.nationality,
+            taxResidency: owner.taxResidency,
+            status: owner.status,
+          }}
+          cancelHref={`/dashboard/owners/${owner.id}`}
+        />
+      </div>
     </div>
   );
 }

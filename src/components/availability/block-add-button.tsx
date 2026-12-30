@@ -5,7 +5,7 @@ import { CalendarBlockForm } from "./calendar-block-form";
 
 export function CalendarBlockAddButton({
   villas,
-  label = "New block",
+  label = "Close days",
 }: {
   villas: { id: string; label: string }[];
   label?: string;
@@ -13,8 +13,8 @@ export function CalendarBlockAddButton({
   return (
     <ModalFirstAddButton
       label={label}
-      modalTitle="New calendar block"
-      modalDescription="Manual blocks for maintenance, deep clean, OOO, internal hold, or owner-stay placeholder."
+      modalTitle="Close days"
+      modalDescription="For repairs, a big cleaning or days you keep for yourself. Guests cannot book them."
       formComponent={CalendarBlockForm}
       formProps={{ villas }}
       newRouteHref="/dashboard/availability/blocks/new"

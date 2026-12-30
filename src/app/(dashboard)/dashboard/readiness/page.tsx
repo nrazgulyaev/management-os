@@ -1,187 +1,80 @@
-import { humanize } from "@/lib/display";
-import {
-  Kpi,
-  SectionHeading,
-  Card,
-  HandoffBadge,
-} from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { SetStateButton } from "@/components/readiness/set-state-button";
+import { readyState } from "@/components/readiness/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { listArrivals } from "@/features/front-office/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listCurrentReadiness } from "@/features/readiness/services";
 import { listVillas } from "@/features/villas/services";
-import { listArrivals } from "@/features/front-office/services";
-import { ReadinessSetForm } from "@/components/readiness/readiness-set-form";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Readiness" };
+export const metadata = { title: "Villa readiness" };
 export const dynamic = "force-dynamic";
 
-const TONES: Record<string, "ok" | "info" | "warn" | "danger" | "ink"> = {
-  ready: "ok",
-  occupied: "info",
-  cleaning: "warn",
-  inspection: "info",
-  dirty: "warn",
-  out_of_order: "danger",
-  maintenance_block: "danger",
-  unknown: "ink",
-};
-
-const READY_STATUSES = new Set(["ready", "occupied", "cleaning", "inspection"]);
-const CLEANING_STATUSES = new Set(["cleaning", "dirty"]);
-const BLOCKED_STATUSES = new Set(["out_of_order", "maintenance_block"]);
-
-function fmtSince(iso: string): string {
-  return new Date(iso)
-    .toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-    .replace(",", "");
-}
+const ORDER = ["out_of_order", "maintenance_block", "dirty", "cleaning", "inspection", "unknown", "ready", "occupied"];
+const COMES_WELL = new Set(["ready", "occupied", "cleaning", "inspection"]);
 
 export default async function ReadinessPage() {
-  const [current, villaList, arrivals] = await Promise.all([
-    listCurrentReadiness(),
-    listVillas(),
-    listArrivals(new Date()),
-  ]);
-  const knownVillas = new Set(current.map((c) => c.villaId));
-  const villasWithoutState = villaList.filter((v) => !knownVillas.has(v.id));
-
-  // V9D — surface arrivals whose villa is not in a "ready" / "occupied" /
-  // "cleaning" / "inspection" state.
-  const arrivalsNotReady = arrivals.filter(
-    (a) => !READY_STATUSES.has(a.readinessStatus),
-  );
-
-  // KPIs over the current readiness set.
-  const tracked = current.length;
-  const readyCount = current.filter((c) => c.readinessStatus === "ready").length;
-  const cleaningCount = current.filter((c) =>
-    CLEANING_STATUSES.has(c.readinessStatus),
-  ).length;
-  const blockedCount = current.filter((c) =>
-    BLOCKED_STATUSES.has(c.readinessStatus),
-  ).length;
+  const [current, villas, arrivals, ctx] = await Promise.all([listCurrentReadiness(), listVillas(), listArrivals(new Date()), getCurrentUserContext()]);
+  const canWrite = hasPermission(ctx, "readiness.write");
+  const photos = await getVillaHeroUrls(villas.map((v) => v.id));
+  const options = villas.map((v) => ({ id: v.id, label: [v.name ?? v.unitCode, v.projectName].filter(Boolean).join(", ") }));
+  const rows = villas
+    .map((v) => ({ villa: v, state: current.find((c) => c.villaId === v.id), guest: arrivals.find((a) => a.villaId === v.id) }))
+    .sort((a, b) => Number(!!b.guest) - Number(!!a.guest) || ORDER.indexOf(a.state?.readinessStatus ?? "unknown") - ORDER.indexOf(b.state?.readinessStatus ?? "unknown"));
+  const count = (...s: string[]) => current.filter((c) => s.includes(c.readinessStatus)).length;
+  const late = rows.filter((r) => r.guest && !COMES_WELL.has(r.state?.readinessStatus ?? "unknown"));
+  const ready = count("ready", "occupied");
 
   return (
-    <>
-      <SectionHeading
-        eyebrow="Front office · what happened"
-        title="Villa readiness"
-        subtitle="The current state per villa. Setting a new state closes the previous one — full history lives on the villa detail page."
-      />
-
-      {arrivalsNotReady.length > 0 && (
-        <Card padding="default" className="rd-alert mb-[18px]">
-          <div className="av-card-h">
-            <h3>
-              ⚠ {arrivalsNotReady.length} arrival
-              {arrivalsNotReady.length === 1 ? "" : "s"} today — villa not ready
-            </h3>
-          </div>
-          <p className="text-[13px] text-ink-3 m-0 mb-3">
-            Confirm cleaning + inspection before guest arrival. The risk scanner
-            queues a notification per arrival.
-          </p>
-          <table className="data">
-            <tbody>
-              {arrivalsNotReady.map((a) => (
-                <tr key={a.bookingId}>
-                  <td className="mono text-[11px] text-ink-3">{a.bookingCode}</td>
-                  <td className="row-title">{a.villaCode ?? "—"}</td>
-                  <td>
-                    <HandoffBadge tone={TONES[a.readinessStatus] ?? "warn"}>
-                      {humanize(a.readinessStatus)}
-                    </HandoffBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/front-office", label: "Front desk" }} title="Are the villas ready" lead="The state of each villa now. Villas with guests arriving today come first." actions={canWrite && villas.length > 0 && <SetStateButton villas={options} />} />
+      {villas.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No villas yet">
+          Add a villa, and its state appears here.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Ready or with guests", value: `${ready} of ${villas.length}`, share: ready / villas.length }}
+            rest={[
+              { label: "Guests arrive today", value: arrivals.length, sub: late.length ? `${late.length} to a villa that is not ready` : arrivals.length ? "all villas are ready or almost" : "nobody", tone: late.length ? "danger" : undefined },
+              { label: "Cleaning", value: count("dirty", "cleaning", "inspection") },
+              { label: "Closed or under repair", value: count("out_of_order", "maintenance_block"), tone: count("out_of_order", "maintenance_block") ? "warn" : undefined },
+            ]}
+          />
+          <WorkCard title="Villas" count={villas.length}>
+            <ul className="stays alarms">
+              {rows.map(({ villa, state, guest }) => {
+                const s = readyState(state?.readinessStatus ?? "unknown");
+                return (
+                  <li key={villa.id}>
+                    <VillaThumb url={photos[villa.id]} code={villa.unitCode} />
+                    <div className="who">
+                      <b>{villa.name ?? villa.unitCode}</b>
+                      <small>{villa.projectName}</small>
+                    </div>
+                    <div className="said">
+                      {guest ? `Guests arrive today, booking ${guest.bookingCode}` : state?.notes}
+                      <small>{[guest && state?.notes, state && `Since ${stayMoment(state.effectiveFrom)}`].filter(Boolean).join(". ")}</small>
+                    </div>
+                    <StateDot tone={guest && !COMES_WELL.has(state?.readinessStatus ?? "unknown") ? "danger" : s.tone}>{s.label}</StateDot>
+                    <div className="acts">{canWrite && <SetStateButton villas={options} villaId={villa.id} now={state?.readinessStatus} label="Change" className="btn btn-sm btn-ghost" />}</div>
+                  </li>
+                );
+              })}
+            </ul>
+          </WorkCard>
+          <WorkLinks
+            label="Next to it"
+            links={[
+              { href: "/dashboard/operations/turnovers", label: "Cleaning between guests" },
+              { href: "/dashboard/front-office/arrivals", label: "Arrivals" },
+              { href: "/dashboard/operations/maintenance", label: "Repairs" },
+            ]}
+          />
+        </>
       )}
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi label="Villas tracked" value={String(tracked)} sub="current state" />
-        <Kpi
-          label="Ready"
-          value={String(readyCount)}
-          sub="bookable"
-          tone={readyCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Cleaning"
-          value={String(cleaningCount)}
-          sub="turnover today"
-          tone={cleaningCount > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="OOO / maint"
-          value={String(blockedCount)}
-          sub="blocked"
-          tone={blockedCount > 0 ? "danger" : undefined}
-        />
-      </div>
-
-      <Card padding="default" className="mb-[18px]">
-        <div className="av-card-h">
-          <h3>Current state · {tracked} villas</h3>
-          <span className="meta">Full log</span>
-        </div>
-        {current.length === 0 ? (
-          <p className="empty-note">
-            No readiness rows yet. Use the form below to set the first state.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Villa</th>
-                <th scope="col">Project</th>
-                <th scope="col">Status</th>
-                <th scope="col">Since</th>
-                <th scope="col">Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {current.map((c) => (
-                <tr key={c.villaId}>
-                  <td className="row-title">{c.villaCode ?? "—"}</td>
-                  <td className="text-[13px] text-ink-3">{c.projectName ?? "—"}</td>
-                  <td>
-                    <HandoffBadge tone={TONES[c.readinessStatus] ?? "ink"}>
-                      {humanize(c.readinessStatus)}
-                    </HandoffBadge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {fmtSince(c.effectiveFrom)}
-                  </td>
-                  <td className="text-[12px] text-ink-3">{c.notes ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-
-      <h2 className="display text-[22px] font-normal mt-8 mb-1.5" id="set">
-        Set readiness
-      </h2>
-      <p className="text-[13px] text-ink-3 mb-3.5 max-w-[680px]">
-        {villasWithoutState.length > 0
-          ? `${villasWithoutState.length} villa(s) have no readiness state yet — start with one of those.`
-          : "Update an existing villa's readiness state."}
-      </p>
-      <Card padding="default">
-        <ReadinessSetForm
-          villas={villaList.map((v) => ({
-            id: v.id,
-            label: `${v.unitCode} · ${v.projectName}`,
-          }))}
-        />
-      </Card>
-    </>
+    </div>
   );
 }

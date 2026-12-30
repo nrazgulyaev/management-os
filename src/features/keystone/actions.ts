@@ -3,7 +3,6 @@
 /**
  * Keystone first-run setup — server actions.
  *
- *   saveOnboardingProgressAction — persist the wizard's current step.
  *   finishOnboardingAction        — mark the wizard dismissed / complete.
  *   saveRoleAccessMatrixAction    — upsert/delete cabinet × role overrides.
  *
@@ -69,44 +68,6 @@ export async function getVisibleCabinetKeysAction(): Promise<VisibleCabinetAcces
 // ---------------------------------------------------------------------------
 // Onboarding wizard progress
 // ---------------------------------------------------------------------------
-
-const progressSchema = z.object({
-  // 0 = welcome, 1..4 = wizard steps (project → villa → team → roles).
-  step: z.number().int().min(0).max(4),
-});
-
-export async function saveOnboardingProgressAction(
-  input: z.input<typeof progressSchema>,
-): Promise<KeystoneResult> {
-  try {
-    await requirePermission("users.write");
-  } catch {
-    return { ok: false, error: "Not authorised. Org-admin access required." };
-  }
-  const parsed = progressSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Invalid step." };
-
-  const me = await getCurrentAppUser();
-  if (!me) return { ok: false, error: "Not signed in." };
-  const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
-
-  const now = new Date();
-  await db
-    .insert(onboardingProgress)
-    .values({
-      organizationId: me.organizationId,
-      currentStep: parsed.data.step,
-      updatedBy: me.id,
-    })
-    .onConflictDoUpdate({
-      target: onboardingProgress.organizationId,
-      set: { currentStep: parsed.data.step, updatedBy: me.id, updatedAt: now },
-    });
-
-  revalidatePath("/dashboard/setup");
-  return { ok: true };
-}
 
 const finishSchema = z.object({
   // "complete" = finished all steps; "skip" = dismissed early.

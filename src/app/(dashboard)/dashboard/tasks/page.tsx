@@ -1,137 +1,103 @@
 import Link from "next/link";
-import { Kpi, Card } from "@/components/dashboard/primitives";
+import { DateTile, FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { DoneButton, NewTaskButton } from "@/components/crm-tasks/new-task-button";
 import { Forbidden } from "@/components/ui/state";
-import { TaskFeed } from "@/components/crm-tasks/task-feed";
-import { TasksTabs } from "./_tasks-client";
-import { NewTaskButton } from "@/components/crm-tasks/new-task-button";
-import {
-  listMyOpenTasks,
-  listOrgDueTasks,
-  listAssignableUsers,
-} from "@/features/crm-tasks/services";
-import { listOwners } from "@/features/owners/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
-
-/**
- * My tasks / follow-ups — the HighLevel-style personal CRM queue. Buckets the
- * current user's OPEN tasks into overdue / due-today / upcoming, plus a
- * read-only org-wide "Team queue" of everything due today. All tasks are
- * created from a CRM record's <RecordTasks> panel and tie back to the record.
- */
+import { listAssignableUsers, listMyOpenTasks, listOrgDueTasks } from "@/features/crm-tasks/services";
+import { subjectHref, subjectTypeLabel, type CrmTaskView } from "@/features/crm-tasks/types";
+import { listOwners } from "@/features/owners/services";
+import { baliDate, stayMoment } from "@/lib/stay-dates";
 
 export const metadata = { title: "My tasks" };
 export const dynamic = "force-dynamic";
 
-export default async function TasksPage() {
+function Tasks({ tasks, canManage, owners, whose }: { tasks: CrmTaskView[]; canManage: boolean; owners: Map<string, string>; whose?: boolean }) {
+  return (
+    <ul className="stays alarms papers">
+      {tasks.map((t) => {
+        const href = subjectHref(t.subjectType, t.subjectId);
+        const about = owners.get(t.subjectId) ?? subjectTypeLabel(t.subjectType);
+        return (
+          <li key={t.id}>
+            {t.dueAt ? <DateTile iso={baliDate(new Date(t.dueAt))} tone={t.overdue ? "danger" : undefined} /> : <span className="desk-date" aria-hidden />}
+            <div className="who">
+              <b>{t.title}</b>
+              <small>{t.dueAt ? `By ${stayMoment(t.dueAt)}` : "No date"}</small>
+            </div>
+            <div className="said">
+              {href ? <Link href={href}>{about}</Link> : about}
+              <small>{[whose && (t.assigneeName ?? "Nobody yet"), t.body].filter(Boolean).join(". ")}</small>
+            </div>
+            <StateDot tone={t.overdue ? "danger" : t.dueToday ? "warn" : "quiet"}>{t.overdue ? "Late" : t.priority === "high" ? "Urgent" : t.dueToday ? "Today" : "Ahead"}</StateDot>
+            <div className="acts">{canManage && <DoneButton id={t.id} />}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const ctx = await getCurrentUserContext();
-  const canRead = hasPermission(ctx, "crm_tasks.read");
   const canManage = hasPermission(ctx, "crm_tasks.write");
-
-  if (!canRead && ctx.mode !== "demo") {
-    return (
-      <Forbidden
-        title="No access to CRM tasks"
-        reason="Follow-up tasks are visible to internal team members."
-        homeHref="/dashboard"
-        homeLabel="Back to dashboard"
-      />
-    );
+  if (!hasPermission(ctx, "crm_tasks.read") && ctx.mode !== "demo") {
+    return <Forbidden title="Only for the team" reason="Your role does not include these tasks." homeHref="/dashboard" homeLabel="Home" />;
   }
-
-  const [mine, teamDue, owners, assignableUsers] = await Promise.all([
-    listMyOpenTasks(),
-    listOrgDueTasks(100),
-    canManage ? listOwners() : Promise.resolve([]),
-    canManage ? listAssignableUsers() : Promise.resolve([]),
-  ]);
-  const ownerOptions = owners.map((o) => ({ id: o.id, name: o.displayName }));
-
-  const myTabBody = (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h3 className="text-label">Overdue</h3>
-        <TaskFeed
-          tasks={mine.overdue}
-          canManage={canManage}
-          emptyLabel="Nothing overdue."
-        />
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-label">Due today</h3>
-        <TaskFeed
-          tasks={mine.today}
-          canManage={canManage}
-          emptyLabel="No tasks due today."
-        />
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-label">Upcoming</h3>
-        <TaskFeed
-          tasks={mine.upcoming}
-          canManage={canManage}
-          emptyLabel="No upcoming tasks."
-        />
-      </section>
-    </div>
-  );
-
-  const teamTabBody = (
-    <TaskFeed
-      tasks={teamDue}
-      canManage={canManage}
-      showAssignee
-      emptyLabel="No tasks are due across the team today."
-    />
-  );
+  const team = (await searchParams).show === "team";
+  const [mine, teamDue, owners, people] = await Promise.all([listMyOpenTasks(), listOrgDueTasks(100), canManage ? listOwners() : [], canManage ? listAssignableUsers() : []]);
+  const names = new Map(owners.map((o) => [o.id, o.displayName]));
+  const groups: [string, CrmTaskView[]][] = [
+    ["Late", mine.overdue],
+    ["Today", mine.today],
+    ["Ahead", mine.upcoming],
+  ];
+  const add = canManage && <NewTaskButton owners={owners.map((o) => ({ id: o.id, name: o.displayName }))} assignableUsers={people} />;
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>My tasks</span>
-          </div>
-          <h1>My tasks</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Follow-ups across owners, contacts, leads, buyers and deals. Create
-            one here, or from any record&apos;s Tasks tab.
-          </p>
-        </div>
-        {canManage ? (
-          <div className="actions">
-            <NewTaskButton owners={ownerOptions} assignableUsers={assignableUsers} />
-          </div>
-        ) : null}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mt-6">
-        <Kpi label="Overdue" value={mine.overdue.length} tone={mine.overdue.length > 0 ? "gold" : undefined} />
-        <Kpi label="Due today" value={mine.today.length} />
-        <Kpi label="Upcoming" value={mine.upcoming.length} />
-        <Kpi label="Open (you)" value={mine.total} />
-      </div>
-
-      <Card padding="lg" className="mt-6">
-        <TasksTabs
-          initialId="mine"
-          tabs={[
-            { id: "mine", label: "My tasks", count: mine.total },
-            { id: "team", label: "Team due today", count: teamDue.length },
-          ]}
-          panels={{ mine: myTabBody, team: teamTabBody }}
-        />
-      </Card>
-
-      {mine.total === 0 && teamDue.length === 0 && (
-        <p className="mt-6 text-[13px] text-ink-tertiary">
-          No follow-ups yet. Use{" "}
-          <span className="text-ink-secondary">New task</span> above, or open an{" "}
-          <Link href="/dashboard/owners" className="text-accent hover:underline">
-            owner record
-          </Link>{" "}
-          and use the Tasks tab to schedule your first reminder.
-        </p>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard", label: "Home" }} title={team ? "Tasks of the team" : "My tasks"} lead="Calls, letters and promises to owners. Cleaning and repairs have their own page in Operations." actions={add} />
+      <nav className="work-seg site-seg" aria-label="Whose tasks">
+        <Link href="/dashboard/tasks" aria-current={team ? undefined : "page"}>
+          Mine
+        </Link>
+        <Link href="/dashboard/tasks?show=team" aria-current={team ? "page" : undefined}>
+          The team today
+        </Link>
+      </nav>
+      {team ? (
+        teamDue.length === 0 ? (
+          <WorkEmpty photo="villa-hillside" title="Nothing for today">
+            Late tasks of everybody and those for today appear here.
+          </WorkEmpty>
+        ) : (
+          <WorkCard title="For today and late" count={teamDue.length}>
+            <Tasks tasks={teamDue} canManage={canManage} owners={names} whose />
+          </WorkCard>
+        )
+      ) : mine.total === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="You have no tasks">
+          Add one here or on the page of an owner, and we remind you in time.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "To do today", value: mine.today.length + mine.overdue.length, sub: `${mine.total} in all` }}
+            rest={[
+              { label: "Late", value: mine.overdue.length, tone: mine.overdue.length ? "danger" : undefined },
+              { label: "Ahead", value: mine.upcoming.length },
+              { label: "The team today", value: teamDue.length },
+            ]}
+          />
+          {groups.map(
+            ([title, tasks]) =>
+              tasks.length > 0 && (
+                <WorkCard key={title} title={title} count={tasks.length}>
+                  <Tasks tasks={tasks} canManage={canManage} owners={names} />
+                </WorkCard>
+              ),
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }

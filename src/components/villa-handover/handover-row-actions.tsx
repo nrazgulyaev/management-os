@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem, Row } from "@/components/finance/finance-form";
 import { askConfirm, askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import {
@@ -45,69 +46,64 @@ export function AcceptHandoverForm({
   const [newName, setNewName] = useState(defaultProjectName);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string; villaId?: string } | null>(null);
-  const cls = "rounded border border-line-soft bg-canvas px-2 py-1.5 text-sm";
-
   if (msg?.ok) {
     return (
-      <p className="text-sm text-success" role="status">
-        Accepted. <a className="underline" href={`/dashboard/villas/${msg.villaId}`}>Open the villa</a>
+      <p className="case-text" role="status">
+        The villa is yours now. <a href={`/dashboard/villas/${msg.villaId}`}>Open the villa</a>
       </p>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select className={cls} value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
-        <option value="">New project…</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-      {!projectId && (
-        <input
-          className={cls}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="Project name"
-          aria-label="New project name"
-        />
-      )}
-      <button
-        type="button"
-        className="btn btn-accent btn-sm"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await acceptHandoverAction({
-              id,
-              projectId: projectId || null,
-              newProjectName: projectId ? undefined : newName,
+    <>
+      <div className="fin-form">
+        <Row label="Put it into">
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">A new project</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Row>
+        {!projectId && (
+          <Row label="Name of the new project">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </Row>
+        )}
+      </div>
+      <Problem>{msg && !msg.ok ? msg.text : null}</Problem>
+      <div className="chat-press handed-acts">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await acceptHandoverAction({ id, projectId: projectId || null, newProjectName: projectId ? undefined : newName });
+              setMsg(r.ok ? { ok: true, text: "", villaId: r.villaId } : { ok: false, text: r.error });
+            })
+          }
+        >
+          {pending ? "Saving…" : "Take the villa"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={pending}
+          onClick={async () => {
+            const answer = await askText("Refuse this villa? The developer sees your answer.", { label: "Reason, if you want to give one", type: "note", min: 0, confirmLabel: "Refuse", danger: true });
+            if (answer === null) return;
+            start(async () => {
+              const r = await declineHandoverAction({ id, note: answer || undefined });
+              if (!r.ok) setMsg({ ok: false, text: r.error });
             });
-            setMsg(r.ok ? { ok: true, text: "", villaId: r.villaId } : { ok: false, text: r.error });
-          })
-        }
-      >
-        {pending ? "Accepting…" : "Accept villa"}
-      </button>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        disabled={pending}
-        onClick={async () => {
-          const answer = await askText("Decline this handover?", { label: "Reason, if you want to give one", type: "note", min: 0, confirmLabel: "Decline", danger: true });
-          if (answer === null) return;
-          const note = answer || undefined;
-          start(async () => {
-            const r = await declineHandoverAction({ id, note });
-            if (!r.ok) setMsg({ ok: false, text: r.error });
-          });
-        }}
-      >
-        Decline
-      </button>
-      {msg && !msg.ok && <span className="text-xs text-danger">{msg.text}</span>}
-    </div>
+          }}
+        >
+          Refuse
+        </button>
+      </div>
+    </>
   );
 }

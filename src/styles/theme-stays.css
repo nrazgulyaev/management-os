@@ -123,3 +123,6 @@
 .sheet-form.recipe .case-none { margin-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
 .sheet-form.recipe label.text-xs, .sheet-form.recipe legend { font-size: 14px; color: var(--t-ink-2); }
 .sheet-form.recipe > :is([role="alert"], :last-child) { grid-column: 1 / -1; }
+.stays.alarms.visits > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.2fr) 140px 300px; }
+.stays.visits .acts { flex-wrap: nowrap; }
+@media (max-width: 1080px) { .stays.alarms.visits > li { grid-template-columns: 78px minmax(0, 1fr); } .stays.visits .acts { flex-wrap: wrap; } }
