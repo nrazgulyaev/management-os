@@ -40,3 +40,32 @@ test("only our own sweep passes the auth wall without a session", () => {
   assert.equal(isWarmUpRequest("HEAD", h({ "x-warm-up": "1", authorization: "Bearer " }), undefined), false);
   assert.equal(isWarmUpRequest("HEAD", h({ "x-warm-up": "1", authorization: "Bearer " }), ""), false);
 });
+
+test("errors of the keep-warm sweep are not reported, all others are", async () => {
+  const Sentry = await import("@sentry/nextjs");
+  const { onRequestError } = await import("../src/instrumentation");
+  const sent: string[] = [];
+  Sentry.init({
+    dsn: "http://x@localhost:9/1",
+    beforeSend(event) {
+      sent.push(event.exception?.values?.[0]?.value ?? "");
+      return null;
+    },
+  });
+  const before = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "s3cret";
+  const context = { routerKind: "App Router", routePath: "/dashboard", routeType: "render" };
+  const report = (name: string, method: string, headers: Record<string, string>) =>
+    onRequestError(new Error(name), { path: "/dashboard", method, headers }, context);
+  try {
+    report("sweep", "HEAD", { "x-warm-up": "1", authorization: "Bearer s3cret" });
+    report("wrong secret", "HEAD", { "x-warm-up": "1", authorization: "Bearer other" });
+    report("person", "GET", { "x-warm-up": "1", authorization: "Bearer s3cret" });
+    await Sentry.flush(1000);
+  } finally {
+    if (before === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = before;
+    await Sentry.close(0);
+  }
+  assert.deepEqual(sent, ["wrong secret", "person"]);
+});
