@@ -54,6 +54,7 @@ export * from "./owner-intelligence";
 export * from "./guest-journey";
 export * from "./service-fulfilment";
 export * from "./dynamic-pricing";
+export * from "./price-autopilot";
 export * from "./direct-booking";
 export * from "./payments";
 export * from "./direct-booking-finance";
