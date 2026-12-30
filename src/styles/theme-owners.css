@@ -86,7 +86,7 @@
 .agr-villas b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); }
 .agr-file a { display: inline-flex; align-items: center; min-height: 46px; max-width: 100%; padding: 8px 22px; border-radius: 24px; background: var(--t-second); font-size: 15px; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
 .link-out { width: 100%; min-height: 46px; margin-top: 14px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 14px; background: var(--t-canvas); font: inherit; font-size: 14.5px; }
-@media (max-width: 860px) { .agr-villas li { grid-template-columns: minmax(0, 1fr) auto; } .agr-villas li > :nth-child(n + 3) { grid-column: 1 / -1; } }
+@media (max-width: 860px) { .agr-villas li { grid-template-columns: minmax(0, 1fr); } .agr-villas li > :nth-child(n + 3) { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .agr-sides { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- The owner reads and confirms ---------------------- */
@@ -188,3 +188,7 @@
   .stay-side { padding: 22px; }
   .own-next li { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* A bar too short for its label stays plain; the name is in its title and for screen readers. */
+.own-row li { container-type: inline-size; }
+@container (max-width: 68px) { .own-row li > span:first-child { opacity: 0; } }

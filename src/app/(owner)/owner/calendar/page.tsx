@@ -28,11 +28,6 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
           <h1>Calendar</h1>
           <p>{villas.length > 1 ? "Who stays in your villas, and free dates for your own visit." : "Who stays in your villa, and free dates for your own visit."}</p>
         </div>
-        <div className="actions">
-          <Link href="/owner/stays" className="btn btn-ghost">
-            My stays
-          </Link>
-        </div>
       </header>
       {villas.length === 0 ? (
         <WorkEmpty title="No villa here yet">Your villas appear here once the team adds them to your account.</WorkEmpty>
