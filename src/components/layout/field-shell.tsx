@@ -37,6 +37,7 @@ export function FieldShell({
   profile,
   demoMode = false,
   stock = true,
+  linen = true,
   office = true,
   lang,
 }: {
@@ -47,15 +48,17 @@ export function FieldShell({
   demoMode?: boolean;
   /** May the person see what is in stock, and open the back office? */
   stock?: boolean;
+  /** Does the person count linen? */
+  linen?: boolean;
   office?: boolean;
   lang: FieldLang;
 }) {
   const t = fieldWords(lang);
-  const words: Record<string, string> = { "/field": t.today, "/field/inventory": t.stock };
+  const words: Record<string, string> = { "/field": t.today, "/field/linen": t.linen, "/field/inventory": t.stock };
   const pathname = usePathname();
   const navItems = demoMode
     ? fieldNav
-    : fieldNav.filter((item) => item.href !== "/field/tasks/demo" && (stock || item.href !== "/field/inventory"));
+    : fieldNav.filter((item) => item.href !== "/field/tasks/demo" && (stock || item.href !== "/field/inventory") && (linen || item.href !== "/field/linen"));
   return (
     <div data-product="management" data-surface="field" lang={lang} className="field min-h-screen flex flex-col">
       <ServiceWorkerRegister />

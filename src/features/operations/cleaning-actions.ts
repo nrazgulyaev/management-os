@@ -10,13 +10,17 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { getDb } from "@/lib/db/client";
 import { isUniqueViolation } from "@/lib/db/errors";
+import { cleaningNotes, cleaningProgress } from "@/lib/db/schema/cleaning";
 import { operationTasks, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
 import { villas } from "@/lib/db/schema/projects";
+import { later } from "@/lib/later";
 import { baliDate } from "@/lib/stay-dates";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import { updateChecklistItemAction, updateOperationTaskStatusAction } from "./actions";
 import { attachCheckoutChecklist } from "./cleaning-checklist";
 import { applyCleaningPlan, loadCleaningPlan, syncBoardAssignee, tellCleaner, tellManagers } from "./cleaning-plan";
+import { makeFollowUps, readNote } from "./cleaning-report";
+import { followUpOfReason } from "./cleaning-report-pure";
 import { cleanerFits, type CleanerFit } from "./cleaning-plan-pure";
 import { buildTaskCode } from "./codes";
 import { nextDailyCounter } from "./services";
@@ -232,7 +236,7 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
   const [task] = await db
-    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, category: operationTasks.category, title: operationTasks.title, villa: villas.unitCode })
+    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, category: operationTasks.category, title: operationTasks.title, villaId: operationTasks.villaId, projectId: operationTasks.projectId, villa: villas.unitCode })
     .from(operationTasks)
     .leftJoin(villas, eq(villas.id, operationTasks.villaId))
     .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId)))
@@ -259,9 +263,68 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   form.set("notes", said);
   const r = parsed.data.itemId ? await updateChecklistItemAction(null, form) : await updateOperationTaskStatusAction(null, form);
   if (!r.ok) return { ok: false, error: r.error };
+  const [note] = await db
+    .insert(cleaningNotes)
+    .values({ organizationId, taskId: task.id, checklistItemId: parsed.data.itemId ?? null, authorId: me?.id ?? null, kind: "problem", body: said, readAt: new Date() })
+    .returning({ id: cleaningNotes.id });
+  const next = followUpOfReason(parsed.data.reason, where ? where.slice(0, -2) : null);
+  if (next) await makeFollowUps(organizationId, { id: note.id, body: said, villa_id: task.villaId, project_id: task.projectId, author: me?.fullName ?? null }, [next]);
   const cleaning = task.category === "housekeeping";
   const work = cleaning ? "cleaning" : task.title;
   await tellManagers({ organizationId, taskId: task.id, href: cleaning ? undefined : `/dashboard/operations/tasks/${task.id}`, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? `problem found during ${work}` : `${work} has stopped`}`, body: `${me?.fullName ?? "Staff"}. ${where}${said}` });
   refresh();
+  return { ok: true, message: "Sent." };
+}
+
+/** The cleaner took the task, or set off to the villa. Only the person who has it can say so. */
+export async function cleanerStepAction(input: { taskId: string; step: "accepted" | "on_way" }): Promise<CleaningResult> {
+  await requirePermission("operations.write");
+  const parsed = z.object({ taskId: z.string().uuid(), step: z.enum(["accepted", "on_way"]) }).safeParse(input);
+  const db = getDb();
+  if (!parsed.success || !db) return { ok: false, error: "Task not found." };
+  const organizationId = await requireOrgId();
+  const me = await getCurrentAppUser();
+  const [task] = await db
+    .select({ id: operationTasks.id })
+    .from(operationTasks)
+    .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId), eq(operationTasks.assignedTo, me?.id ?? parsed.data.taskId), inArray(operationTasks.status, ["open", "scheduled"])))
+    .limit(1);
+  if (!task || !me) return { ok: false, error: "Task not found." };
+  const now = new Date();
+  const onWayAt = parsed.data.step === "on_way" ? now : null;
+  await db
+    .insert(cleaningProgress)
+    .values({ taskId: task.id, userId: me.id, organizationId, acceptedAt: now, onWayAt })
+    .onConflictDoUpdate({ target: [cleaningProgress.taskId, cleaningProgress.userId], set: onWayAt ? { onWayAt } : { userId: me.id } });
+  await recordAuditEvent({ organizationId, actorUserId: me.id, action: `operations.cleaning.${parsed.data.step}`, entityType: "operation_task", entityId: task.id });
+  refresh();
+  revalidatePath(`/field/tasks/${task.id}`);
+  return { ok: true, message: "Saved." };
+}
+
+const noteSchema = z.object({ taskId: z.string().uuid(), text: z.string().trim().min(1).max(1500), byVoice: z.boolean().default(false) });
+
+/** The cleaner's own words, written or dictated. The AI reads them after the answer is sent. */
+export async function sendCleaningNoteAction(input: z.input<typeof noteSchema>): Promise<CleaningResult> {
+  const ctx = await requirePermission("operations.write");
+  const parsed = noteSchema.safeParse(input);
+  const db = getDb();
+  if (!parsed.success || !db) return { ok: false, error: "Write something first." };
+  const organizationId = await requireOrgId();
+  const me = await getCurrentAppUser();
+  const [task] = await db
+    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo })
+    .from(operationTasks)
+    .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId), eq(operationTasks.category, "housekeeping")))
+    .limit(1);
+  if (!task || (task.assignedTo !== me?.id && !hasPermission(ctx, "operations.assign"))) return { ok: false, error: "Task not found." };
+  const [note] = await db
+    .insert(cleaningNotes)
+    .values({ organizationId, taskId: task.id, authorId: me?.id ?? null, kind: "note", body: parsed.data.text, byVoice: parsed.data.byVoice })
+    .returning({ id: cleaningNotes.id });
+  later(() => readNote(organizationId, note.id));
+  refresh();
+  revalidatePath(`/field/tasks/${task.id}`);
+  revalidatePath(`/dashboard/operations/tasks/${task.id}`);
   return { ok: true, message: "Sent." };
 }

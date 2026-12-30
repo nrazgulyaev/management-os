@@ -51,11 +51,13 @@ export default async function FieldLayout({
   let email: string | null = null;
   let demoMode = false;
   let stock = true;
+  let linen = true;
   let office = true;
   try {
     const ctx = await getCurrentUserContext();
     demoMode = ctx.mode === "demo";
     stock = hasPermission(ctx, "inventory.read");
+    linen = hasPermission(ctx, "housekeeping.write");
     office = !isFieldOnly(ctx);
     // Demo / unconfigured-DB mode stays open so the platform is browsable.
     if (ctx.mode !== "demo") {
@@ -81,7 +83,7 @@ export default async function FieldLayout({
   }
   const profile = { initials: initialsFrom(name, email), name, email };
   return (
-    <FieldShell profile={profile} demoMode={demoMode} stock={stock} office={office} lang={await readFieldLang()}>
+    <FieldShell profile={profile} demoMode={demoMode} stock={stock} linen={linen} office={office} lang={await readFieldLang()}>
       {children}
     </FieldShell>
   );

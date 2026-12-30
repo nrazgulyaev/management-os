@@ -52,6 +52,7 @@ export const PAGE_RULES: readonly PageRule[] = [
   { prefix: "/dashboard/service-fulfilment", key: "service_fulfilment.read" },
   { prefix: "/dashboard/utilities", key: "utilities.read" },
   { prefix: "/dashboard/inventory", key: "inventory" },
+  { prefix: "/dashboard/inventory/prices", key: "procurement.read" },
   { prefix: "/dashboard/procurement", key: "procurement" },
   { prefix: "/dashboard/pricing", key: "pricing" },
   { prefix: "/dashboard/direct-bookings", key: "direct_booking.read" },

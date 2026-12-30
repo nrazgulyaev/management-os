@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, TriangleAlert } from "lucide-react";
-import { reportCleaningProblemAction } from "@/features/operations/cleaning-actions";
+import { cleanerStepAction, reportCleaningProblemAction } from "@/features/operations/cleaning-actions";
 import { completeChecklistAction, updateChecklistItemAction, updateOperationTaskStatusAction } from "@/features/operations/actions";
 import { fieldPhrase, fieldWords, ITEM_PROBLEMS, TASK_PROBLEMS, type FieldLang } from "@/features/field/i18n";
+import { NoteBox, type SentNote } from "@/components/field/note-box";
 import { shrinkPhoto } from "@/components/field/shrink-photo";
 import { drainPendingPhotos, queueOfflinePhoto } from "@/lib/development/client/offline-queue";
 
@@ -19,6 +20,8 @@ export interface CleanerItem {
   notes: string | null;
   /** Photos already on the server. */
   photos: string[];
+  /** What the AI asks to look at again on the last photo. Advice only: the line stays done. */
+  advice: string | null;
 }
 
 const form = (o: Record<string, string>) => {
@@ -35,6 +38,8 @@ export function CleanerTask({
   status,
   checklistId,
   items,
+  step,
+  notes,
 }: {
   lang: FieldLang;
   taskId: string;
@@ -42,6 +47,9 @@ export function CleanerTask({
   status: string;
   checklistId: string | null;
   items: CleanerItem[];
+  /** How far this cleaner is before the start. */
+  step: "new" | "accepted" | "on_way";
+  notes: SentNote[];
 }) {
   const t = fieldWords(lang);
   const router = useRouter();
@@ -69,6 +77,12 @@ export function CleanerTask({
   async function move(to: string) {
     setBusy(true);
     if (await attempt(() => updateOperationTaskStatusAction(null, form({ id: taskId, status: to })))) router.refresh();
+    setBusy(false);
+  }
+
+  async function tell(next: "accepted" | "on_way") {
+    setBusy(true);
+    if (await attempt(() => cleanerStepAction({ taskId, step: next }))) router.refresh();
     setBusy(false);
   }
 
@@ -153,9 +167,24 @@ export function CleanerTask({
     return (
       <div className="fl-go">
         {status === "blocked" && <p className="fl-warn">{t.stopped}</p>}
-        <button type="button" className="fl-big" disabled={busy} onClick={() => move("in_progress")}>
-          {status === "blocked" ? t.again : t.start}
-        </button>
+        {status !== "blocked" && step === "new" ? (
+          <button type="button" className="fl-big" disabled={busy} onClick={() => tell("accepted")}>
+            {t.accept}
+          </button>
+        ) : status !== "blocked" && step === "accepted" ? (
+          <>
+            <button type="button" className="fl-big" disabled={busy} onClick={() => tell("on_way")}>
+              {t.setOff}
+            </button>
+            <button type="button" className="fl-second" disabled={busy} onClick={() => move("in_progress")}>
+              {t.atVilla}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="fl-big" disabled={busy} onClick={() => move("in_progress")}>
+            {status === "blocked" ? t.again : t.start}
+          </button>
+        )}
         {status !== "blocked" && (
           <button type="button" className="fl-quiet" onClick={() => setAsking("task")}>
             {t.cannotWork}
@@ -163,6 +192,7 @@ export function CleanerTask({
         )}
         {bad}
         {problem}
+        {status === "blocked" && <NoteBox lang={lang} taskId={taskId} sent={notes} />}
       </div>
     );
   }
@@ -257,6 +287,12 @@ export function CleanerTask({
                         ))}
                       </div>
                     )}
+                    {i.advice && !taken[i.id] && state !== "failed" && (
+                      <p className="look">
+                        <b>{t.lookAgain}</b>
+                        {i.advice}
+                      </p>
+                    )}
                     {state === "failed" ? (
                       <p className="sent">{t.problemSent}</p>
                     ) : (
@@ -272,6 +308,7 @@ export function CleanerTask({
           </ul>
         </section>
       ))}
+      <NoteBox lang={lang} taskId={taskId} sent={notes} />
       <button type="button" className="fl-quiet" onClick={() => setAsking("task")}>
         {t.cannotWork}
       </button>

@@ -470,8 +470,8 @@ export async function listTaskMaterialUsage(
 // Daily counter for movement codes
 // -----------------------------------------------------------------------------
 
-export async function nextMovementCounter(): Promise<number> {
-  const db = getDb();
+export async function nextMovementCounter(tx?: Pick<NonNullable<ReturnType<typeof getDb>>, "select">): Promise<number> {
+  const db = tx ?? getDb();
   if (!db) return 1;
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const pattern = `MV-${today}-%`;

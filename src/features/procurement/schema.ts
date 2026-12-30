@@ -117,7 +117,8 @@ export const receivePurchaseOrderLineSchema = z.object({
   purchaseOrderId: z.string().uuid(),
   lineId: z.string().uuid(),
   receivedQuantity: z.coerce.number().nonnegative(),
-  toLocationId: z.string().uuid(),
+  /** Empty = the villas the line was bought for, or the store. */
+  toLocationId: optionalUuid,
 });
 
 export type CreatePurchaseRequestInput = z.infer<typeof createPurchaseRequestSchema>;
