@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
-import { guests } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 import type { WithSource } from "@/features/types";
 
 export interface GuestRow {
@@ -48,6 +48,19 @@ export async function listGuests(): Promise<WithSource<GuestRow>[]> {
     status: r.status,
     isVip: r.isVip,
   }));
+}
+
+/** How many stays each guest of the company has, and the newest one. Cancelled stays and mere questions do not count. */
+export async function guestStays(): Promise<Map<string, { count: number; lastCheckIn: string }>> {
+  const db = getDb();
+  if (!db) return new Map();
+  const organizationId = await requireOrgId();
+  const rows = await db
+    .select({ guestId: bookings.guestId, count: sql<number>`count(*)::int`, lastCheckIn: sql<string>`max(${bookings.checkIn})::text` })
+    .from(bookings)
+    .where(and(eq(bookings.organizationId, organizationId), isNotNull(bookings.guestId), notInArray(bookings.status, ["cancelled", "no_show", "inquiry"])))
+    .groupBy(bookings.guestId);
+  return new Map(rows.map((r) => [r.guestId!, { count: r.count, lastCheckIn: r.lastCheckIn }]));
 }
 
 /**

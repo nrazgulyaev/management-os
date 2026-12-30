@@ -29,7 +29,7 @@ export const createSeasonSchema = z
     stopSell: z.boolean().optional().default(false),
   })
   .refine((d) => d.endsOn >= d.startsOn, {
-    message: "endsOn must be on or after startsOn",
+    message: "The last night cannot be before the first one.",
     path: ["endsOn"],
   });
 

@@ -1,187 +1,108 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { DateTile, FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { listVillas } from "@/features/villas/services";
 import { quoteForRange } from "@/features/pricing/services";
-import { buildPublicQuoteResponse } from "@/features/pricing/public-quote";
+import { formatMoneyMinor } from "@/lib/money";
+import { stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Rate quote tester" };
+export const metadata = { title: "Check a price" };
 export const dynamic = "force-dynamic";
 
-const date = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const weekday = (iso: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const FROM = { override: "Set for this date", season: "Season price", base: "Usual price" };
 
-export default async function QuoteTesterPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ villaId?: string; checkIn?: string; checkOut?: string }>;
-}) {
+export default async function QuoteTesterPage({ searchParams }: { searchParams: Promise<{ villaId?: string; checkIn?: string; checkOut?: string }> }) {
   const sp = await searchParams;
   const villas = await listVillas();
-
-  const validInput =
-    sp.villaId &&
-    sp.checkIn &&
-    sp.checkOut &&
-    date.test(sp.checkIn) &&
-    date.test(sp.checkOut) &&
-    sp.checkOut > sp.checkIn;
-
-  let result: ReturnType<typeof buildPublicQuoteResponse> | null = null;
-  if (validInput) {
-    const q = await quoteForRange({
-      villaId: sp.villaId!,
-      checkIn: sp.checkIn!,
-      checkOut: sp.checkOut!,
-    });
-    result = buildPublicQuoteResponse(q);
-  }
+  const villa = villas.find((v) => v.id === sp.villaId);
+  const asked = !!villa && isDay(sp.checkIn) && isDay(sp.checkOut);
+  const backwards = asked && sp.checkOut! <= sp.checkIn!;
+  const q = asked && !backwards ? await quoteForRange({ villaId: villa.id, checkIn: sp.checkIn!, checkOut: sp.checkOut! }) : null;
+  const nights = q ? `${q.nights} ${q.nights === 1 ? "night" : "nights"}` : "";
+  const planHref = q?.ratePlanId ? `/dashboard/bookings/rates/${q.ratePlanId}` : null;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> /{" "}
-            <Link href="/dashboard/bookings/rates">Rate plans</Link> /{" "}
-            <span>Quote tester</span>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/bookings/rates", label: "Rate plans" }} title="Check a price" lead="The same answer your website gets when it asks for the price of a stay. It does not check whether the villa is free." />
+
+      {/* GET form: the address keeps the choice */}
+      <form className="price-ask" data-four>
+        <label>
+          <span>Villa</span>
+          <select name="villaId" defaultValue={villa?.id ?? ""} required className="select">
+            <option value="">Choose a villa</option>
+            {villas.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.unitCode}, {v.projectName ?? "no project"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Arrival</span>
+          <input type="date" name="checkIn" defaultValue={sp.checkIn ?? ""} required className="input" />
+        </label>
+        <label>
+          <span>Departure</span>
+          <input type="date" name="checkOut" defaultValue={sp.checkOut ?? ""} required className="input" />
+        </label>
+        <button type="submit" className="btn btn-accent">
+          Show price
+        </button>
+        {backwards && <p data-bad>The departure date has to be after the arrival date.</p>}
+      </form>
+
+      {q?.reason === "no_plan" && (
+        <WorkCard title="No price yet">
+          <div className="ask">
+            <p className="case-text">{villa!.unitCode} has no rate plan, and neither does its project.</p>
+            <Link href="/dashboard/bookings/rates" className="btn btn-primary">
+              Open rate plans
+            </Link>
           </div>
-          <h1>Rate quote tester</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Submit a (villa, check-in, check-out) and see the same response
-            shape the public /api/v1/quote endpoint returns. Deterministic —
-            same inputs always produce the same numbers.
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Inputs</h2>
-        <Card padding="default">
-          <form className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-label">Villa</span>
-              <select
-                name="villaId"
-                defaultValue={sp.villaId ?? ""}
-                required
-                className="h-11 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-              >
-                <option value="">Select villa…</option>
-                {villas.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.unitCode} · {v.projectName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-label">Check-in</span>
-              <input
-                type="date"
-                name="checkIn"
-                defaultValue={sp.checkIn ?? ""}
-                required
-                className="h-11 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-label">Check-out</span>
-              <input
-                type="date"
-                name="checkOut"
-                defaultValue={sp.checkOut ?? ""}
-                required
-                className="h-11 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-              />
-            </label>
-            <button type="submit" className="btn btn-secondary">
-              Quote
-            </button>
-          </form>
-        </Card>
-      </div>
-
-      {result && (
-        <div>
-          <h2 className="section-title">Response</h2>
-          <Card padding="default">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              <Field label="ok" value={String(result.ok)} />
-              <Field label="available" value={String(result.available)} />
-              <Field label="currency" value={result.currency} />
-              <Field label="nights" value={String(result.nights)} />
-              <Field
-                label="gross"
-                value={`${result.grossAmountFormatted} ${result.currency}`}
-              />
-              <Field label="reason">
-                <HandoffBadge tone={result.reason === "ok" ? "ok" : "warn"}>
-                  {result.reason}
-                </HandoffBadge>
-              </Field>
-              {result.minLosRequired && (
-                <Field label="min LOS" value={String(result.minLosRequired)} />
-              )}
-              {result.warnings.length > 0 && (
-                <div className="md:col-span-4">
-                  <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-                    warnings
-                  </div>
-                  <ul className="text-sm text-ink-secondary mt-1 list-disc pl-5">
-                    {result.warnings.map((w, i) => (
-                      <li key={i}>{w}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          {result.nightlyBreakdown.length > 0 && (
-            <Card padding="none" overflowHidden className="mt-4">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col" className="num">Amount</th>
-                    <th scope="col">Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.nightlyBreakdown.map((n) => (
-                    <tr key={n.date}>
-                      <td className="mono">{showDate(n.date)}</td>
-                      <td className="num">
-                        {n.amountFormatted} {result.currency}
-                      </td>
-                      <td className="text-ink-tertiary text-xs">{humanize(n.source)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          )}
-        </div>
+        </WorkCard>
       )}
-    </div>
-  );
-}
 
-function Field({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-1">{children ?? <span>{value}</span>}</div>
+      {q && q.reason !== "no_plan" && (
+        <>
+          <FigureStrip
+            lead={
+              q.available
+                ? { label: `${nights}, ${stayDay(sp.checkIn!)} to ${stayDay(sp.checkOut!)}`, value: formatMoneyMinor(q.grossAmountMinor, q.currency), sub: "Before taxes and extras" }
+                : { label: "This stay cannot be booked", value: q.reason === "min_los_violation" ? "Too short" : "Closed", sub: q.reason === "min_los_violation" ? `The shortest stay is ${q.minLosWarning} nights.` : "One of these nights is closed for booking." }
+            }
+            rest={[
+              { label: "Average night", value: q.nights ? formatMoneyMinor(Math.round(q.grossAmountMinor / q.nights), q.currency) : "No price", sub: nights },
+              { label: "Shortest stay", value: q.minLosWarning ? `${q.minLosWarning} ${q.minLosWarning === 1 ? "night" : "nights"}` : "Any", sub: "For these dates" },
+            ]}
+          />
+          <WorkCard
+            title="Night by night"
+            count={q.breakdown.length}
+            aside={
+              planHref && (
+                <Link href={planHref} className="btn btn-secondary">
+                  Open the plan
+                </Link>
+              )
+            }
+          >
+            <ul className="rules priced">
+              {q.breakdown.map((n) => (
+                <li key={n.date}>
+                  <DateTile iso={n.date} tone={n.stopSell ? "quiet" : undefined} />
+                  <div>
+                    <b>{weekday(n.date)}</b>
+                    <small>{FROM[n.source]}</small>
+                  </div>
+                  <span data-closed={n.stopSell || undefined}>{n.stopSell ? "Closed" : formatMoneyMinor(n.nightlyRateMinor, q.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }

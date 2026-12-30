@@ -78,6 +78,14 @@ export interface ModalFirstAddButtonProps<TFormProps extends object> {
   disabled?: boolean;
 }
 
+/**
+ * React empties a form after every submit, also a failed one. Keep what was typed.
+ * A plain listener: React's own onReset is silent while it does this.
+ */
+function keepTyped(el: HTMLElement | null) {
+  el?.addEventListener("reset", (e) => e.preventDefault());
+}
+
 export function ModalFirstAddButton<TFormProps extends object>({
   label,
   modalTitle,
@@ -92,10 +100,13 @@ export function ModalFirstAddButton<TFormProps extends object>({
   disabled = false,
 }: ModalFirstAddButtonProps<TFormProps>) {
   const [open, setOpen] = React.useState(false);
+  // A new number draws the form afresh, so the next one does not open with the saved values.
+  const [round, setRound] = React.useState(0);
   const router = useRouter();
 
   const handleSuccess = React.useCallback(() => {
     setOpen(false);
+    setRound((n) => n + 1);
     router.refresh();
   }, [router]);
 
@@ -128,8 +139,9 @@ export function ModalFirstAddButton<TFormProps extends object>({
           )
         }
       >
-        <div className="pop-wrap">
+        <div className="pop-wrap" ref={keepTyped}>
           <FormComponent
+            key={round}
             {...((formProps ?? {}) as TFormProps)}
             onSuccess={handleSuccess}
             onCancel={handleCancel}

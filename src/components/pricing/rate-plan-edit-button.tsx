@@ -27,7 +27,6 @@ export function RatePlanEditButton({
     <ModalFirstAddButton
       label="Edit"
       modalTitle="Edit rate plan"
-      modalDescription="Rename, re-scope, re-price, or archive this rate plan."
       formComponent={EditRatePlanForm}
       formProps={{ plan, villas, projects }}
       size="lg"

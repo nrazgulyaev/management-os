@@ -39,7 +39,6 @@ export function ArchiveButton({
         {archived ? (
           <Button
             type="button"
-            size="sm"
             variant="secondary"
             disabled={pending}
             onClick={() => {
@@ -58,8 +57,7 @@ export function ArchiveButton({
         ) : (
           <Button
             type="button"
-            size="sm"
-            variant="destructive"
+            variant="ghost"
             disabled={pending}
             onClick={() => setConfirmOpen(true)}
           >
