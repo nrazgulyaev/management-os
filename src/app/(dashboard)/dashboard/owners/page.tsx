@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
-import { SourceBadge } from "@/components/ui/source-badge";
+import { FigureStrip, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { showTotals } from "@/features/finance/totals";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listOwnersForCrm, listOwnershipShares } from "@/features/owners/services";
 import { OnboardOwnerLauncher } from "@/components/owners/onboard-owner-launcher";
 import { listVillas } from "@/features/villas/services";
-import { NoItemsYet } from "@/components/ui/primitives";
 import { canManageEntity } from "@/features/auth/permissions";
 import { isSuperAdminContext } from "@/features/auth/require-super-admin";
 import { requireCabinetAccess } from "@/features/keystone/access";
@@ -18,7 +18,7 @@ import { listTagsForSubjects, listOrgTags } from "@/features/crm-custom-fields/s
 import { OwnersListClient, type OwnerRowVM } from "./_owners-list-client";
 import type { FilterFieldDef } from "@/features/crm/saved-views/filter-types";
 
-export const metadata = { title: "Owners & investors" };
+export const metadata = { title: "Owners" };
 export const dynamic = "force-dynamic";
 
 async function viewAsOwnerAction(formData: FormData) {
@@ -27,15 +27,6 @@ async function viewAsOwnerAction(formData: FormData) {
   if (!ownerId) return;
   await startImpersonatingOwner(ownerId);
 }
-
-/** Row tint that mirrors the retention-risk level — flag rows read warm,
- *  watch rows read amber, ok rows stay neutral. Kept subtle so the table
- *  still scans as a director CRM, not an alert board. */
-const riskRowClass: Record<string, string> = {
-  ok: "",
-  watch: "bg-warn-weak/30",
-  flag: "bg-danger-weak/30",
-};
 
 /** Advanced-filter fields offered on the owners list. */
 const OWNER_FILTER_FIELDS: FilterFieldDef[] = [
@@ -71,20 +62,20 @@ const OWNER_FILTER_FIELDS: FilterFieldDef[] = [
   },
   {
     key: "riskLevel",
-    label: "Retention risk",
+    label: "Relationship",
     type: "select",
     options: [
-      { value: "ok", label: "OK" },
-      { value: "watch", label: "Watch" },
-      { value: "flag", label: "Flag" },
+      { value: "ok", label: "All good" },
+      { value: "watch", label: "Keep an eye on it" },
+      { value: "flag", label: "Needs attention" },
     ],
   },
   {
     key: "portalStatus",
-    label: "Portal",
+    label: "Owner's cabinet",
     type: "select",
     options: [
-      { value: "active", label: "Active" },
+      { value: "active", label: "Open" },
       { value: "invited", label: "Invited" },
       { value: "not-invited", label: "Not invited" },
     ],
@@ -125,7 +116,6 @@ export default async function OwnersPage() {
     "owner",
     owners.map((o) => o.id),
   );
-  const source = owners[0]?.source ?? "mock";
   // A villa that already has an owner is shared through Ownership shares, not here.
   const taken = new Set((await listOwnershipShares()).filter((s) => s.status === "active").map((s) => s.villaId));
   const availableVillas = villas.filter((v) => !taken.has(v.id)).map((v) => ({
@@ -145,24 +135,11 @@ export default async function OwnersPage() {
   const activeCount = owners.filter((o) => o.status === "active").length;
   const onboardingCount = owners.filter((o) => o.status === "onboarding").length;
 
-  // KPI strip mirrors the mgmt-p1 owners mock: active count, retention
-  // flags, YTD net paid (summed), portal engagement. All derived from the
-  // already-fetched owner rows — no extra round-trip.
-  const flaggedCount = owners.filter((o) => o.riskLevel === "flag").length;
-  const watchCount = owners.filter((o) => o.riskLevel === "watch").length;
-  const ytdNetTotalMinor = owners.reduce((sum, o) => sum + o.ytdNetMinor, 0n);
-  const ytdNetLabel =
-    ytdNetTotalMinor > 0n
-      ? formatMoneyMinor(ytdNetTotalMinor, "USD", { compact: true })
-      : "—";
-  const reachableOwners = owners.filter(
-    (o) => o.portalStatus === "active" || o.portalStatus === "invited",
-  ).length;
-  const portalActive = owners.filter((o) => o.portalStatus === "active").length;
-  const portalEngagement =
-    reachableOwners > 0
-      ? `${Math.round((portalActive / reachableOwners) * 100)}%`
-      : "—";
+  const needCare = owners.filter((o) => o.riskLevel !== "ok").length;
+  const withCabinet = owners.filter((o) => o.portalStatus === "active").length;
+  const villaTotal = new Set(owners.flatMap((o) => o.villaIds)).size;
+  const income = showTotals(owners.map((o) => ({ amountMinor: o.ytdNetMinor, currency: o.currency })));
+  const photos = await getVillaHeroUrls([...new Set(owners.flatMap((o) => o.villaIds))]).catch((): Record<string, string> => ({}));
 
   const rows: OwnerRowVM[] = owners.map((o) => ({
     id: o.id,
@@ -170,10 +147,9 @@ export default async function OwnersPage() {
     legalName: o.legalName,
     type: o.type,
     tier: o.tier,
-    ytdNetLabel:
-      o.ytdNetMinor > 0n
-        ? formatMoneyMinor(o.ytdNetMinor, "USD", { compact: true })
-        : "—",
+    ytdNetLabel: o.ytdNetMinor === 0n ? "" : formatMoneyMinor(o.ytdNetMinor, o.currency),
+    photo: o.villaIds.map((v) => photos[v]).find(Boolean),
+    villas: o.villaCodes.join(", "),
     riskLevel: o.riskLevel,
     riskSignalCount: o.riskSignalCount,
     portalStatus: o.portalStatus,
@@ -184,7 +160,6 @@ export default async function OwnersPage() {
     phone: o.phone,
     nationality: o.nationality,
     taxResidency: o.taxResidency,
-    riskRowClass: riskRowClass[o.riskLevel] ?? "",
     assignedTo: o.assignedAppUserId
       ? (appUserLabelById.get(o.assignedAppUserId) ?? null)
       : null,
@@ -207,86 +182,48 @@ export default async function OwnersPage() {
     },
   ];
 
+  const add = <OnboardOwnerLauncher availableVillas={availableVillas} />;
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Owners &amp; investors</span>
-          </div>
-          <h1>Owners &amp; investors</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Individuals, companies, and family offices participating across the portfolio.
-          </p>
-        </div>
-        <div className="actions">
-          <SourceBadge source={source} />
-          <Link href="/dashboard/owners/agreements" className="btn btn-ghost btn-sm min-h-11">
-            Agreements
-          </Link>
-          <Link href="/dashboard/owners/weekly" className="btn btn-ghost btn-sm min-h-11">
-            Weekly summary
-          </Link>
-          <OnboardOwnerLauncher availableVillas={availableVillas} />
-        </div>
-      </div>
-
-      {owners.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-          <Kpi
-            label="Active owners"
-            value={String(activeCount)}
-            sub={
-              onboardingCount > 0
-                ? `${onboardingCount} onboarding`
-                : `of ${owners.length} total`
-            }
-            tone="accent"
-          />
-          <Kpi
-            label="Retention flags"
-            value={flaggedCount > 0 ? String(flaggedCount) : "—"}
-            sub={
-              flaggedCount > 0 || watchCount > 0
-                ? `${flaggedCount} flag · ${watchCount} watch`
-                : "all healthy"
-            }
-            tone={flaggedCount > 0 ? "gold" : undefined}
-          />
-          <Kpi
-            label="YTD net paid"
-            value={ytdNetLabel}
-            sub={`across ${owners.length} owner${owners.length === 1 ? "" : "s"}`}
-          />
-          <Kpi
-            label="Portal engagement"
-            value={portalEngagement}
-            sub={`${portalActive} of ${reachableOwners} reachable active`}
-            tone={portalActive > 0 ? "success" : undefined}
-          />
-        </div>
-      )}
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard", label: "Home" }}
+        title="Owners"
+        lead="People and companies whose villas you manage: what they earned, whether they see it online, and who needs a call."
+        actions={
+          <>
+            <Link href="/dashboard/owners/agreements" className="btn btn-secondary btn-sm">Agreements</Link>
+            <Link href="/dashboard/owners/weekly" className="btn btn-secondary btn-sm">Weekly letter</Link>
+            {add}
+          </>
+        }
+      />
       <DbStatusNotice />
 
       {owners.length === 0 ? (
-        <NoItemsYet
-          entityLabel="owners"
-          description="Add the individuals, companies, and family offices participating in your portfolio."
-          addHref="/dashboard/owners/new"
-          addLabel="New owner"
-        />
+        <WorkEmpty photo="villa-courtyard" title="No owners yet" actions={add}>
+          Add the people and companies whose villas you manage. After that you can link villas, send statements and open the owner&rsquo;s cabinet.
+        </WorkEmpty>
       ) : (
-        <OwnersListClient
-          rows={rows}
-          fields={filterFields}
-          savedViews={savedViews}
-          assignOptions={assignOptions}
-          canManage={canManage}
-          canImpersonate={canImpersonate}
-          viewAsOwnerAction={viewAsOwnerAction}
-        />
+        <>
+          <FigureStrip
+            lead={{ label: "Active owners", value: activeCount, sub: onboardingCount > 0 ? `${onboardingCount} more are joining` : `${villaTotal} ${villaTotal === 1 ? "villa" : "villas"} together` }}
+            rest={[
+              { label: `Earned in ${new Date().getFullYear()}`, value: income || "Nothing yet", sub: "after fees and costs" },
+              { label: "See their cabinet", value: `${withCabinet} of ${owners.length}`, sub: withCabinet < owners.length ? "invite the others" : "everyone has access" },
+              { label: "Need attention", value: needCare, sub: needCare > 0 ? "income, disputes or repairs" : "nothing worries us", tone: needCare > 0 ? "danger" : undefined },
+            ]}
+          />
+          <OwnersListClient
+            rows={rows}
+            fields={filterFields}
+            savedViews={savedViews}
+            assignOptions={assignOptions}
+            canManage={canManage}
+            canImpersonate={canImpersonate}
+            viewAsOwnerAction={viewAsOwnerAction}
+          />
+        </>
       )}
-    </>
+    </div>
   );
 }

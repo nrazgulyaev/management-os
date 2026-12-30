@@ -10,6 +10,7 @@
  */
 
 import * as React from "react";
+import Link from "next/link";
 import {
   DndContext,
   PointerSensor,
@@ -38,6 +39,8 @@ export interface TurnoverCard {
   guestCheckIn?: string;
   status: TurnoverStatus;
   assignee?: { id: string; name: string } | null;
+  /** What the cleaner did and sent. Absent = there is no cleaning task yet. */
+  work?: { href: string; words: string; time: string | null; done: number; silent: boolean; photos: number; look: string[]; note: string | null };
   /** Optional priority hint ("late", "deep clean"). */
   badge?: string;
 }
@@ -202,6 +205,26 @@ function SortableTurnoverCard({
         </div>
       ) : (
         <p className="window">{card.assignee?.name ?? "Nobody yet"}</p>
+      )}
+      {card.work && (
+        <div className="done-so-far" {...still}>
+          <p data-tone={card.work.silent ? "hot" : undefined}>
+            {card.work.words}
+            {card.work.time && <time>{card.work.time}</time>}
+          </p>
+          <i className="steps" aria-hidden>
+            {[1, 2, 3, 4].map((n) => (
+              <u key={n} data-on={n <= card.work!.done ? "" : undefined} />
+            ))}
+          </i>
+          {card.work.look.map((x) => (
+            <p key={x} className="look">
+              {x}
+            </p>
+          ))}
+          {card.work.note && <blockquote>{card.work.note}</blockquote>}
+          <Link href={card.work.href}>{card.work.photos > 0 ? `${card.work.photos} ${card.work.photos === 1 ? "photo" : "photos"} and the checklist` : "Open the checklist"}</Link>
+        </div>
       )}
       {next && onNext && (
         <div {...still}>

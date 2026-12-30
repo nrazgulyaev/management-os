@@ -6,16 +6,16 @@ import "server-only";
  * existed but nothing ever computed a score). Renders on the owner detail.
  *
  * Signals computed from live data:
- *  - payoutDriftPct      latest statement net vs trailing-3 average
+ *  - payoutDriftPct      latest month (all villas) vs the average of three before
  *  - statementRevisions  disputed/superseded statements in the last 3 months
  *  - hasUnreadAnomaly    unresolved statement_anomalies on this owner (the
  *                        detector shipped in the anomaly-detector PR)
  *  - openMaintenance     tickets on the owner's villas open > 14 days
- *  - occupancyYoyPct     latest statement occupancy vs ~12 periods earlier
+ *  - occupancyYoyPct     latest occupancy vs the same villa and month a year ago
  *
  * Conservative defaults (documented): daysSincePortalSignIn = 0 (no sign-in
  * log wired yet) so portal-disengagement never false-flags; occupancyYoyPct
- * = 0 when < 12 statements exist.
+ * = 0 when there is no statement for that month.
  */
 
 import { and, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -25,6 +25,7 @@ import { maintenanceTickets } from "@/lib/db/schema/operations";
 import { listOwnerStatements } from "@/features/finance/services";
 import {
   computeRetentionRisk,
+  monthlyDriftPct,
   type RetentionRiskResult,
 } from "./retention-risk";
 
@@ -45,19 +46,16 @@ export async function getOwnerRetentionRisk(
     return { level: "ok", signals: [] };
   }
 
-  const nets = statements.map((s) => Number(s.netPayoutMinor));
+  const valid = statements.filter((s) => s.status !== "voided" && s.currency === statements[0]!.currency);
+  // 1. Payout drift — latest month vs the average of three before.
+  const payoutDriftPct = monthlyDriftPct(valid);
 
-  // 1. Payout drift — latest vs trailing-3 average.
-  let payoutDriftPct = 0;
-  if (nets.length >= 4) {
-    const avg3 = (nets[1] + nets[2] + nets[3]) / 3;
-    if (avg3 > 0) payoutDriftPct = Math.round(((nets[0] - avg3) / avg3) * 100);
-  }
-
-  // 2. Occupancy YoY — latest vs ~12 periods earlier.
+  // 2. Occupancy YoY — same villa, same month a year ago.
   let occupancyYoyPct = 0;
-  const latestOcc = statements[0].occupancyRate;
-  const yearAgoOcc = statements[11]?.occupancyRate ?? null;
+  const latest = valid[0];
+  const latestOcc = latest?.occupancyRate ?? null;
+  const yearAgo = latest && `${Number(latest.periodStart.slice(0, 4)) - 1}${latest.periodStart.slice(4)}`;
+  const yearAgoOcc = valid.find((s) => s.villaId === latest?.villaId && s.periodStart === yearAgo)?.occupancyRate ?? null;
   if (latestOcc != null && yearAgoOcc != null && yearAgoOcc > 0) {
     occupancyYoyPct = Math.round(((latestOcc - yearAgoOcc) / yearAgoOcc) * 100);
   }

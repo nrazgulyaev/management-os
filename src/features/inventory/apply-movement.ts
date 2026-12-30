@@ -1,7 +1,7 @@
 // Not a "use server" module: movements are applied only from actions that have
 // already checked the caller's permission.
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   inventoryItems,
@@ -14,6 +14,9 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { buildMovementCode } from "./codes";
 import { asNumber, deltasFor, validateMovementShape, wouldGoNegative, type MovementType } from "./stock";
 import { nextMovementCounter } from "./services";
+
+type Db = NonNullable<ReturnType<typeof getDb>>;
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // -----------------------------------------------------------------------------
 // Stock movement helpers
@@ -39,8 +42,10 @@ export async function applyMovement(input: {
   currency?: string | null;
   allowNegative?: boolean;
   actorUserId?: string | null;
+  /** Several movements that must all happen or none: pass the open transaction. */
+  tx?: Tx;
 }): Promise<{ movementId: string } | { error: string }> {
-  const db = getDb();
+  const db = input.tx ?? getDb();
   if (!db) return { error: "Database is not configured." };
 
   // TENANCY: every movement-mutating action funnels through here. Verify the
@@ -105,7 +110,7 @@ export async function applyMovement(input: {
   }
 
   // Mint a movement code.
-  const counter = await nextMovementCounter();
+  const counter = await nextMovementCounter(input.tx);
   const movementCode = buildMovementCode(counter);
 
   const [movement] = await db
@@ -140,7 +145,7 @@ export async function applyMovement(input: {
 }
 
 async function upsertStockLevel(
-  db: NonNullable<ReturnType<typeof getDb>>,
+  db: Db | Tx,
   organizationId: string,
   itemId: string,
   locationId: string | null,
@@ -148,31 +153,12 @@ async function upsertStockLevel(
 ) {
   if (!locationId || delta === 0) return;
 
-  const [existing] = await db
-    .select()
-    .from(inventoryStockLevels)
-    .where(
-      and(
-        eq(inventoryStockLevels.organizationId, organizationId),
-        eq(inventoryStockLevels.itemId, itemId),
-        eq(inventoryStockLevels.locationId, locationId),
-      ),
-    )
-    .limit(1);
-
-  if (!existing) {
-    await db.insert(inventoryStockLevels).values({
-      organizationId,
-      itemId,
-      locationId,
-      quantity: String(delta),
-    });
-    return;
-  }
-
-  const newQty = asNumber(existing.quantity) + delta;
+  // Added in one statement, so two people moving the same thing at once do not lose a movement.
   await db
-    .update(inventoryStockLevels)
-    .set({ quantity: String(newQty), updatedAt: new Date() })
-    .where(eq(inventoryStockLevels.id, existing.id));
+    .insert(inventoryStockLevels)
+    .values({ organizationId, itemId, locationId, quantity: String(delta) })
+    .onConflictDoUpdate({
+      target: [inventoryStockLevels.itemId, inventoryStockLevels.locationId],
+      set: { organizationId, quantity: sql`${inventoryStockLevels.quantity} + ${String(delta)}::numeric`, updatedAt: new Date() },
+    });
 }

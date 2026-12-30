@@ -1,29 +1,11 @@
 "use client";
 
-/**
- * CRM-SAVED-VIEWS-BULK (#169) — owners list client shell.
- *
- * Owns: row multi-selection, the advanced filter conditions, the active
- * saved view, and live (in-browser) filtering via matchAllConditions. Renders
- * the <CrmFilterBar> + <SavedViewsBar> above the table and the floating
- * <BulkActionBar> below it. Bulk writes + view persistence run through the
- * server actions; the table rows themselves are passed pre-serialized from
- * the server page (no bigint / Date across the boundary).
- *
- * Tokens only; @/components/ui primitives + the existing owner cell
- * components (TierRing / RiskPill / PortalStatusDot / OwnersRowActions).
- */
+/** Owners list: filters, saved views, choosing several rows and changing them together. */
 
 import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ListTableCard } from "@/components/ui/primitives";
-import { TierRing } from "@/components/owners/tier-ring";
-import { RiskPill } from "@/components/owners/risk-pill";
-import { PortalStatusDot } from "@/components/owners/portal-dot";
+import { StateDot, VillaThumb, WorkCard, type Tone } from "@/components/dashboard/work-page";
 import { OwnersRowActions } from "@/components/dashboard/owners/owners-row-actions";
 import { CrmFilterBar } from "@/components/crm/crm-filter-bar";
 import { OwnerTagsCell, type OwnerRowTag } from "./_owner-tags-cell";
@@ -63,7 +45,10 @@ export interface OwnerRowVM {
   phone: string | null;
   nationality: string | null;
   taxResidency: string | null;
-  riskRowClass: string;
+  /** Photo of one of the owner's villas. */
+  photo?: string;
+  /** Villa codes in one line. */
+  villas: string;
   /** Relationship-manager display label (migration 0178), or null when
    *  unassigned. Resolved from owners.assigned_app_user_id on the server. */
   assignedTo: string | null;
@@ -71,10 +56,16 @@ export interface OwnerRowVM {
   tags: OwnerRowTag[];
 }
 
-const statusTone: Record<string, "success" | "gold" | "neutral"> = {
-  active: "success",
-  onboarding: "gold",
-  archived: "neutral",
+const RISK: Record<RiskLevel, { tone: Tone; words: string }> = {
+  ok: { tone: "ok", words: "All good" },
+  watch: { tone: "warn", words: "Keep an eye on it" },
+  flag: { tone: "danger", words: "Needs attention" },
+};
+
+const CABINET: Record<PortalStatus, string> = {
+  active: "Cabinet is open",
+  invited: "Invited to the cabinet",
+  "not-invited": "No cabinet yet",
 };
 
 const STATUS_OPTIONS = [
@@ -263,154 +254,94 @@ export function OwnersListClient({
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <CrmFilterBar fields={fields} conditions={conditions} onChange={(next) => {
-          setConditions(next);
-          setActiveViewId(ALL_VIEW_ID);
-        }} />
-        <SavedViewsBar
-          entity="owners"
-          views={savedViews}
-          activeViewId={activeViewId}
-          conditions={conditions}
-          canManage={canManage}
-          onSelectView={applyView}
-        />
-      </div>
-
-      <ListTableCard
-        eyebrow="Stakeholders"
-        title="All owners & investors"
+      <WorkCard
+        title="All owners"
         count={filtered.length}
+        aside={
+          <SavedViewsBar
+            entity="owners"
+            views={savedViews}
+            activeViewId={activeViewId}
+            conditions={conditions}
+            canManage={canManage}
+            onSelectView={applyView}
+          />
+        }
       >
-        <Table>
-          <THead>
-            <TR>
-              <TH className="w-10">
-                <Checkbox
-                  checked={allVisibleSelected}
-                  onChange={toggleAll}
-                  aria-label="Select all owners"
+        <div className="owner-tools">
+          <label className="all">
+            <input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} /> Choose all
+          </label>
+          <CrmFilterBar
+            fields={fields}
+            conditions={conditions}
+            onChange={(next) => {
+              setConditions(next);
+              setActiveViewId(ALL_VIEW_ID);
+            }}
+          />
+        </div>
+        {filtered.length === 0 && <p className="empty-note">No owners match these filters.</p>}
+        <ul className="stays owners">
+          {filtered.map((o) => (
+            <li key={o.id} data-picked={selected.has(o.id) || undefined}>
+              <label className="pick">
+                <input type="checkbox" checked={selected.has(o.id)} onChange={() => toggleRow(o.id)} aria-label={`Select ${o.displayName}`} />
+              </label>
+              <VillaThumb url={o.photo} code={null} />
+              <div className="who">
+                <Link href={`/dashboard/owners/${o.id}`}>{o.displayName}</Link>
+                <small>
+                  {[
+                    o.status !== "active" ? String(humanize(o.status)) : null,
+                    o.legalName && o.legalName !== o.displayName ? o.legalName : null,
+                    o.villas || "No villa linked yet",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </div>
+              <div className="state">
+                <StateDot tone={RISK[o.riskLevel].tone}>{RISK[o.riskLevel].words}</StateDot>
+                <small>{CABINET[o.portalStatus]}</small>
+              </div>
+              <div className="with">
+                {o.assignedTo ? <span>{o.assignedTo}</span> : <span data-none>No manager yet</span>}
+                {o.tags.length > 0 && <OwnerTagsCell tags={o.tags} />}
+              </div>
+              <span className="sum">{o.ytdNetLabel || <small>No income yet</small>}</span>
+              <div className="more">
+                {canImpersonate && (
+                  <form action={viewAsOwnerAction}>
+                    <input type="hidden" name="ownerId" value={o.id} />
+                    <button type="submit" className="btn btn-ghost btn-sm" title="Open this owner's cabinet">
+                      View as owner
+                    </button>
+                  </form>
+                )}
+                <OwnersRowActions
+                  kind="owner"
+                  row={{
+                    id: o.id,
+                    displayName: o.displayName,
+                    detailHref: `/dashboard/owners/${o.id}`,
+                    values: {
+                      type: o.type,
+                      displayName: o.displayName,
+                      legalName: o.legalName ?? "",
+                      email: o.email ?? "",
+                      phone: o.phone ?? "",
+                      nationality: o.nationality ?? "",
+                      taxResidency: o.taxResidency ?? "",
+                      status: o.status,
+                    },
+                  }}
                 />
-              </TH>
-              <TH>Owner</TH>
-              <TH>Tier</TH>
-              <TH className="text-right">YTD net</TH>
-              <TH>Retention</TH>
-              <TH>Portal</TH>
-              <TH>Tags</TH>
-              <TH>Owner manager</TH>
-              <TH>Last contact</TH>
-              <TH>Status</TH>
-              <TH />
-            </TR>
-          </THead>
-          <TBody>
-            {filtered.map((o) => (
-              <TR key={o.id} className={selected.has(o.id) ? "bg-accent-weak/30" : o.riskRowClass}>
-                <TD>
-                  <Checkbox
-                    checked={selected.has(o.id)}
-                    onChange={() => toggleRow(o.id)}
-                    aria-label={`Select ${o.displayName}`}
-                  />
-                </TD>
-                <TD>
-                  <Link
-                    href={`/dashboard/owners/${o.id}`}
-                    className="text-display text-[14.5px] text-ink hover:text-accent"
-                  >
-                    {o.displayName}
-                  </Link>
-                  <div className="text-xs text-ink-tertiary mt-0.5 font-mono">
-                    {o.legalName && o.legalName !== o.displayName
-                      ? o.legalName
-                      : o.type.replace("_", " ")}
-                    {o.villaCount > 0 && (
-                      <>
-                        {" · "}
-                        {o.villaCount} villa{o.villaCount === 1 ? "" : "s"}
-                      </>
-                    )}
-                  </div>
-                </TD>
-                <TD>
-                  <TierRing tier={o.tier} verbose />
-                </TD>
-                <TD className="text-right font-mono text-sm font-medium text-terra">{o.ytdNetLabel}</TD>
-                <TD>
-                  <RiskPill
-                    level={o.riskLevel}
-                    reason={
-                      o.riskSignalCount > 0
-                        ? `${o.riskSignalCount} signal${o.riskSignalCount === 1 ? "" : "s"}`
-                        : undefined
-                    }
-                  />
-                </TD>
-                <TD>
-                  <PortalStatusDot status={o.portalStatus} verbose />
-                </TD>
-                <TD>
-                  <OwnerTagsCell tags={o.tags} />
-                </TD>
-                <TD>
-                  {o.assignedTo ? (
-                    <Badge tone="accent">{o.assignedTo}</Badge>
-                  ) : (
-                    <span className="text-ink-tertiary text-sm">Unassigned</span>
-                  )}
-                </TD>
-                <TD className="text-ink-secondary text-sm font-mono">{o.lastContact ?? "—"}</TD>
-                <TD>
-                  <Badge tone={statusTone[o.status] ?? "neutral"}>{humanize(o.status)}</Badge>
-                </TD>
-                <TD className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    {canImpersonate && (
-                      <form action={viewAsOwnerAction}>
-                        <input type="hidden" name="ownerId" value={o.id} />
-                        <button
-                          type="submit"
-                          className="text-xs text-ink-secondary hover:text-terra px-2 py-1 border border-line-soft rounded transition-colors"
-                          title="Open this owner's portal view"
-                        >
-                          View as owner
-                        </button>
-                      </form>
-                    )}
-                    <OwnersRowActions
-                      kind="owner"
-                      row={{
-                        id: o.id,
-                        displayName: o.displayName,
-                        detailHref: `/dashboard/owners/${o.id}`,
-                        values: {
-                          type: o.type,
-                          displayName: o.displayName,
-                          legalName: o.legalName ?? "",
-                          email: o.email ?? "",
-                          phone: o.phone ?? "",
-                          nationality: o.nationality ?? "",
-                          taxResidency: o.taxResidency ?? "",
-                          status: o.status,
-                        },
-                      }}
-                    />
-                  </div>
-                </TD>
-              </TR>
-            ))}
-            {filtered.length === 0 && (
-              <TR>
-                <TD colSpan={11} className="py-10 text-center text-ink-tertiary text-sm">
-                  No owners match these filters.
-                </TD>
-              </TR>
-            )}
-          </TBody>
-        </Table>
-      </ListTableCard>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </WorkCard>
 
       <BulkActionBar
         selectedCount={selectedVisible.length}
