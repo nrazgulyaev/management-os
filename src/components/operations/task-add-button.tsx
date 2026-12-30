@@ -27,8 +27,8 @@ export function TaskAddButton({
   return (
     <ModalFirstAddButton
       label={label}
-      modalTitle="New operations task"
-      modalDescription="Tasks materialise into the field workflow once assigned."
+      modalTitle="New task"
+      modalDescription="The person you choose sees it on the phone at once."
       formComponent={TaskForm}
       formProps={{
         villas,

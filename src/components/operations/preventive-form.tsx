@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, FormShell, inputCls, selectCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
@@ -37,6 +37,7 @@ export function PreventiveScheduleForm({
   const [state, dispatch] = useActionState(createPreventiveScheduleAction, initial);
   const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
   const router = useRouter();
+  const [often, setOften] = useState("weekly");
   useEffect(() => {
     if (state?.ok) {
       if (onSuccess) onSuccess();
@@ -47,8 +48,6 @@ export function PreventiveScheduleForm({
   return (
     <form action={dispatch}>
       <FormShell
-        title="New preventive schedule"
-        description="Repeating inspections and services. A new task is created each time one is due."
         footer={
           <>
             {onCancel ? (
@@ -60,29 +59,33 @@ export function PreventiveScheduleForm({
                 <Link href={cancelHref}>Cancel</Link>
               </Button>
             )}
-            <SubmitButton>Create schedule</SubmitButton>
+            <SubmitButton>Save the plan</SubmitButton>
           </>
         }
       >
         {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
+          <p role="alert" className="sheet-note sheet-problem">
             {state.error}
-          </div>
+          </p>
         )}
 
-        <Field label="Name" required error={errs.name?.[0]}>
-          <input name="name" required className={inputCls} placeholder="Pool service — weekly" />
+        <Field label="What repeats" required error={errs.name?.[0]}>
+          <input name="name" required className={inputCls} placeholder="Pool cleaning" />
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Category" required>
-            <input name="category" defaultValue="maintenance" required className={inputCls} />
+          <Field label="Kind of work" required>
+            <select name="category" defaultValue="maintenance" className={selectCls}>
+              <option value="maintenance">Maintenance</option>
+              <option value="housekeeping">Housekeeping</option>
+              <option value="inspection">Villa check</option>
+            </select>
           </Field>
-          <Field label="Priority">
+          <Field label="How urgent">
             <select name="priority" defaultValue="normal" className={selectCls}>
-              <option value="low">Low</option>
+              <option value="low">Can wait</option>
               <option value="normal">Normal</option>
-              <option value="high">High</option>
+              <option value="high">Important</option>
               <option value="urgent">Urgent</option>
             </select>
           </Field>
@@ -91,7 +94,7 @@ export function PreventiveScheduleForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa" error={errs.villaId?.[0]}>
             <select name="villaId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {villas.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -101,7 +104,7 @@ export function PreventiveScheduleForm({
           </Field>
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
@@ -111,30 +114,32 @@ export function PreventiveScheduleForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="Frequency" required>
-            <select name="frequency" defaultValue="weekly" className={selectCls}>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="biweekly">Biweekly</option>
-              <option value="monthly">Monthly</option>
-              <option value="quarterly">Quarterly</option>
-              <option value="yearly">Yearly</option>
-              <option value="custom">Custom</option>
+        <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+          <Field label="How often" required>
+            <select name="frequency" value={often} onChange={(e) => setOften(e.target.value)} className={selectCls}>
+              <option value="daily">Every day</option>
+              <option value="weekly">Every week</option>
+              <option value="biweekly">Every two weeks</option>
+              <option value="monthly">Every month</option>
+              <option value="quarterly">Every three months</option>
+              <option value="yearly">Every year</option>
+              <option value="custom">Every so many days</option>
             </select>
           </Field>
-          <Field label="Interval days" hint="Required when frequency = custom" error={errs.intervalDays?.[0]}>
-            <input type="number" name="intervalDays" min={1} max={3650} className={inputCls} />
-          </Field>
-          <Field label="Next due on" required>
+          {often === "custom" && (
+            <Field label="Days between" required error={errs.intervalDays?.[0]}>
+              <input type="number" name="intervalDays" min={1} max={3650} required className={inputCls} />
+            </Field>
+          )}
+          <Field label="First day" required>
             <input type="date" name="nextDueOn" required className={inputCls} />
           </Field>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Checklist template">
+          <Field label="Checklist">
             <select name="checklistTemplateId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.label}
@@ -142,9 +147,9 @@ export function PreventiveScheduleForm({
               ))}
             </select>
           </Field>
-          <Field label="Default assignee">
+          <Field label="Who does it">
             <select name="assignedTo" defaultValue="" className={selectCls}>
-              <option value="">— Unassigned</option>
+              <option value="">Nobody yet</option>
               {appUsers.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.label}

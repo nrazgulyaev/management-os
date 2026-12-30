@@ -16,8 +16,8 @@ export function MaintenanceAddButton({
   return (
     <ModalFirstAddButton
       label="New repair"
-      modalTitle="New maintenance ticket"
-      modalDescription="A ticket can later be linked to a generated repair task."
+      modalTitle="New repair"
+      modalDescription="Say what is broken and where."
       formComponent={MaintenanceTicketForm}
       formProps={{
         villas,

@@ -208,6 +208,9 @@ export const approveChecklistSchema = z.object({
 // Maintenance
 // -----------------------------------------------------------------------------
 
+/** An empty money field means "not known", not zero. */
+const optionalMinor = z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.bigint().nonnegative().optional());
+
 export const createMaintenanceTicketSchema = z.object({
   title: z.string().min(2).max(200),
   description: z.string().max(4000).optional().or(z.literal("")),
@@ -217,7 +220,7 @@ export const createMaintenanceTicketSchema = z.object({
   projectId: optionalUuid,
   bookingId: optionalUuid,
   ownerChargeable: formBool(true),
-  estimatedCostMinor: z.coerce.bigint().optional(),
+  estimatedCostMinor: optionalMinor,
   currency: z
     .string()
     .length(3)
@@ -292,7 +295,7 @@ export const createDamageReportSchema = z.object({
   guestId: optionalUuid,
   taskId: optionalUuid,
   severity: z.enum(["p0", "p1", "p2", "p3"]).default("p2"),
-  estimatedCostMinor: z.coerce.bigint().optional(),
+  estimatedCostMinor: optionalMinor,
   currency: z
     .string()
     .length(3)

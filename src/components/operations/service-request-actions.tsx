@@ -34,20 +34,20 @@ export function ServiceRequestActions({
   const isTerminal = status === "completed" || status === "cancelled";
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="row-acts">
       {status === "new" && (
-        <Button size="sm" disabled={pending} onClick={() => run(acceptServiceRequestAction)}>
+        <Button disabled={pending} onClick={() => run(acceptServiceRequestAction)}>
           Accept
         </Button>
       )}
       {(status === "accepted" || status === "in_progress") && (
-        <Button size="sm" disabled={pending} onClick={() => run(completeServiceRequestAction)}>
-          Mark completed
+        <Button disabled={pending} onClick={() => run(completeServiceRequestAction)}>
+          It is done
         </Button>
       )}
       {!isTerminal && (
         <Button
-          size="sm"
+         
           variant="ghost"
           disabled={pending}
           onClick={() => run(cancelServiceRequestAction)}
@@ -55,7 +55,7 @@ export function ServiceRequestActions({
           Cancel
         </Button>
       )}
-      {error && <span className="text-xs text-danger ml-2">{error}</span>}
+      {error && <em role="alert">{error}</em>}
     </div>
   );
 }

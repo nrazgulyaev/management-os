@@ -45,25 +45,23 @@ export function TaskAssignControl({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-ink">
-        {currentName ?? <span className="text-ink-tertiary">Unassigned</span>}
-      </span>
+    <div className="assign">
+      <b>{currentName ?? "Nobody yet"}</b>
       <select
         defaultValue={currentAssignedTo ?? ""}
         onChange={onChange}
         disabled={pending}
-        className="text-xs px-2 py-1 rounded border border-line-soft bg-surface disabled:opacity-50"
+        className="select"
         aria-label="Assign task to"
       >
-        <option value="">Assign to…</option>
+        <option value="">Choose a person</option>
         {staff.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
           </option>
         ))}
       </select>
-      {err && <span className="text-[10px] text-danger">{err}</span>}
+      {err && <em role="alert">{err}</em>}
     </div>
   );
 }

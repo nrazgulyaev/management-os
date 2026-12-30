@@ -1,0 +1,127 @@
+/* Operations beside cleaning and repairs: damage, guest requests, planned care, villa checks, one task.
+   Lists, cards and forms come from theme-work.css, theme-case.css and theme-direct.css. */
+
+.row-acts, .start-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row-acts em, .start-check em, .assign em { font-size: 13.5px; font-style: normal; color: var(--danger); }
+
+/* A row with its next steps on a second line */
+.stays.acted > li > .row-acts { grid-area: auto / 2 / auto / -1; margin: 2px 0 4px; }
+.stays.acted .row-acts :is(.btn, .ui-btn) { min-height: 38px; padding-inline: 16px; font-size: 14px; }
+.stays.acted .when small a { font-weight: 600; color: var(--t-accent-deep); position: relative; z-index: 1; }
+
+.start-check select { min-height: 50px; min-width: 220px; padding: 0 42px 0 16px; border: 1px solid var(--t-line); border-radius: 14px; background-color: var(--t-raised); font-size: 15.5px; color: var(--t-ink); }
+.start-check:has(select) .btn, .start-check:has(select) .ui-btn { min-height: 50px; padding-inline: 24px; }
+.stays.lists > li { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) auto; }
+.stays.waits > li { grid-template-columns: 78px minmax(0, 1fr) auto; }
+.stays:is(.lists, .waits) > li > * { grid-area: auto; }
+
+.assign { display: grid; gap: 10px; margin-top: 2px; }
+.assign .select { width: 100%; min-height: 46px; }
+
+/* Points of a list for villa checks */
+.points { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.points li { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) 210px 84px 44px; align-items: center; gap: 10px; }
+.site-form .points label { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--t-ink-2); }
+.points button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--t-ink-3); cursor: pointer; }
+.points button:hover { background: var(--t-canvas); color: var(--t-accent-deep); }
+
+@media (max-width: 760px) {
+  .stays.acted > li > .row-acts { grid-area: auto / 1 / auto / -1; }
+  .stays.lists > li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; }
+  .stays.lists > li > .who { grid-area: 1 / 1; }
+  .stays.lists > li > .quiet-acts { grid-area: 1 / 2; align-self: start; }
+  .stays.lists > li > .when { grid-area: 2 / 1 / auto / -1; }
+  .stays.waits > li { grid-template-columns: 60px minmax(0, 1fr); }
+  .stays.waits > li > :is(.btn, .start-check) { grid-column: 2; justify-self: start; }
+  .start-check select { width: 100%; }
+  .points li { grid-template-columns: minmax(0, 1fr) 84px 44px; padding-bottom: 14px; border-bottom: 1px solid var(--t-line-soft); }
+  .points li > input { grid-column: 1 / -1; }
+}
+
+.site-form .set-go > .btn, .site-form .set-go > .ui-btn { min-height: 48px; padding-inline: 28px; }
+
+/* Steps of one task */
+.steps { display: grid; gap: 20px; }
+.steps .sum { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; font-size: 14.5px; color: var(--t-ink-3); }
+.steps h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--t-ink-3); }
+.steps .step { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--t-line-soft); }
+.steps .step b { display: block; font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--t-ink); }
+.steps .step small { display: block; margin-top: 3px; font-size: 13.5px; color: var(--t-ink-3); }
+.steps footer { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 14.5px; color: var(--t-ink-3); }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.picks > :is(button, label) { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 16px; border-radius: 999px; background: var(--t-canvas); font-size: 14.5px; font-weight: 500; color: var(--t-ink-2); cursor: pointer; }
+.picks > :is(button, label):hover { color: var(--t-ink); background: var(--t-line-soft); }
+.picks > label:focus-within, .picks > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.picks > button:disabled { cursor: default; }
+.picks > button[aria-pressed="false"]:disabled { opacity: 0.55; }
+.picks > button[aria-pressed="true"] { background: var(--t-hero); color: #fff; }
+.picks > button[aria-pressed="true"]:is([data-pick="fail"], [data-pick="failed"]) { background: var(--danger); }
+.picks > button[aria-pressed="true"]:is([data-pick="na"], [data-pick="skipped"], [data-pick="not_applicable"]) { background: var(--t-ink-3); }
+.sheet-form.take { width: 100%; }
+
+/* A villa check, point by point */
+.check-run { display: grid; gap: 22px; }
+.check-run .area { display: grid; gap: 10px; }
+.check-run .area h2 { margin: 6px 0 2px; font-family: var(--t-display); font-size: 25px; font-weight: 400; }
+.check-run .card { display: grid; gap: 14px; padding: 20px 24px; border: 1px solid var(--t-line); border-radius: 22px; background: var(--t-paper); box-shadow: none; }
+.check-run .point { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 24px; }
+.check-run .point > :not(.what, .picks, .verdict) { grid-column: 1 / -1; }
+.check-run .what b { display: block; font-size: 17px; font-weight: 500; line-height: 1.35; color: var(--t-ink); }
+.check-run .what small { display: block; margin-top: 3px; font-size: 14px; color: var(--t-ink-3); }
+.check-run .picks > :is(button, label) { min-height: 48px; min-width: 72px; }
+.check-run .picks > label[data-has] { color: var(--t-ink); box-shadow: inset 0 0 0 1px var(--t-line-strong); }
+.check-run .verdict { font-size: 15px; font-weight: 600; color: var(--t-ink-2); }
+.check-run [data-result="fail"] .verdict { color: var(--danger); }
+.check-run textarea { width: 100%; min-height: 84px; padding: 14px 16px; border: 1px solid var(--t-line); border-radius: 14px; background: var(--t-raised); font-size: 15.5px; color: var(--t-ink); resize: vertical; }
+.check-run textarea:disabled { min-height: 0; color: var(--t-ink-2); }
+.check-run .next { font-size: 14.5px; }
+.check-run .next a { font-weight: 600; color: var(--t-accent-deep); }
+.check-run .next select { min-height: 48px; padding: 0 40px 0 16px; border: 1px solid var(--t-line); border-radius: 14px; background-color: var(--t-raised); font-size: 15px; }
+.check-run .end p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--t-ink-3); }
+
+/* Every villa with its state */
+.villas-now { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.villas-now a { display: flex; align-items: flex-end; height: 158px; padding: 9px; border-radius: 20px; background: var(--t-hero) center / cover no-repeat; }
+.villas-now a:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.villas-now span { position: relative; width: 100%; padding: 9px 14px 10px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 13px; background: rgba(24, 20, 14, 0.5); backdrop-filter: blur(14px); font-size: 13.5px; color: #fff; }
+.villas-now b { display: block; font-family: var(--t-display); font-size: 20px; font-weight: 400; line-height: 1.15; }
+.villas-now span[data-tone]:not([data-tone="quiet"])::after { content: ""; position: absolute; top: 15px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: #7fd0a2; }
+.villas-now span[data-tone="warn"]::after { background: #f0b755; }
+.villas-now span[data-tone="danger"]::after { background: #ff8464; }
+
+/* Month of planned care */
+.care-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.care-cal .days { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; font-size: 13.5px; color: var(--t-ink-3); }
+.care-cal .days span { padding: 0 10px; }
+.care-cal .day { display: flex; flex-direction: column; gap: 5px; min-height: 106px; padding: 10px; border-radius: 16px; background: var(--t-raised); }
+.care-cal .day > b { font-size: 14px; font-weight: 500; color: var(--t-ink-2); }
+.care-cal .day[data-out] { background: none; }
+.care-cal .day[data-out] > b { color: var(--t-ink-4); }
+.care-cal .day[data-today] { box-shadow: inset 0 0 0 2px var(--t-accent); }
+.care-cal .day a { display: block; padding: 6px 9px; border-radius: 10px; background: color-mix(in srgb, var(--t-second) 16%, var(--t-paper)); font-size: 13.5px; font-weight: 500; line-height: 1.25; color: var(--t-ink); overflow-wrap: anywhere; }
+.care-cal .day a small { display: block; font-size: 12.5px; font-weight: 400; color: var(--t-ink-2); }
+.care-cal .day a[data-tone="danger"] { background: color-mix(in oklab, var(--danger) 13%, var(--t-paper)); }
+.care-cal .day a[data-tone="warn"] { background: color-mix(in oklab, #e0a030 22%, var(--t-paper)); }
+.care-cal .day a[data-tone="quiet"] { background: var(--t-canvas-2); }
+
+@media (max-width: 760px) {
+  .steps .step, .check-run .point { grid-template-columns: minmax(0, 1fr); }
+  .check-run .card { padding: 18px; }
+  .check-run .picks > button { flex: 1; }
+  .check-run .picks > label { flex: 1 1 100%; }
+  .villas-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .villas-now a { height: 132px; }
+  .care-cal { gap: 3px; }
+  .care-cal .days span { padding: 0; text-align: center; }
+  .care-cal .day { min-height: 52px; padding: 6px 3px; border-radius: 10px; align-items: center; }
+  .care-cal .day a { width: 9px; height: 9px; padding: 0; border-radius: 50%; overflow: hidden; text-indent: 20px; background: var(--t-second); }
+  .care-cal .day a[data-tone="danger"] { background: var(--danger); }
+  .care-cal .day a[data-tone="warn"] { background: #e0a030; }
+  .care-cal .day a[data-tone="quiet"] { background: var(--t-ink-4); }
+  .care-cal .day > small { font-size: 0; }
+}
+@media (max-width: 760px) {
+  .steps .picks { display: grid; grid-template-columns: repeat(4, auto); gap: 5px; }
+  .steps .picks > button { padding: 0 8px; font-size: 14px; }
+}
+@media (min-width: 1800px) { .villas-now { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); } }

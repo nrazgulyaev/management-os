@@ -51,8 +51,6 @@ export function TaskForm({
   return (
     <form action={dispatch}>
       <FormShell
-        title="New operations task"
-        description="Tasks appear in the staff app once assigned."
         footer={
           <>
             {onCancel ? (
@@ -69,31 +67,31 @@ export function TaskForm({
         }
       >
         {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
+          <p role="alert" className="sheet-note sheet-problem">
             {state.error}
-          </div>
+          </p>
         )}
 
-        <Field label="Title" required error={errs.title?.[0]}>
-          <input name="title" required className={inputCls} placeholder="Deep clean villa EV-07" />
+        <Field label="What to do" required error={errs.title?.[0]}>
+          <input name="title" required className={inputCls} placeholder="Deep clean before the family arrives" />
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Category" required>
+          <Field label="Kind of work" required>
             <select name="category" defaultValue={defaultCategory} className={selectCls}>
               <option value="housekeeping">Housekeeping</option>
               <option value="maintenance">Maintenance</option>
-              <option value="inspection">Inspection</option>
+              <option value="inspection">Villa check</option>
               <option value="guest_request">Guest request</option>
-              <option value="procurement">Procurement</option>
-              <option value="admin">Admin</option>
+              <option value="procurement">Purchase</option>
+              <option value="admin">Office</option>
             </select>
           </Field>
-          <Field label="Priority">
+          <Field label="How urgent">
             <select name="priority" defaultValue="normal" className={selectCls}>
-              <option value="low">Low</option>
+              <option value="low">Can wait</option>
               <option value="normal">Normal</option>
-              <option value="high">High</option>
+              <option value="high">Important</option>
               <option value="urgent">Urgent</option>
             </select>
           </Field>
@@ -102,7 +100,7 @@ export function TaskForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {villas.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -112,7 +110,7 @@ export function TaskForm({
           </Field>
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
@@ -123,9 +121,9 @@ export function TaskForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Assign to">
+          <Field label="Who does it">
             <select name="assignedTo" defaultValue="" className={selectCls}>
-              <option value="">— Unassigned</option>
+              <option value="">Nobody yet</option>
               {appUsers.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.label}
@@ -133,9 +131,9 @@ export function TaskForm({
               ))}
             </select>
           </Field>
-          <Field label="Checklist template">
+          <Field label="Checklist">
             <select name="templateId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.label}
@@ -146,10 +144,10 @@ export function TaskForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Scheduled for">
+          <Field label="Day">
             <input type="date" name="scheduledFor" className={inputCls} />
           </Field>
-          <Field label="Estimated minutes">
+          <Field label="How long, minutes">
             <input
               type="number"
               name="estimatedMinutes"
@@ -160,11 +158,11 @@ export function TaskForm({
           </Field>
         </div>
 
-        <Field label="Description">
+        <Field label="Details for the worker">
           <textarea name="description" rows={3} className={textareaCls} />
         </Field>
 
-        <Field label="Internal notes" hint="Visible to internal staff only">
+        <Field label="Notes for the office">
           <textarea name="internalNotes" rows={2} className={textareaCls} />
         </Field>
       </FormShell>

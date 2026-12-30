@@ -57,7 +57,7 @@ test("inspection: offline changes survive a reload and arrive once, in order", a
   expect(await itemResults(w)).toEqual(["pending", "pending", "pending"]);
 
   await context.setOffline(false);
-  await expect(page.getByText(/Completed · /)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/^(Passed|Not passed)$/)).toBeVisible({ timeout: 45_000 });
   await expectWaiting(page, 0);
   expect(await itemResults(w)).toEqual(["pass", "fail", "na"]);
   expect(await receipts(w)).toBe(4);

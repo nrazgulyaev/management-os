@@ -1,15 +1,16 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { notFoundUnlessUuid } from "@/lib/route-params";
-import { requirePermission } from "@/features/auth/permissions";
-import { requireOrgId } from "@/features/auth/require-org";
-import { getCurrentAppUser } from "@/features/auth/current-user";
-import { getInspection } from "@/features/operations/inspection-queries";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { ServiceWorkerRegister } from "@/components/development/pwa/service-worker-register";
 import { InspectionRunner } from "@/components/operations/inspections/inspection-runner";
 import { StartInspectionButton } from "@/components/operations/inspections/start-inspection-button";
+import { getCurrentAppUser } from "@/features/auth/current-user";
+import { requirePermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getInspection } from "@/features/operations/inspection-queries";
+import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Operations · Inspection" };
+export const metadata = { title: "Villa check" };
 export const dynamic = "force-dynamic";
 
 export default async function InspectionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -20,18 +21,13 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
   const viewer = await getCurrentAppUser();
   if (!insp) notFound();
   return (
-    <div className="flex flex-col gap-6 max-w-[860px]">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb"><Link href="/dashboard/operations/inspections">Inspections</Link> / <span>{insp.villaCode}</span></div>
-          <h1>{insp.villaCode} inspection</h1>
-          <p className="text-[13px] text-ink-3 mt-2">
-            {insp.templateName} · {insp.kind === "turnover" ? "turnover" : "ad-hoc"} · started {insp.startedAt.slice(0, 16).replace("T", " ")}
-            {insp.inspectorName ? ` · ${insp.inspectorName}` : ""}
-          </p>
-        </div>
-        {insp.status === "completed" && <div className="actions"><StartInspectionButton reinspectOf={insp.id} label="Re-inspect" /></div>}
-      </div>
+    <div className="work check-page">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations/inspections", label: "Villa checks" }}
+        title={`Check of ${insp.villaCode}`}
+        lead={[insp.templateName, insp.kind === "turnover" ? "after cleaning" : "extra check", insp.inspectorName, `started ${stayMoment(insp.startedAt)}`].filter(Boolean).join(", ")}
+        actions={insp.status === "completed" && <StartInspectionButton reinspectOf={insp.id} label="Check again" />}
+      />
       {/* Lets this page be reopened without a signal. */}
       <ServiceWorkerRegister />
       <InspectionRunner inspection={insp} viewerId={viewer?.id ?? ""} />

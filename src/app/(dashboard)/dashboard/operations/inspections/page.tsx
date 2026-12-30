@@ -1,28 +1,35 @@
-import { showDate } from "@/lib/display";
 import Link from "next/link";
+import { DateTile, FigureStrip, StateDot, VillaThumb, WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { StartInspectionButton } from "@/components/operations/inspections/start-inspection-button";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { StartInspectionButton } from "@/components/operations/inspections/start-inspection-button";
 import { awaitingInspection, listInspections, listTemplates, orgVillaOptions, passStats, type PassStat } from "@/features/operations/inspection-queries";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayDay, stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Operations · Inspections" };
+export const metadata = { title: "Villa checks" };
 export const dynamic = "force-dynamic";
 
-function StatTable({ title, rows }: { title: string; rows: PassStat[] }) {
+function Passed({ title, rows }: { title: string; rows: PassStat[] }) {
   return (
-    <Card padding="none" overflowHidden>
-      <div className="p-4 text-[13px] font-semibold text-ink">{title} <span className="text-ink-3 font-normal">· last 90 days</span></div>
-      {rows.length === 0 ? <div className="px-4 pb-4 text-[13px] text-ink-3">No completed inspections yet.</div> : (
-        <table className="data w-full">
-          <thead><tr><th className="text-left">Name</th><th className="num">Inspections</th><th className="num">Pass rate</th><th className="num">Avg score</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.key}><td className="row-title">{r.label}</td><td className="num">{r.inspections}</td>
-              <td className="num">{r.passRatePct === null ? "—" : `${r.passRatePct}%`}</td><td className="num">{r.avgScorePct === null ? "—" : `${r.avgScorePct}%`}</td></tr>
-          ))}</tbody>
-        </table>
-      )}
-    </Card>
+    <WorkCard title={title} note="Last 90 days">
+      <ul className="peers">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <span>
+              {r.label}
+              <small>
+                {r.inspections} {r.inspections === 1 ? "check" : "checks"}
+              </small>
+            </span>
+            <i aria-hidden>
+              <u style={{ width: `${r.passRatePct ?? 0}%` }} />
+            </i>
+            <b>{r.passRatePct === null ? "None" : `${r.passRatePct}%`}</b>
+          </li>
+        ))}
+      </ul>
+    </WorkCard>
   );
 }
 
@@ -30,66 +37,116 @@ export default async function InspectionsPage() {
   await requirePermission("operations.read");
   const org = await requireOrgId();
   const [rows, awaiting, stats, villas, templates] = await Promise.all([
-    listInspections(org, { limit: 100 }), awaitingInspection(org), passStats(org), orgVillaOptions(org), listTemplates(org),
+    listInspections(org, { limit: 100 }),
+    awaitingInspection(org),
+    passStats(org),
+    orgVillaOptions(org),
+    listTemplates(org),
   ]);
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb"><Link href="/dashboard/operations">Operations</Link> / <span>Inspections</span></div>
-          <h1>Inspections</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Walk a villa against a checklist before the next guest. Failed items can raise a maintenance ticket or damage report in one tap; passing a turnover inspection marks the turnover done.
-          </p>
+  const photos = await getVillaHeroUrls([...new Set([...rows, ...awaiting].map((r) => r.villaId))]).catch((): Record<string, string> => ({}));
+  const open = rows.filter((r) => r.status === "in_progress");
+  const done = rows.filter((r) => r.status !== "in_progress");
+  const finished = rows.filter((r) => r.status === "completed");
+  const passed = finished.filter((r) => r.result === "passed").length;
+
+  const row = (r: (typeof rows)[number]) => {
+    const live = r.status === "in_progress";
+    const ok = r.result === "passed";
+    return (
+      <li key={r.id} data-past={r.status === "cancelled" || undefined}>
+        <VillaThumb url={photos[r.villaId]} code={r.villaCode} />
+        <div className="who">
+          <Link href={`/dashboard/operations/inspections/${r.id}`}>{r.villaCode}</Link>
+          <small>{[r.kind === "turnover" ? "After cleaning" : "Extra check", r.inspectorName].filter(Boolean).join(", ")}</small>
         </div>
-        <div className="actions"><Link href="/dashboard/operations/inspections/templates" className="btn btn-secondary btn-sm">Templates ({templates.length})</Link></div>
-      </div>
+        <div className="when">
+          <b>{r.scorePct !== null ? `${r.scorePct}%${r.itemsFailed > 0 ? `, ${r.itemsFailed} wrong` : ""}` : `${r.itemsTotal} points`}</b>
+          <small>{stayMoment(r.startedAt)}</small>
+        </div>
+        <StateDot tone={live ? "warn" : r.status === "cancelled" ? "quiet" : ok ? "ok" : "danger"}>{live ? "Going on" : r.status === "cancelled" ? "Cancelled" : ok ? "Passed" : "Not passed"}</StateDot>
+        {r.status === "completed" && !ok && (
+          <div className="menu">
+            <StartInspectionButton reinspectOf={r.id} label="Check again" quiet />
+          </div>
+        )}
+      </li>
+    );
+  };
 
-      <Card padding="default">
-        <div className="text-[13px] font-semibold text-ink mb-3">Start an ad-hoc inspection</div>
-        <StartInspectionButton villas={villas} templates={templates} />
-      </Card>
-
-      <Card padding="none" overflowHidden>
-        <div className="p-4 text-[13px] font-semibold text-ink">Waiting for inspection (turnovers)</div>
-        {awaiting.length === 0 ? <div className="px-4 pb-4 text-[13px] text-ink-3">No turnovers are in the Inspection column.</div> : (
-          <ul className="divide-y divide-line-soft">
+  return (
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations", label: "Operations" }}
+        title="Villa checks"
+        lead="Walk through a villa by a list before the next guest. A fault becomes a repair in one tap."
+        actions={
+          <Link href="/dashboard/operations/inspections/templates" className="btn btn-secondary">
+            Lists of points
+          </Link>
+        }
+      />
+      <FigureStrip
+        lead={{ label: "Villas to check", value: awaiting.length, sub: awaiting.length > 0 ? "Cleaned and waiting" : "Nobody is waiting" }}
+        rest={[
+          { label: "Going on", value: open.length, sub: "Started, not finished" },
+          { label: "Passed", value: finished.length > 0 ? `${Math.round((passed / finished.length) * 100)}%` : "None", sub: finished.length > 0 ? `${passed} of the last ${finished.length}` : "No finished checks yet" },
+          { label: "Lists of points", value: templates.length, sub: templates.length > 0 ? "Ready to use" : "Add one to start", tone: templates.length === 0 ? "warn" : undefined },
+        ]}
+      />
+      {awaiting.length > 0 && (
+        <WorkCard title="Waiting for a check" count={awaiting.length} note="When a villa passes, its cleaning is marked done.">
+          <ul className="stays waits">
             {awaiting.map((a) => (
-              <li key={a.turnoverId} className="p-4 flex items-center justify-between gap-3">
-                <div className="text-[14px] text-ink">{a.villaCode} <span className="text-ink-3">· {showDate(a.turnoverDate)}</span></div>
-                {a.openInspectionId
-                  ? <Link className="btn btn-secondary btn-sm" href={`/dashboard/operations/inspections/${a.openInspectionId}`}>Continue</Link>
-                  : <StartInspectionButton turnoverId={a.turnoverId} />}
+              <li key={a.turnoverId}>
+                <DateTile iso={a.turnoverDate} />
+                <div className="who">
+                  <b>{a.villaCode}</b>
+                  <small>Cleaned, guest change on {stayDay(a.turnoverDate)}</small>
+                </div>
+                {a.openInspectionId ? (
+                  <Link className="btn btn-primary" href={`/dashboard/operations/inspections/${a.openInspectionId}`}>
+                    Continue
+                  </Link>
+                ) : (
+                  <StartInspectionButton turnoverId={a.turnoverId} label="Start the check" />
+                )}
               </li>
             ))}
           </ul>
+        </WorkCard>
+      )}
+      <WorkCard title="Check a villa now" note="For any villa, without a cleaning.">
+        {templates.length === 0 ? (
+          <p className="case-none">
+            First add a list of points to walk through. <Link href="/dashboard/operations/inspections/templates">Add a list</Link>
+          </p>
+        ) : (
+          <StartInspectionButton villas={villas} templates={templates} label="Start the check" />
         )}
-      </Card>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <StatTable title="Pass rate by villa" rows={stats.byVilla} />
-        <StatTable title="Pass rate by inspector" rows={stats.byInspector} />
-      </div>
-
-      <Card padding="none" overflowHidden>
-        <div className="p-4 text-[13px] font-semibold text-ink">Recent inspections</div>
-        {rows.length === 0 ? <div className="px-4 pb-4 text-[13px] text-ink-3">No inspections yet.</div> : (
-          <table className="data w-full">
-            <thead><tr><th className="text-left">Villa</th><th className="text-left">Inspector</th><th className="text-left">Started</th><th className="text-left">Status</th><th className="num">Score</th><th className="num">Failed</th><th /></tr></thead>
-            <tbody>{rows.map((r) => (
-              <tr key={r.id}>
-                <td className="row-title"><Link href={`/dashboard/operations/inspections/${r.id}`}>{r.villaCode}</Link> <span className="text-ink-3 text-[12px]">{r.kind === "turnover" ? "turnover" : "ad-hoc"}</span></td>
-                <td>{r.inspectorName ?? "—"}</td>
-                <td>{r.startedAt.slice(0, 16).replace("T", " ")}</td>
-                <td>{r.status === "completed" ? <HandoffBadge tone={r.result === "passed" ? "ok" : "danger"}>{r.result === "passed" ? "Passed" : "Failed"}</HandoffBadge> : <HandoffBadge tone="soft">{r.status.replace("_", " ")}</HandoffBadge>}</td>
-                <td className="num">{r.scorePct === null ? "—" : `${r.scorePct}%`}</td>
-                <td className="num">{r.status === "completed" ? r.itemsFailed : "—"}</td>
-                <td className="text-right">{r.status === "completed" && <StartInspectionButton reinspectOf={r.id} label="Re-inspect" />}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
-      </Card>
+      </WorkCard>
+      {finished.length > 0 && (
+        <div className="work-pair">
+          <Passed title="Passed by villa" rows={stats.byVilla} />
+          <Passed title="Passed by person" rows={stats.byInspector} />
+        </div>
+      )}
+      {rows.length > 0 && (
+        <WorkCard title="All checks" count={rows.length}>
+          {[
+            { title: "Going on", rows: open },
+            { title: "Finished", rows: done },
+          ]
+            .filter((g) => g.rows.length > 0)
+            .map((g) => (
+              <section key={g.title} className="work-group">
+                <h3>
+                  {g.title} <span>{g.rows.length}</span>
+                </h3>
+                <ul className="stays repairs direct">{g.rows.map(row)}</ul>
+              </section>
+            ))}
+        </WorkCard>
+      )}
     </div>
   );
 }
