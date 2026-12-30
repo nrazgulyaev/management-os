@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { currentUserIsStaff } from "@/features/auth/products-access";
 import { getOwnerAnnualSummary } from "@/features/finance/annual-summary-queries";
 import { renderAnnualSummaryPdf } from "@/features/finance/annual-summary-pdf";
@@ -14,6 +15,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: NextRequest) {
   if (!(await currentUserIsStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!hasPermission(await getCurrentUserContext(), "owner_statement.read")) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
   const orgId = await requireOrgId();
   const ownerId = req.nextUrl.searchParams.get("ownerId") ?? "";
   const year = Number(req.nextUrl.searchParams.get("year"));

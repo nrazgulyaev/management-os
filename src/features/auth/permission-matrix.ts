@@ -14,6 +14,7 @@ export type RoleKey =
   | "housekeeping_supervisor"
   | "housekeeper"
   | "technician"
+  | "groundskeeper"
   | "procurement_manager"
   | "security"
   | "sales_manager"
@@ -34,10 +35,17 @@ export const INTERNAL_ROLES: RoleKey[] = [
   "housekeeping_supervisor",
   "housekeeper",
   "technician",
+  "groundskeeper",
   "procurement_manager",
   "security",
   "sales_manager",
 ];
+
+/** Work on site with a phone: tasks and their own page, never the back office. */
+export const FIELD_ONLY_ROLES: RoleKey[] = ["housekeeper", "groundskeeper", "security"];
+
+/** Everyone who may see guests and bookings: staff on site work from their tasks. */
+const OFFICE_ROLES: RoleKey[] = INTERNAL_ROLES.filter((r) => !FIELD_ONLY_ROLES.includes(r));
 
 // Roles that operate primarily through the field workflow. Listed separately
 // so the permission rows below stay declarative.
@@ -47,6 +55,8 @@ const FIELD_OPS_ROLES: RoleKey[] = [
   "housekeeping_supervisor",
   "housekeeper",
   "technician",
+  "groundskeeper",
+  "security",
   "concierge",
 ];
 
@@ -58,7 +68,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   "branding.manage": ["super_admin", "director"],
   "roles.assign": ["super_admin"],
   // projects / villas
-  "projects.read": INTERNAL_ROLES,
+  "projects.read": OFFICE_ROLES,
   "projects.write": ["super_admin", "director", "operations_manager", "property_manager"],
   "villas.read": INTERNAL_ROLES,
   "villas.write": ["super_admin", "director", "operations_manager", "property_manager"],
@@ -68,12 +78,12 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   "shares.read": ["super_admin", "director", "finance_manager", "accountant"],
   "shares.write": ["super_admin", "director", "finance_manager"],
   // crm follow-up tasks / reminders (any internal user can run their pipeline)
-  "crm_tasks.read": INTERNAL_ROLES,
-  "crm_tasks.write": INTERNAL_ROLES,
+  "crm_tasks.read": OFFICE_ROLES,
+  "crm_tasks.write": OFFICE_ROLES,
   // crm activity timeline — operators log notes/calls/emails on any record
-  "crm_activity.write": INTERNAL_ROLES,
+  "crm_activity.write": OFFICE_ROLES,
   // bookings / channels / guests
-  "bookings.read": INTERNAL_ROLES,
+  "bookings.read": OFFICE_ROLES,
   "bookings.write": [
     "super_admin",
     "director",
@@ -82,17 +92,38 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "booking_manager",
     "concierge",
   ],
-  "channels.read": INTERNAL_ROLES,
+  "channels.read": OFFICE_ROLES,
   "channels.write": ["super_admin", "director", "operations_manager"],
-  "guests.read": INTERNAL_ROLES,
+  "guests.read": OFFICE_ROLES,
   "guests.write": ["super_admin", "director", "operations_manager", "concierge"],
   // documents / audit
-  "documents.read": INTERNAL_ROLES,
-  "documents.write": ["super_admin", "director", "operations_manager", "finance_manager"],
+  "documents.read": [
+    "super_admin",
+    "director",
+    "operations_manager",
+    "property_manager",
+    "finance_manager",
+    "accountant",
+    "procurement_manager",
+    "sales_manager",
+  ],
+  "documents.write": [
+    "super_admin",
+    "director",
+    "operations_manager",
+    "finance_manager",
+    "accountant",
+  ],
   "audit.read": ["super_admin", "director"],
   // finance
   "finance.read": ["super_admin", "director", "finance_manager", "accountant", "operations_manager"],
   "finance.write": ["super_admin", "director", "finance_manager", "accountant"],
+  // Salaries of the whole team: narrower than finance on purpose.
+  "payroll.read": ["super_admin", "director", "operations_manager", "finance_manager", "accountant"],
+  // Entering a cost with its receipt, without the rest of the ledger.
+  "finance.record_expense": ["super_admin", "director", "finance_manager", "accountant", "operations_manager"],
+  // Drafts only: approving and sending stay with finance.issue_statement.
+  "finance.prepare_statement": ["super_admin", "director", "finance_manager", "accountant"],
   "finance.close_period": ["super_admin", "director", "finance_manager"],
   "finance.issue_statement": ["super_admin", "director", "finance_manager"],
   "finance.approve_payout": ["super_admin", "director", "finance_manager"],
@@ -115,6 +146,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "concierge",
     "finance_manager",
     "accountant",
+    "groundskeeper",
+    "security",
   ],
   "operations.write": FIELD_OPS_ROLES.concat(["super_admin", "director"]),
   "operations.assign": [
@@ -139,6 +172,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "property_manager",
     "housekeeping_supervisor",
     "housekeeper",
+    "groundskeeper",
   ],
   "housekeeping.write": [
     "super_admin",
@@ -147,6 +181,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "property_manager",
     "housekeeping_supervisor",
     "housekeeper",
+    "groundskeeper",
   ],
   // maintenance
   "maintenance.read": [
@@ -191,6 +226,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "housekeeping_supervisor",
     "housekeeper",
     "technician",
+    "groundskeeper",
   ],
   "inventory.write": [
     "super_admin",
@@ -200,6 +236,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "housekeeping_supervisor",
     "housekeeper",
     "technician",
+    "groundskeeper",
   ],
   "inventory.adjust": [
     "super_admin",
@@ -216,6 +253,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "property_manager",
     "procurement_manager",
     "finance_manager",
+    "accountant",
   ],
   "procurement.write": [
     "super_admin",
@@ -230,6 +268,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "operations_manager",
     "procurement_manager",
     "finance_manager",
+    "accountant",
   ],
   // attachments (v5)
   "attachments.read": [
@@ -244,6 +283,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "housekeeping_supervisor",
     "housekeeper",
     "technician",
+    "groundskeeper",
+    "security",
   ],
   "attachments.write": [
     "super_admin",
@@ -254,6 +295,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "housekeeping_supervisor",
     "housekeeper",
     "technician",
+    "groundskeeper",
+    "security",
   ],
   // v6 — booking-channels integrations
   "integrations.read": [
@@ -443,6 +486,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "housekeeping_supervisor",
     "housekeeper",
     "technician",
+    "groundskeeper",
   ],
   "readiness.write": [
     "super_admin",
@@ -561,6 +605,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "procurement_manager",
     "finance_manager",
     "accountant",
+    "groundskeeper",
   ],
   "maintenance_intelligence.write": [
     "super_admin",
@@ -598,6 +643,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "director",
     "operations_manager",
     "finance_manager",
+    "accountant",
   ],
   "maintenance_risk.read": [
     "super_admin",
@@ -664,15 +710,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "property_manager",
     "booking_manager",
     "concierge",
-    "security",
   ],
-  "smart_lock.manage": [
-    "super_admin",
-    "director",
-    "operations_manager",
-    "property_manager",
-    "security",
-  ],
+  "smart_lock.manage": ["super_admin", "director", "operations_manager", "property_manager"],
   // v9F — guest services catalog + upsell orders + concierge fulfilment +
   // guest-service revenue foundation.
   "guest_services.read": [
@@ -737,15 +776,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "property_manager",
     "booking_manager",
     "concierge",
-    "security",
   ],
-  "guest_stay_security.manage": [
-    "super_admin",
-    "director",
-    "operations_manager",
-    "property_manager",
-    "security",
-  ],
+  "guest_stay_security.manage": ["super_admin", "director", "operations_manager", "property_manager"],
   "guest_stay_verification.issue": [
     "super_admin",
     "director",
@@ -1347,6 +1379,10 @@ export interface CurrentUserContext {
     readOnly: true;
   };
 }
+
+/** Every role of this person is a phone role: the back office is not for them. */
+export const isFieldOnly = (ctx: Pick<CurrentUserContext, "mode" | "roles">): boolean =>
+  ctx.mode !== "demo" && ctx.roles.length > 0 && ctx.roles.every((r) => FIELD_ONLY_ROLES.includes(r));
 
 /**
  * Permissions that expose cross-tenant / platform state. An organisation

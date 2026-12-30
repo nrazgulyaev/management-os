@@ -3,6 +3,7 @@ import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/componen
 import { getOrgPayrollSettings, getPayrollSummary, listPayrollRuns, listStaff } from "@/features/payroll/services";
 import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
 import { sheetTotal, thrSheet, type ThrSheet } from "@/features/payroll/sheet";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { THR_HOLIDAYS, type ThrHoliday } from "@/lib/db/schema/payroll";
 import { baliDate, stayDay } from "@/lib/stay-dates";
@@ -38,6 +39,7 @@ const initials = (name: string) =>
 export default async function PayrollPage() {
   const [staff, runs, summary, settings] = await Promise.all([listStaff(), listPayrollRuns(), getPayrollSummary(), getOrgPayrollSettings()]);
   const organizationId = await requireOrgId();
+  const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const statutory = settings?.statutoryEnabled ?? false;
   const today = baliDate();
   const month = today.slice(0, 7);
@@ -63,7 +65,7 @@ export default async function PayrollPage() {
         title="Payroll"
         lead="Who is paid, how much, and who bears the cost."
         actions={
-          staff.length > 0 && (
+          staff.length > 0 && edits && (
             <>
               <Link href="/dashboard/payroll/thr" className="btn btn-ghost">
                 THR
@@ -79,7 +81,7 @@ export default async function PayrollPage() {
         }
       />
       {staff.length === 0 ? (
-        <WorkEmpty photo="villa-courtyard" title="Nobody on the payroll yet" actions={<Link href="/dashboard/payroll/new" className="btn btn-primary">Add a person</Link>}>
+        <WorkEmpty photo="villa-courtyard" title="Nobody on the payroll yet" actions={edits && <Link href="/dashboard/payroll/new" className="btn btn-primary">Add a person</Link>}>
           Add housekeepers, pool and garden staff with their monthly pay. Once a month one button turns it into expenses and owner statements.
         </WorkEmpty>
       ) : (
@@ -116,7 +118,7 @@ export default async function PayrollPage() {
                       </small>
                     </div>
                     <div className="sum">{s.compMode === "per_service" ? "Per job" : money(s.monthlyCostMinor, s.currency)}</div>
-                    <StaffRowActions id={s.id} active={s.active} />
+                    {edits && <StaffRowActions id={s.id} active={s.active} />}
                   </li>
                 ))}
               </ul>
@@ -126,8 +128,12 @@ export default async function PayrollPage() {
             <WorkCard title="Paid months" count={runs.length}>
               <div className="pay-now">
                 {paid && <StateDot tone="ok">This month is already posted</StateDot>}
-                <OpenMonth month={month} />
-                <p className="case-none">You see everyone&apos;s pay with BPJS and tax and can correct any amount before it goes to Expenses and owner statements.</p>
+                <OpenMonth month={month} label={edits ? "Check and post" : "See the month"} />
+                <p className="case-none">
+                  {edits
+                    ? "You see everyone's pay with BPJS and tax and can correct any amount before it goes to Expenses and owner statements."
+                    : "Everyone's pay with BPJS and tax. The accountant changes and posts it."}
+                </p>
               </div>
               {runs.length > 0 && (
                 <ul className="orders">
@@ -146,7 +152,7 @@ export default async function PayrollPage() {
             <WorkCard title="THR" aside={<Link href="/dashboard/payroll/thr" className="btn btn-ghost btn-sm">Open THR</Link>}>
               {thr.length === 0 ? (
                 <p className="case-text">
-                  The holiday allowance is counted once you <Link href="/dashboard/payroll/benefits">choose a holiday for each person</Link>.
+                  The holiday allowance is counted once {edits ? <>you <Link href="/dashboard/payroll/benefits">choose a holiday for each person</Link></> : "a holiday is chosen for each person"}.
                 </p>
               ) : (
                 <ul className="orders">

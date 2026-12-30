@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { currentUserIsStaff } from "@/features/auth/products-access";
 import { ownerStatements } from "@/lib/db/schema/finance";
 import { owners } from "@/lib/db/schema/ownership";
@@ -33,6 +34,9 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await params;
+  if (!hasPermission(await getCurrentUserContext(), "owner_statement.read")) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
   const orgId = await requireOrgId();
   const [row] = await db
     .select({

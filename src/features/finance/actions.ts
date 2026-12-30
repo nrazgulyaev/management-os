@@ -223,7 +223,7 @@ export async function createExpenseLineAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  await ensureFinanceWrite();
+  await requirePermission("finance.record_expense");
   const parsed = expenseLineSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) {
     return { ok: false, error: "Please review the form.", fieldErrors: parsed.error.flatten().fieldErrors };
@@ -573,7 +573,7 @@ export async function generateOwnerStatementAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  await requirePermission("finance.issue_statement");
+  await requirePermission("finance.prepare_statement");
   const parsed = generateStatementSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) {
     return { ok: false, error: "Please review the form.", fieldErrors: parsed.error.flatten().fieldErrors };

@@ -36,11 +36,14 @@ const HEADERS = [
 ] as const;
 
 export async function GET() {
+  const ctx = await getCurrentUserContext();
+  if (!hasPermission(ctx, "bookings.read")) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
   // Generous cap — the cabinet table shows 25, but an export should cover
   // the working set. Bounded so a runaway portfolio can't stream forever.
   const rows = await listBookingsForCabinet(5000).catch(() => []);
 
-  const ctx = await getCurrentUserContext();
   // Money columns only for those who see money on the screen.
   const width = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write") ? HEADERS.length : HEADERS.length - 2;
 

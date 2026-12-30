@@ -4,6 +4,8 @@ import {
   getMaintenanceTickets,
   getHousekeepingProgress,
 } from "@/features/operations/operations-cabinet-queries";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { isFieldOnly } from "@/features/auth/permission-matrix";
 import { listArrivals, listDepartures } from "@/features/front-office/services";
 
 export const runtime = "nodejs";
@@ -23,6 +25,11 @@ export const dynamic = "force-dynamic";
 const PRI_RANK: Record<string, number> = { p0: 0, p1: 1, p2: 2, p3: 3 };
 
 export async function GET() {
+  // Layouts do not gate route handlers, so the check lives here.
+  const ctx = await getCurrentUserContext();
+  if (isFieldOnly(ctx) || !hasPermission(ctx, "operations.read")) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
   const today = new Date();
   const [kpis, tickets, housekeeping, arrivals, departures] = await Promise.all([
     getOperationsKpis().catch(() => null),

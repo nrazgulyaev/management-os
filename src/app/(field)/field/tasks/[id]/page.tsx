@@ -31,6 +31,7 @@ import {
   listInventoryLocations,
   listTaskMaterialUsage,
 } from "@/features/inventory/services";
+import { isFieldOnly } from "@/features/auth/permission-matrix";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getDb } from "@/lib/db/client";
@@ -110,7 +111,7 @@ export default async function FieldTaskDetail({
       () => getVillaAnchor(task.villaId),
     ] as const, 4);
 
-  if (task.category === "housekeeping") {
+  if (task.category === "housekeeping" || isFieldOnly(ctx)) {
     const [report, hero, plan] = await Promise.all([
       requireOrgId().then(async (org) => (await loadCleaningReports(org, [id], { links: true }))[id]).catch(() => undefined),
       task.villaId ? getVillaHeroUrls([task.villaId]).catch((): Record<string, string> => ({})) : ({} as Record<string, string>),
@@ -173,7 +174,8 @@ export default async function FieldTaskDetail({
               photos: photosOf(i.id).flatMap((p) => (p.url ? [p.url] : [])),
               advice: advice(i.id),
             }))}
-            step={report?.onWayAt ? "on_way" : report?.acceptedAt ? "accepted" : "new"}
+            // Only cleaners say that they took the work and are on the way; others just start.
+            step={task.category !== "housekeeping" || report?.onWayAt ? "on_way" : report?.acceptedAt ? "accepted" : "new"}
             notes={(report?.notes ?? []).filter((n) => n.kind === "note").map((n) => ({ id: n.id, body: n.body, at: baliClock(n.at.toISOString()) }))}
           />
         )}
@@ -302,7 +304,7 @@ export default async function FieldTaskDetail({
       )}
 
       <Link
-        href={`/dashboard/operations/damage-reports/new?taskId=${task.id}${task.villaId ? `&villaId=${task.villaId}` : ""}`}
+        href={`/field/report?taskId=${task.id}${task.villaId ? `&villaId=${task.villaId}` : ""}`}
         className="field-card px-4 min-h-[56px] flex items-center justify-between text-[15px] text-ink"
       >
         <span className="inline-flex items-center gap-2">

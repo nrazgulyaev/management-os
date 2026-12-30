@@ -50,6 +50,7 @@ INSERT INTO roles (key, name, description, is_system) VALUES
   ('housekeeping_supervisor', 'Housekeeping Supervisor', 'Turnover quality, photo approval', true),
   ('housekeeper', 'Housekeeper', 'Cleaning tasks, linen counts', true),
   ('technician', 'Technician', 'Repairs, preventive ops', true),
+  ('groundskeeper', 'Gardener and pools', 'Pools, gardens, common areas', true),
   ('procurement_manager', 'Procurement Manager', 'Suppliers, PO, receipts', true),
   ('security', 'Security', 'Gate, access, cameras', true),
   ('sales_manager', 'Sales Manager', 'CRM, leads', true),
