@@ -4,7 +4,7 @@ import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { ownerInOrg, payoutMethodInOrg } from "@/lib/tenancy/ownership";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -28,6 +28,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { bearerColumns } from "@/features/expenses/expense-types";
 import { listPools } from "@/features/villa-pools/queries";
 import { findLockingPeriod } from "./validation";
+import { monthEnd } from "./month-pure";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import {
   feeLineSchema,
@@ -72,12 +73,12 @@ async function ledgerRefusal(
   d: { villaId?: string; projectId?: string; bookingId?: string; ownerId?: string },
   date?: string,
 ): Promise<string | null> {
-  if (!d.villaId && !d.projectId) return "Pick a villa or a project.";
+  if (!d.villaId && !d.projectId) return "Choose a villa or a complex.";
   const organizationId = await requireOrgId();
-  if (!(await anchorsInOrg(db, d, organizationId))) return "Villa, project or booking not found.";
+  if (!(await anchorsInOrg(db, d, organizationId))) return "This villa or complex is not in your company.";
   if (!(await ownerInOrg(db, d.ownerId, organizationId))) return "Owner not found.";
   const lock = date ? await findLockingPeriod(db, date, organizationId) : null;
-  return lock ? `Period "${lock.label}" is ${lock.status}. Use a finance adjustment instead.` : null;
+  return lock ? `${lock.label} is closed. Choose a day in a month that is still open.` : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -168,7 +169,7 @@ export async function createRevenueLineAction(
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/finance/revenue");
-  redirect("/dashboard/finance/revenue");
+  return { ok: true };
 }
 
 // -----------------------------------------------------------------------------
@@ -214,7 +215,7 @@ export async function createFeeLineAction(
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/finance/fees");
-  redirect("/dashboard/finance/fees");
+  return { ok: true };
 }
 
 // -----------------------------------------------------------------------------
@@ -327,7 +328,7 @@ export async function createTaxLineAction(
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/finance/taxes");
-  redirect("/dashboard/finance/taxes");
+  return { ok: true };
 }
 
 // -----------------------------------------------------------------------------
@@ -454,7 +455,7 @@ export async function createReserveMovementAction(
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/finance/reserves");
-  redirect("/dashboard/finance/reserves");
+  return { ok: true };
 }
 
 // -----------------------------------------------------------------------------
@@ -475,8 +476,26 @@ export async function createManagementFeeRuleAction(
   // Neither villa nor project: a general rule for the whole company.
   const refusal = d.villaId || d.projectId ? await ledgerRefusal(db, d) : null;
   if (refusal) return { ok: false, error: refusal };
+  const organizationId = await requireOrgId();
+  if ((d.feeModel === "fixed_monthly" ? d.fixedAmountMinor : d.feePercent) === undefined) return { ok: false, error: "Write how much the fee is." };
+  // Two fees for one place at one time: a statement would take either of them.
+  const [taken] = await db
+    .select({ name: managementFeeRules.ruleName })
+    .from(managementFeeRules)
+    .where(
+      and(
+        eq(managementFeeRules.organizationId, organizationId),
+        eq(managementFeeRules.status, "active"),
+        d.villaId ? eq(managementFeeRules.villaId, d.villaId) : isNull(managementFeeRules.villaId),
+        d.projectId ? eq(managementFeeRules.projectId, d.projectId) : isNull(managementFeeRules.projectId),
+        or(isNull(managementFeeRules.endsOn), gte(managementFeeRules.endsOn, d.startsOn)),
+        d.endsOn ? lte(managementFeeRules.startsOn, d.endsOn) : undefined,
+      ),
+    )
+    .limit(1);
+  if (taken) return { ok: false, error: `"${taken.name}" already covers this place at that time. End it first.` };
   await db.insert(managementFeeRules).values({
-    organizationId: await requireOrgId(),
+    organizationId,
     projectId: nullable(d.projectId),
     villaId: nullable(d.villaId),
     ruleName: d.ruleName,
@@ -489,6 +508,31 @@ export async function createManagementFeeRuleAction(
     status: d.status,
   });
   revalidatePath("/dashboard/finance");
+  return { ok: true };
+}
+
+/** The last month a fee counts. Statements already made keep what they took. */
+export async function endManagementFeeRuleAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await ensureFinanceWrite();
+  const parsed = z.object({ id: z.string().uuid(), month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/) }).safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: "Choose the last month." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const own = and(eq(managementFeeRules.id, parsed.data.id), eq(managementFeeRules.organizationId, await requireOrgId()));
+  const [rule] = await db.select().from(managementFeeRules).where(own).limit(1);
+  if (!rule) return { ok: false, error: "This fee is not in your list." };
+  const endsOn = monthEnd(parsed.data.month);
+  if (endsOn < rule.startsOn) return { ok: false, error: "The fee starts later than that month." };
+  await db.update(managementFeeRules).set({ endsOn, updatedAt: new Date() }).where(own);
+  await recordAuditEvent({
+    actorUserId: (await getCurrentAppUser())?.id ?? null,
+    action: "finance.fee_rule.end",
+    entityType: "management_fee_rule",
+    entityId: rule.id,
+    before: { endsOn: rule.endsOn },
+    after: { endsOn },
+  });
+  revalidatePath("/dashboard/finance/fee-rules");
   return { ok: true };
 }
 
@@ -527,11 +571,19 @@ export async function createStatementPeriodAction(
     });
   } catch (err) {
     const msg = dbErrorText(err);
-    return { ok: false, error: isUniqueViolation(err) ? "A period with these dates already exists." : msg };
+    return { ok: false, error: isUniqueViolation(err) ? "This month is in the list already." : msg };
   }
   revalidatePath("/dashboard/finance/periods");
-  redirect("/dashboard/finance/periods");
+  return { ok: true };
 }
+
+/** Where a month can go next. A closed month is never opened again, a locked one never changes. */
+const PERIOD_STEPS: Record<string, readonly string[]> = {
+  open: ["closing", "closed"],
+  closing: ["closed", "open"],
+  closed: ["locked"],
+  locked: [],
+};
 
 const statusUpdateSchema = z.object({
   id: z.string().uuid(),
@@ -554,7 +606,10 @@ export async function setPeriodStatusAction(
     .from(statementPeriods)
     .where(own)
     .limit(1);
-  if (!before) return { ok: false, error: "Period not found." };
+  if (!before) return { ok: false, error: "This month is not in your list." };
+  if (!PERIOD_STEPS[before.status]?.includes(parsed.data.next)) {
+    return { ok: false, error: before.status === "locked" ? `${before.label} is locked for good.` : "Somebody changed this month a moment ago. Reload the page." };
+  }
   const updates: Record<string, unknown> = { status: parsed.data.next };
   if (parsed.data.next === "closed") {
     updates.closedAt = new Date();

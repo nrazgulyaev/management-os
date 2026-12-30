@@ -1,35 +1,17 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { PeriodForm } from "./form";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { MonthForm } from "@/components/finance/month-forms";
+import { listStatementPeriods } from "@/features/finance/services";
+import { freeMonths } from "../_month";
 
-export const metadata = { title: "New statement period" };
+export const metadata = { title: "Add a month" };
 export const dynamic = "force-dynamic";
 
-export default function NewPeriodPage() {
+export default async function NewPeriodPage() {
+  const free = freeMonths(await listStatementPeriods());
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/periods">Periods</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>New statement period</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Defines an accounting window. Use month boundaries for monthly statements.
-          </p>
-        </div>
-      </div>
-      <DbStatusNotice />
-      <PeriodForm />
-      <p className="text-xs text-ink-tertiary">
-        Need a quick example?{" "}
-        <Link className="underline" href="/dashboard/finance/periods">
-          Cancel
-        </Link>{" "}
-        and review existing periods.
-      </p>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/finance/periods", label: "Months" }} title="Add a month" lead="A month for the statements of owners." />
+      <div className="sheet-form">{free.months.length > 0 ? <MonthForm {...free} /> : <p className="sheet-note">Every month of the last year and the next half year is in the list already.</p>}</div>
     </div>
   );
 }

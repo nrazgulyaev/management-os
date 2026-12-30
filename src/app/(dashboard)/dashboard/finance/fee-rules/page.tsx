@@ -1,127 +1,94 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listManagementFeeRules } from "@/features/finance/services";
-import { listProjects } from "@/features/projects/services";
-import { listVillas } from "@/features/villas/services";
-import { FeeRuleAddButton } from "@/components/finance/fee-rule-add-button";
+import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { EndFeeButton, FeeRuleAddButton } from "@/components/finance/fee-rule-forms";
+import { ledgerPlaces } from "@/components/finance/ledger-places";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { FEE_MODELS } from "@/features/finance/ledger-words";
+import { monthName } from "@/features/finance/month-pure";
+import { listManagementFeeRules, type ManagementFeeRuleRow } from "@/features/finance/services";
+import { getStatementSettings } from "@/features/finance/statement-settings";
+import { formatMoneyMinor } from "@/lib/money";
 
-export const metadata = { title: "Management fee rules" };
+export const metadata = { title: "Management fee" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<string, "success" | "warning" | "neutral"> = {
-  active: "success",
-  scheduled: "warning",
-  ended: "neutral",
-};
-
-const FEE_MODEL_LABEL: Record<string, string> = {
-  percent_of_gross: "% of gross",
-  percent_of_net: "% of net",
-  fixed_monthly: "Fixed / month",
-  tiered: "Tiered",
-  custom: "Custom",
-};
-
-function fmtMinor(minor: bigint | null, currency: string | null): string {
-  if (minor === null) return "—";
-  const major = (Number(minor) / 100).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `${currency ?? ""} ${major}`.trim();
-}
-
 export default async function FeeRulesPage() {
-  const [rules, projects, villas] = await Promise.all([
-    listManagementFeeRules(),
-    listProjects(),
-    listVillas(),
-  ]);
+  const [rules, places, settings, me] = await Promise.all([listManagementFeeRules(), ledgerPlaces(), getStatementSettings(), getCurrentUserContext()]);
+  const canWrite = hasPermission(me, "finance.write");
+  const month = places.today.slice(0, 7);
+  const { villas, projects } = places;
+  const add = canWrite && <FeeRuleAddButton month={month} currency={settings.statementCurrency} villas={villas} projects={projects} />;
+  const names = new Map([...villas, ...projects].map((p) => [p.id, p.label]));
+  // From the narrowest to the widest: the first one that fits a villa is the one that counts.
+  const width = (r: ManagementFeeRuleRow) => (r.villaId ? 0 : r.projectId ? 1 : 2);
+  const over = (r: ManagementFeeRuleRow) => r.status !== "active" || Boolean(r.endsOn && r.endsOn < `${month}-01`);
+  const now = rules.filter((r) => !over(r) && r.startsOn.slice(0, 7) <= month).sort((a, b) => width(a) - width(b));
+  const later = rules.filter((r) => !over(r) && r.startsOn.slice(0, 7) > month);
+  const past = rules.filter(over);
+  const counts = settings.includeManagementFee && settings.mgmtMode === "ledger";
 
-  const projectName = new Map(projects.map((p) => [p.id, p.name]));
-  const villaCode = new Map(villas.map((v) => [v.id, v.unitCode]));
-
-  const projectOptions = projects.map((p) => ({ id: p.id, label: p.name }));
-  const villaOptions = villas.map((v) => ({
-    id: v.id,
-    label: v.name ? `${v.unitCode} · ${v.name}` : v.unitCode,
-  }));
+  const list = (rows: ManagementFeeRuleRow[], live = true) => (
+    <ul className="fin-rules fee-list">
+      {rows.map((r) => {
+        const how = FEE_MODELS[r.feeModel as keyof typeof FEE_MODELS];
+        return (
+          <li key={r.id}>
+            <b>{r.feePercent !== null ? `${r.feePercent}%` : r.fixedAmountMinor !== null ? formatMoneyMinor(r.fixedAmountMinor, r.currency ?? settings.statementCurrency, { compact: true }) : "?"}</b>
+            <span>
+              {names.get(r.villaId ?? r.projectId ?? "") ?? "Everyone"}
+              <small>
+                {r.ruleName}. {how ?? "Statements cannot count this kind of fee, end it and add a new one"}. From {monthName(r.startsOn)}
+                {r.endsOn ? ` to ${monthName(r.endsOn)}` : ""}
+              </small>
+            </span>
+            {live && canWrite && <EndFeeButton id={r.id} name={r.ruleName} starts={r.startsOn} month={month} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> /{" "}
-            <Link href="/dashboard/finance">Finance</Link> / <span>Fee rules</span>
-          </div>
-          <h1>Management fee rules</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            How the management fee is computed per statement. Scope a rule to a
-            project or a single villa, or leave it org-wide. The most specific
-            active rule applies when a statement is generated.
-          </p>
-        </div>
-        <div className="actions">
-          <FeeRuleAddButton projects={projectOptions} villas={villaOptions} />
-        </div>
-      </div>
-      <DbStatusNotice />
-      <Table>
-        <THead>
-          <TR>
-            <TH>Rule</TH>
-            <TH>Model</TH>
-            <TH>Rate / amount</TH>
-            <TH>Scope</TH>
-            <TH>Effective</TH>
-            <TH>Status</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rules.length === 0 ? (
-            <TR>
-              <TD colSpan={6} className="text-center py-8 text-ink-tertiary">
-                No fee rules yet. Create one to drive management-fee computation
-                on owner statements.
-              </TD>
-            </TR>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Management fee"
+        lead={
+          counts ? (
+            "What we take from the owner each month. The fee of one villa goes first, then the fee of its complex, then the general one."
           ) : (
-            rules.map((r) => (
-              <TR key={r.id}>
-                <TD className="text-ink">{r.ruleName}</TD>
-                <TD className="text-sm text-ink-tertiary">
-                  {FEE_MODEL_LABEL[r.feeModel] ?? r.feeModel}
-                </TD>
-                <TD className="text-sm tabular-nums">
-                  {r.feePercent !== null
-                    ? `${r.feePercent}%`
-                    : r.fixedAmountMinor !== null
-                      ? fmtMinor(r.fixedAmountMinor, r.currency)
-                      : "—"}
-                </TD>
-                <TD className="text-sm text-ink-tertiary">
-                  {r.villaId
-                    ? (villaCode.get(r.villaId) ?? "Villa")
-                    : r.projectId
-                      ? (projectName.get(r.projectId) ?? "Project")
-                      : "Org-wide"}
-                </TD>
-                <TD className="text-xs text-ink-tertiary tabular-nums">
-                  {showDate(r.startsOn)}
-                  {r.endsOn ? ` → ${showDate(r.endsOn)}` : " → open"}
-                </TD>
-                <TD>
-                  <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{humanize(r.status)}</Badge>
-                </TD>
-              </TR>
-            ))
+            <>
+              A separate fee for a villa or a complex. {settings.includeManagementFee && settings.mgmtMode === "formula" ? `Statements now take the usual fee, ${settings.mgmtPct}% unless the owner has other terms, so nothing here counts yet.` : "Statements now take no management fee, so nothing here counts yet."}{" "}
+              <Link href="/dashboard/finance/statement-settings">Change this</Link>
+            </>
+          )
+        }
+        actions={add}
+      />
+      {rules.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="No separate fees" actions={add}>
+          Add one when a villa or a complex pays a fee of its own.
+        </WorkEmpty>
+      ) : (
+        <>
+          <WorkCard title={`In ${monthName(month)}`} count={now.length}>
+            {now.length > 0 ? list(now) : <p className="case-none">No separate fee this month.</p>}
+          </WorkCard>
+          {later.length > 0 && (
+            <WorkCard title="Starts later" count={later.length}>
+              {list(later)}
+            </WorkCard>
           )}
-        </TBody>
-      </Table>
+          {past.length > 0 && (
+            <details className="work-group">
+              <summary>
+                Ended <span>{past.length}</span>
+              </summary>
+              {list(past, false)}
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }

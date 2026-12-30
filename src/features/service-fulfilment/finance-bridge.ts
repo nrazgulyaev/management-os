@@ -207,7 +207,7 @@ export async function bridgeFulfilmentToFinance(
           villaId: order.villaId ?? null,
           projectId: order.projectId ?? null,
           revenueType: "guest_service",
-          description: `Service fulfilment ${fulfilment.fulfilmentCode}`,
+          description: `Guest service, job ${fulfilment.fulfilmentCode}`,
           amountMinor: amounts.revenueMinor,
           currency: fulfilment.currency,
           serviceDate: serviceDate ?? null,

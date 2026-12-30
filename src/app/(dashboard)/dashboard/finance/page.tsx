@@ -309,12 +309,16 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
         links={[
           { href: "/dashboard/finance/reports", label: "Financial reports" },
           { href: "/dashboard/finance/expenses", label: "Expenses" },
+          { href: "/dashboard/finance/revenue", label: "Other income" },
+          { href: "/dashboard/finance/fees", label: "Fees" },
+          { href: "/dashboard/finance/reserves", label: "Reserves" },
           { href: "/dashboard/finance/taxes", label: "Taxes" },
           { href: "/dashboard/finance/split", label: "Owners and us" },
           { href: "/dashboard/finance/pools", label: "Rental pools" },
           { href: "/dashboard/finance/owner-terms", label: "Owner schemes" },
           { href: "/dashboard/finance/management-pnl", label: "Our profit" },
           { href: "/dashboard/payroll", label: "Payroll" },
+          { href: "/dashboard/finance/periods", label: "Months" },
           { href: "/dashboard/finance/statement-settings", label: "Statement settings" },
         ]}
       />

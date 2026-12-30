@@ -60,6 +60,8 @@ const INDEX_REDIRECTS = [
   { source: "/dashboard/bookings/rates/:id/overrides", destination: "/dashboard/bookings/rates/:id", permanent: false },
   // One page for held dates.
   { source: "/dashboard/direct-bookings/holds/:id", destination: "/dashboard/direct-bookings/:id", permanent: false },
+  // What is put aside now stands on top of the reserve records.
+  { source: "/dashboard/finance/reserves/balances", destination: "/dashboard/finance/reserves", permanent: false },
   // Payouts are part of the owner's balance now; saved links still work.
   { source: "/owner/distributions", destination: "/owner/balance", permanent: false },
   { source: "/buyer-portal", destination: "/buyer-portal/dashboard", permanent: false },

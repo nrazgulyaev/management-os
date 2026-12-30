@@ -1,88 +1,56 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listOpenDisputes } from "@/features/finance/dispute-queries";
+import { DateTile, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { listOpenDisputes, type DisputeListRow } from "@/features/finance/dispute-queries";
 import { formatMoneyMinor } from "@/lib/money";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { baliDate } from "@/lib/stay-dates";
 
 export const metadata = { title: "Owner disputes" };
 export const dynamic = "force-dynamic";
 
-/**
- * FC-OWNER-STATEMENTS §4.4 — Director dispute inbox. Statements an owner has
- * formally disputed land here (owner_threads kind='dispute'); each links to the
- * thread where Mgmt can reply and resolve→reissue. Payout is paused while a
- * statement is disputed.
- */
-export default async function OwnerDisputesPage() {
-  const rows = await listOpenDisputes();
-
+function Rows({ rows }: { rows: DisputeListRow[] }) {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <span>Owner disputes</span>
+    <ul className="stays disputes">
+      {rows.map((d) => (
+        <li key={d.threadId}>
+          <DateTile iso={baliDate(new Date(d.openedAt))} tone={d.threadStatus === "open" ? "danger" : undefined} />
+          <div className="who">
+            <Link href={`/dashboard/finance/disputes/${d.threadId}`}>{d.ownerName}</Link>
+            <small>
+              {d.periodLabel}
+              {d.villaCode ? `, ${d.villaCode}` : ""}
+            </small>
           </div>
-          <h1>Owner disputes</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Statements an owner formally disputed. Open a thread to reply, then
-            resolve & reissue a corrected statement. Payout stays paused until
-            resolved.
-          </p>
-        </div>
-      </div>
-      <DbStatusNotice />
-      {rows.length === 0 ? (
-        <Card padding="default">
-          <p className="empty-note">
-            No open disputes. When an owner disputes a statement it appears here.
-          </p>
-        </Card>
+          {d.threadStatus === "open" ? <span className="said">{d.reasonKind ? d.reasonLabel : "No reason given"}</span> : <StateDot tone="quiet">Settled</StateDot>}
+          <span className="sum">{formatMoneyMinor(d.netPayoutMinor, d.currency)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function OwnerDisputesPage() {
+  const rows = await listOpenDisputes({ includeResolved: true });
+  const open = rows.filter((r) => r.threadStatus === "open");
+  const settled = rows.filter((r) => r.threadStatus !== "open");
+  return (
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/finance", label: "Finance" }} title="Owner disputes" lead="Statements an owner does not agree with. The money waits until you settle it." />
+      {open.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="Every owner agrees">
+          When an owner does not agree with a statement, the talk about it opens here.
+        </WorkEmpty>
       ) : (
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Statement</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Period</th>
-                <th scope="col">Reason</th>
-                <th scope="col" className="num">Net</th>
-                <th scope="col">Opened</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((d) => (
-                <tr key={d.threadId}>
-                  <td>
-                    <Link
-                      href={`/dashboard/finance/disputes/${d.threadId}`}
-                      className="font-mono text-xs text-ink hover:text-accent"
-                    >
-                      {d.statementCode}
-                    </Link>
-                  </td>
-                  <td className="text-ink">{d.ownerName}</td>
-                  <td className="text-ink-secondary text-sm">{d.periodLabel}</td>
-                  <td className="text-ink-secondary text-sm">{d.reasonLabel}</td>
-                  <td className="num">{formatMoneyMinor(d.netPayoutMinor, d.currency)}</td>
-                  <td className="text-ink-secondary text-sm">
-                    {showDate(d.openedAt)}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={d.threadStatus === "open" ? "gold" : "soft"}>
-                      {humanize(d.threadStatus)}
-                    </HandoffBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <WorkCard title="Waiting for an answer" count={open.length}>
+          <Rows rows={open} />
+        </WorkCard>
+      )}
+      {settled.length > 0 && (
+        <details className="work-group">
+          <summary>
+            Settled <span>{settled.length}</span>
+          </summary>
+          <Rows rows={settled} />
+        </details>
       )}
     </div>
   );

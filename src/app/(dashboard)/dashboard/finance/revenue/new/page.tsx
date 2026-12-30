@@ -1,34 +1,17 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { RevenueLineForm } from "./form";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { LedgerForm } from "@/components/finance/ledger-form";
+import { ledgerPlaces } from "@/components/finance/ledger-places";
 
-export const metadata = { title: "New revenue" };
+export const metadata = { title: "New income" };
 export const dynamic = "force-dynamic";
 
-export default async function NewRevenuePage() {
-  const [villas, projects] = await Promise.all([listVillas(), listProjects()]);
+export default async function NewIncomePage() {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/revenue">Revenue</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>New revenue line</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Saved to revenue. Closed periods can&apos;t be changed.
-          </p>
-        </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/finance/revenue", label: "Other income" }} title="New income" lead="Income beside the bookings. A closed month cannot be changed." />
+      <div className="sheet-form">
+        <LedgerForm ledger="income" {...await ledgerPlaces()} />
       </div>
-      <DbStatusNotice />
-      <RevenueLineForm
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-        projects={projects.map((p) => ({ id: p.id, label: p.name }))}
-      />
     </div>
   );
 }
