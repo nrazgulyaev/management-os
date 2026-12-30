@@ -8,9 +8,11 @@ import {
   date,
   numeric,
   timestamp,
+  jsonb,
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { organizations } from "./saas";
 import { appUsers } from "./identity";
 import { projects, villas } from "./projects";
@@ -74,6 +76,10 @@ export const PTKP_STATUSES = [
 ] as const;
 export type PtkpStatus = (typeof PTKP_STATUSES)[number];
 
+/** Holidays the yearly allowance (THR) is paid for, Permenaker 6/2016 art. 1. Migration 0265. */
+export const THR_HOLIDAYS = ["idul_fitri", "nyepi", "natal", "waisak", "imlek"] as const;
+export type ThrHoliday = (typeof THR_HOLIDAYS)[number];
+
 export const staff = pgTable(
   "staff",
   {
@@ -124,6 +130,12 @@ export const staff = pgTable(
     statutoryEnabled: boolean("statutory_enabled").notNull().default(false),
     ptkpStatus: text("ptkp_status"),
     noNpwp: boolean("no_npwp").notNull().default(false),
+    /** Programmes this person is in (migration 0265); they count only with statutoryEnabled. */
+    bpjsHealth: boolean("bpjs_health").notNull().default(true),
+    bpjsWork: boolean("bpjs_work").notNull().default(true),
+    bpjsPension: boolean("bpjs_pension").notNull().default(true),
+    /** Holiday their THR is paid for; null = nobody chose yet. */
+    thrHoliday: text("thr_holiday"),
     notes: text("notes"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -151,14 +163,20 @@ export const payrollRuns = pgTable(
     totalMinor: bigint("total_minor", { mode: "bigint" }).notNull().default(0n),
     staffCount: integer("staff_count").notNull().default(0),
     expenseCount: integer("expense_count").notNull().default(0),
+    /** posted | voided (opened again for changes, migration 0265). */
     status: text("status").notNull().default("posted"),
+    /** salary | thr; a THR run also names its holiday. */
+    kind: text("kind").notNull().default("salary"),
+    holiday: text("holiday"),
     postedBy: uuid("posted_by").references(() => appUsers.id, { onDelete: "set null" }),
     postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // Idempotency guard: one payroll run per org per month.
-    uniqueIndex("payroll_runs_org_period_unique").on(t.organizationId, t.periodMonth),
+    // Idempotency guard: one posted run per org, month and kind.
+    uniqueIndex("payroll_runs_org_period_unique")
+      .on(t.organizationId, t.periodMonth, t.kind, sql`coalesce(${t.holiday}, '')`)
+      .where(sql`status <> 'voided'`),
     index("payroll_runs_org_idx").on(t.organizationId),
   ],
 );
@@ -230,6 +248,10 @@ export const orgPayrollSettings = pgTable(
     kesehatanEmployerPct: numeric("kesehatan_employer_pct", { precision: 6, scale: 4 }).notNull().default("4"),
     kesehatanEmployeePct: numeric("kesehatan_employee_pct", { precision: 6, scale: 4 }).notNull().default("1"),
     kesehatanCapMinor: bigint("kesehatan_cap_minor", { mode: "bigint" }).notNull().default(1200000000n),
+    /** Lowest wage the health contribution is counted from (UMK); 0 = none. Migration 0265. */
+    kesehatanFloorMinor: bigint("kesehatan_floor_minor", { mode: "bigint" }).notNull().default(0n),
+    /** Holiday dates the company entered: {"nyepi-2027": "2027-03-08"}. */
+    thrDates: jsonb("thr_dates").$type<Record<string, string>>().notNull().default({}),
 
     // PPh21 (TER monthly method).
     pph21Enabled: boolean("pph21_enabled").notNull().default(true),
@@ -289,6 +311,9 @@ export const payrollPayslips = pgTable(
     // Derived totals.
     netTakeHomeMinor: bigint("net_take_home_minor", { mode: "bigint" }).notNull().default(0n),
     totalEmployerCostMinor: bigint("total_employer_cost_minor", { mode: "bigint" }).notNull().default(0n),
+    /** Amounts typed by hand (migration 0265), names as in month-pure AMOUNTS. */
+    editedFields: text("edited_fields").array().notNull().default(sql`'{}'`),
+    note: text("note"),
 
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -298,6 +323,24 @@ export const payrollPayslips = pgTable(
     index("payroll_payslips_staff_idx").on(t.staffId),
     uniqueIndex("payroll_payslips_run_staff_unique").on(t.payrollRunId, t.staffId),
   ],
+);
+
+/** Amounts typed over the calculated ones, per person and period (migration 0265). */
+export const payrollEdits = pgTable(
+  "payroll_edits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").notNull().references(() => staff.id, { onDelete: "cascade" }),
+    /** "2027-03" for a salary month, "nyepi-2027" for THR. */
+    periodKey: text("period_key").notNull(),
+    /** Minor units as text; a missing field stays calculated. */
+    amounts: jsonb("amounts").$type<Record<string, string>>().notNull().default({}),
+    note: text("note"),
+    updatedBy: uuid("updated_by").references(() => appUsers.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("payroll_edits_organization_id_staff_id_period_key_key").on(t.organizationId, t.staffId, t.periodKey)],
 );
 
 export type Staff = typeof staff.$inferSelect;

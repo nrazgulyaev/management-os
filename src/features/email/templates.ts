@@ -42,6 +42,8 @@ export interface StatementReadyArgs {
   portalUrl: string;
   /** Set when the sending org is white-labelled. */
   brandName?: string | null;
+  /** The owner's balance after this statement. */
+  balance?: { text: string; /** Set when the balance is below zero. */ topUpText: string | null; url: string } | null;
 }
 
 export function statementReady(args: StatementReadyArgs) {
@@ -61,6 +63,19 @@ export function statementReady(args: StatementReadyArgs) {
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#7a716a;margin-bottom:4px;">Net to you</div>
       <div style="font-size:28px;font-weight:600;color:${BRAND_TERRA};font-feature-settings:'tnum';">USD ${usd}</div>
     </div>
+    ${
+      args.balance
+        ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#3f3a33;">
+      Your balance is now <strong>${args.balance.text}</strong>.
+      ${
+        args.balance.topUpText
+          ? `Please top it up by <strong>${args.balance.topUpText}</strong> so that the villa's bills are paid on time.`
+          : "You can ask to withdraw it at any time."
+      }
+      <a href="${args.balance.url}" style="color:${BRAND_TERRA};">Open balance</a>
+    </p>`
+        : ""
+    }
     <p style="margin:0 0 24px;">
       <a href="${args.portalUrl}" style="display:inline-block;padding:10px 20px;background:${BRAND_INK};color:#ffffff;text-decoration:none;border-radius:4px;font-size:14px;">View statement →</a>
     </p>
@@ -73,7 +88,15 @@ export function statementReady(args: StatementReadyArgs) {
 Your ${args.monthLabel} statement for ${args.villaCode ?? "your villa"} is ready.
 
 Net to you: USD ${usd}
-
+${
+    args.balance
+      ? `\nYour balance is now ${args.balance.text}. ${
+          args.balance.topUpText
+            ? `Please top it up by ${args.balance.topUpText} so that the villa's bills are paid on time.`
+            : "You can ask to withdraw it at any time."
+        }\n${args.balance.url}\n`
+      : ""
+  }
 View it here: ${args.portalUrl}
 
 — ${args.brandName ?? "Arconique"}`;
@@ -111,5 +134,41 @@ export function magicLink(args: MagicLinkArgs) {
     subject: `Sign in to your Arconique ${label}`,
     html,
     text: `Sign in to your Arconique ${label}: ${args.signInUrl}`,
+  };
+}
+
+export interface PayoutCodeArgs {
+  firstName: string;
+  code: string;
+  minutes: number;
+  /** Set when the sending org is white-labelled. */
+  brandName?: string | null;
+}
+
+/** The subject has no code in it: it can be seen on a locked phone. */
+export function payoutCode(args: PayoutCodeArgs) {
+  const warning =
+    "If it was not you, do not share the code with anyone and write to your manager: someone may be signed in to your account.";
+  const html = wrap(`
+    <h1 style="font-size:24px;font-weight:500;margin:0 0 12px;">
+      Your code to change the payout account
+    </h1>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#3f3a33;">
+      Hi ${args.firstName}, enter this code to change the account your money is sent to.
+    </p>
+    <div style="margin:24px 0;padding:20px;background:${BRAND_CREAM};border-radius:6px;font-size:34px;font-weight:600;letter-spacing:0.2em;color:${BRAND_INK};">${args.code}</div>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#3f3a33;">The code works for ${args.minutes} minutes.</p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#7a716a;">${warning}</p>
+  `, !args.brandName);
+  return {
+    subject: "Your code to change the payout account",
+    html,
+    text: `Hi ${args.firstName},
+
+Your code to change the account your money is sent to: ${args.code}
+
+It works for ${args.minutes} minutes. ${warning}
+
+— ${args.brandName ?? "Arconique"}`,
   };
 }

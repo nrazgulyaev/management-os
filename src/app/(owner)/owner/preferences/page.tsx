@@ -85,9 +85,7 @@ export default async function OwnerSettingsPage() {
         title="Payout method"
         helper={
           <>
-            Where your monthly statement payouts wire.{" "}
-            <strong className="text-terra font-medium">Editing requires 2FA</strong>{" "}
-            and email confirmation.
+            Where your withdrawals are sent. To change it, you enter a code we send to your sign-in email.
             {settings.payout.lastUpdatedLabel
               ? ` Last change: ${settings.payout.lastUpdatedLabel}.`
               : ""}

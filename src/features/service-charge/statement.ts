@@ -46,6 +46,21 @@ export async function billedLines(db: DB, organizationId: string, villaIds: stri
   );
 }
 
+/**
+ * Villas whose complex bills a service charge but has not issued it for this month. Their
+ * statements stay drafts: an approved one would go out without the charge.
+ */
+export async function villasAwaitingBill(db: DB, organizationId: string, month: string): Promise<Set<string>> {
+  const rows = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      SELECT v.id::text AS id
+        FROM service_charge_settings s JOIN villas v ON v.project_id = s.project_id
+       WHERE s.organization_id = ${organizationId}::uuid
+         AND NOT EXISTS (SELECT 1 FROM service_charge_runs r WHERE r.project_id = s.project_id AND r.cancelled_at IS NULL AND r.month = ${month}::date)`),
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** Rupiah and dollars at the statement's own rate; null when there is no rate for the pair. */
 export function inCurrency(amountMinor: bigint, from: string, to: string, usdToIdr: number): bigint | null {
   if (from === to) return amountMinor;

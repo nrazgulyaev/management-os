@@ -1,3 +1,4 @@
+import { villasAwaitingBill } from "@/features/service-charge/statement";
 import { NextResponse, type NextRequest } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -8,21 +9,21 @@ import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { runWithOrgContext } from "@/features/auth/org-context";
 import {
   generateOwnerStatement,
+  listStatementTargets,
   reproduceCronStatementSettings,
 } from "@/features/finance/statement-generator";
 import { ownerStatements } from "@/lib/db/schema/finance";
 import { owners } from "@/lib/db/schema/ownership";
-import { isEmailConfigured, sendEmail } from "@/features/email/email-service";
-import { getOrgBranding } from "@/lib/branding/branding-queries";
-import { statementReady } from "@/features/email/templates";
+import { isEmailConfigured } from "@/features/email/email-service";
+import { sendStatementToOwner } from "@/features/finance/statement-send";
 
 /**
  * STATEMENT-1 — Monthly statement generation cron.
  *
  * Schedule: 09:00 UTC on day 1 of every month (Vercel Cron). For each
- * organization with at least one booking in the previous month,
- * iterates every owner × villa with an active ownership share and a
- * booking in that month, generating a draft statement.
+ * organization with a booking or an owner's expense in the previous month,
+ * iterates every owner × villa that needs a statement (listStatementTargets),
+ * generating a draft statement.
  *
  * CRON-TENANT-1: explicit per-org loop — never assumes a single tenant.
  * Statements stay in `draft` state; the operator approves manually via
@@ -82,9 +83,13 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
       FROM organizations o
       JOIN projects p ON p.organization_id = o.id
       JOIN villas v ON v.project_id = p.id
-      JOIN bookings b ON b.villa_id = v.id
-     WHERE b.status IN ('confirmed','checked_in','checked_out')
-       AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
+     WHERE EXISTS (SELECT 1 FROM bookings b
+                    WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
+                      AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)
+        OR EXISTS (SELECT 1 FROM expense_lines e
+                    WHERE (e.villa_id = v.id OR (e.project_id = p.id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
+                      AND e.status = 'posted' AND e.owner_chargeable
+                      AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
   `);
   const orgs = rowsOf<{ id: string; name: string | null }>(orgRows);
 
@@ -95,18 +100,8 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
     await runWithOrgContext(org.id, async () => {
       // The engine requires an existing period; periods belong to a company.
       const periodId = await resolveOrCreatePeriod(db, org.id, periodMonth);
-      const targets = await db.execute<{ owner_id: string; villa_id: string }>(sql`
-        SELECT DISTINCT os.owner_id::text AS owner_id, b.villa_id::text AS villa_id
-          FROM ownership_shares os
-          JOIN bookings b ON b.villa_id = os.villa_id
-          JOIN villas v ON v.id = b.villa_id
-          JOIN projects p ON p.id = v.project_id
-         WHERE p.organization_id = ${org.id}::uuid
-           AND os.status = 'active'
-           AND b.status IN ('confirmed','checked_in','checked_out')
-           AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
-      `);
-      const rows = rowsOf<{ owner_id: string; villa_id: string }>(targets);
+      const rows = await listStatementTargets(db, org.id, periodMonth);
+      const awaitingBill = await villasAwaitingBill(db, org.id, periodMonth);
       const result: RunResult = {
         organizationId: org.id,
         organizationName: org.name,
@@ -144,7 +139,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
           result.generated++;
 
           // EMAIL-1-CRON: optional auto-approve + auto-send.
-          if (shouldAutoApprove()) {
+          if (shouldAutoApprove() && !awaitingBill.has(t.villa_id)) {
             await db
               .update(ownerStatements)
               .set({
@@ -172,60 +167,17 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
                 )
                 .limit(1);
               if (ownerRow?.email && ownerRow.email.includes("@")) {
-                // The engine snapshots net_to_owner_usd_minor on the statement row;
-                // read it back for the email (the formula generator used to return
-                // it inline). Org-scoped by the statement id we just created.
-                const [stmtRow] = await db
-                  .select({ netToOwnerUsdMinor: ownerStatements.netToOwnerUsdMinor })
-                  .from(ownerStatements)
-                  .where(
-                    and(
-                      eq(ownerStatements.id, r.statementId),
-                      eq(ownerStatements.organizationId, org.id),
-                    ),
-                  )
-                  .limit(1);
-                const monthLabel = new Date(periodMonth + "T00:00:00Z").toLocaleString(
-                  "en",
-                  { month: "long", year: "numeric", timeZone: "UTC" },
-                );
-                const senderBrand = await getOrgBranding(org.id);
-                const tpl = statementReady({
-                  brandName: senderBrand.isCustom ? senderBrand.displayName : null,
-                  ownerFirstName: ownerRow.name?.split(" ")[0] ?? "there",
-                  monthLabel,
-                  villaCode: null,
-                  // reproduce-cron config is IDR → the engine always snapshots a
-                  // USD net; coalesce defensively for the non-null template type.
-                  netToOwnerUsdMinor: stmtRow?.netToOwnerUsdMinor ?? 0n,
-                  portalUrl: "https://management.arconique.com/owner/statements",
-                });
-                const send = await sendEmail({
-                  to: ownerRow.email,
+                const send = await sendStatementToOwner(db, {
+                  statementId: r.statementId,
                   organizationId: org.id,
-                  subject: tpl.subject,
-                  html: tpl.html,
-                  text: tpl.text,
+                  to: ownerRow.email,
+                  actorUserId: null,
                 });
-                if (send.ok) {
-                  await db
-                    .update(ownerStatements)
-                    .set({
-                      status: "sent",
-                      sentAt: new Date(),
-                      sentToEmail: ownerRow.email,
-                      updatedAt: new Date(),
-                    })
-                    .where(
-                      and(
-                        eq(ownerStatements.id, r.statementId),
-                        eq(ownerStatements.organizationId, org.id),
-                      ),
-                    );
+                if (send.sent) {
                   result.sent++;
                 } else {
                   result.errors.push(
-                    `email send failed for ${t.owner_id}: ${send.error?.slice(0, 80)}`,
+                    `email send failed for ${t.owner_id}: ${send.reason.slice(0, 80)}`,
                   );
                 }
               }

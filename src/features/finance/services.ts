@@ -156,6 +156,8 @@ export interface OwnerStatementRow {
   status: "draft" | "issued" | "approved" | "paid" | "voided";
   /** Owner-side lifecycle state (FC-OWNER-STATEMENTS) — drives the Mgmt list's owner column. */
   ownerState: OwnerStatementState;
+  /** Only in the list: where the statement would be emailed. */
+  ownerEmail?: string | null;
   issuedAt: string | null;
   createdAt: string;
 }
@@ -199,6 +201,12 @@ export interface PayoutLineRow {
   scheduledFor: string | null;
   paidAt: string | null;
   statementId: string | null;
+  /** false = created before owner balances existed. */
+  onBalance: boolean;
+  /** Set when the owner asked for the money in the cabinet. */
+  requestedAt: string | null;
+  ownerNote: string | null;
+  declineReason: string | null;
 }
 
 // -----------------------------------------------------------------------------
@@ -518,6 +526,7 @@ export async function listOwnerStatements(opts?: {
     .select({
       s: ownerStatements,
       ownerName: owners.displayName,
+      ownerEmail: owners.email,
       villaCode: villas.unitCode,
       projectName: projects.name,
       periodLabel: statementPeriods.label,
@@ -560,6 +569,7 @@ export async function listOwnerStatements(opts?: {
     revparMinor: row.s.revparMinor === null ? null : BigInt(row.s.revparMinor),
     status: row.s.status as OwnerStatementRow["status"],
     ownerState: row.s.ownerState as OwnerStatementState,
+    ownerEmail: row.ownerEmail,
     issuedAt: row.s.issuedAt?.toISOString() ?? null,
     createdAt: row.s.createdAt.toISOString(),
   }));
@@ -744,6 +754,10 @@ export async function listPayoutLines(opts?: {
     scheduledFor: row.p.scheduledFor,
     paidAt: row.p.paidAt?.toISOString() ?? null,
     statementId: row.p.statementId,
+    onBalance: row.p.onBalance,
+    requestedAt: row.p.requestedAt?.toISOString() ?? null,
+    ownerNote: row.p.ownerNote,
+    declineReason: row.p.declineReason,
   }));
 }
 

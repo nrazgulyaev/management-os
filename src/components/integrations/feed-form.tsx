@@ -115,10 +115,10 @@ export function CalendarFeedForm({
         <Field label="Sync interval (minutes)">
           <input
             type="number"
-            min={15}
+            min={5}
             max={60 * 24}
             name="syncIntervalMinutes"
-            defaultValue={180}
+            defaultValue={5}
             className={inputCls}
           />
         </Field>

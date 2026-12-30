@@ -11,6 +11,7 @@ import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { listOwners } from "@/features/owners/services";
+import { SendStatementsButton } from "@/components/finance/send-statements-button";
 import { StatementAddButton } from "@/components/finance/statement-add-button";
 import { formatMoneyMinor } from "@/lib/money";
 import { humanize } from "@/lib/display";
@@ -54,19 +55,31 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
   );
 
   const add = <StatementAddButton owners={ownerOpts} villas={villaOpts} projects={projectOpts} periods={periodOpts} />;
+  const sendable = rows
+    .filter((s) => ["draft", "issued", "approved"].includes(s.status) && s.ownerState !== "disputed")
+    .map((s) => ({
+      id: s.id,
+      ownerName: s.ownerName,
+      email: s.ownerEmail ?? null,
+      what: [s.periodLabel, s.villaCode ?? s.projectName].filter(Boolean).join(", "),
+      net: formatMoneyMinor(s.netPayoutMinor, s.currency),
+      below: s.netPayoutMinor < 0n,
+      draft: s.status !== "approved",
+    }));
 
   return (
     <div className="work">
       <WorkHead
         crumb={{ href: "/dashboard/finance", label: "Finance" }}
         title="Owner statements"
-        lead="What each owner earned, month by month. A draft can be created again until you approve it."
+        lead="What each owner earned, month by month. Sending a statement adds its net to the owner's balance."
         actions={
           <>
             <Link href="/dashboard/finance/statements/annual" className="btn btn-secondary btn-sm">
               Year summary
             </Link>
             {add}
+            {sendable.length > 0 && <SendStatementsButton statements={sendable} />}
           </>
         }
       />

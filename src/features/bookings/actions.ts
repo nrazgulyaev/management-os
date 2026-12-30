@@ -15,8 +15,11 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { refreshCleaningPlan } from "@/features/operations/cleaning-plan";
 import { bookingStatusEnum, createBookingSchema } from "./schema";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
+import { sendSoon } from "@/lib/channel-manager/delivery/send-soon";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -105,6 +108,7 @@ export async function createBookingAction(
   const occupies = d.status !== "cancelled" && d.status !== "no_show";
   let id: string;
   try {
+    if (occupies) await askPlatformsNow(d.villaId);
     const saved = await withVillaLock(d.villaId, async (tx) => {
       if (occupies) {
         const avail = await assertHoldDatesStillAvailable(
@@ -226,6 +230,7 @@ export async function updateBookingAction(
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
   try {
+    if (occupies && moved) await askPlatformsNow(d.villaId);
     const refused = await withVillaLock([d.villaId, before.villaId], async (tx) => {
       if (occupies && moved) {
         const avail = await assertHoldDatesStillAvailable(
@@ -327,10 +332,12 @@ export async function setBookingStatusAction(
     before: { status: before.status },
     after: { status: parsed.data.status },
   });
+  sendSoon([before.villaId]);
   await resyncBookingCalendarBlock(parsed.data.id);
   if (AUTOMATION_STATUSES.has(parsed.data.status) && !AUTOMATION_STATUSES.has(before.status)) {
     await runAutomationSafely(parsed.data.id);
   }
+  await refreshCleaningPlan(organizationId);
   revalidatePath("/dashboard/bookings");
   revalidatePath(`/dashboard/bookings/${parsed.data.id}`);
   // A desk check-in/out also moves the Front office boards.

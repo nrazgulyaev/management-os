@@ -1,4 +1,5 @@
 import { ChannelName } from "@/components/channels/channel-mark";
+import { RefreshOnCalendarChange } from "@/components/calendar/use-calendar-changes";
 import Link from "next/link";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
@@ -117,6 +118,7 @@ export default async function BookingsPage({
 
   return (
     <div className="role-home work">
+      <RefreshOnCalendarChange />
       <PortalHeading
         photo="bali-coast"
         title="Bookings"

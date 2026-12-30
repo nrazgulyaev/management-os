@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { taskAttachments } from "@/lib/db/schema/operations";
+import { taskAttachments, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
 import { appUsers } from "@/lib/db/schema/identity";
 import type { WithSource } from "@/features/types";
 import { createSignedDownloadUrl } from "./storage";
@@ -80,6 +80,23 @@ export async function listChecklistItemAttachments(checklistItemId: string) {
     .where(eq(taskAttachments.checklistItemId, checklistItemId))
     .orderBy(asc(taskAttachments.createdAt));
   return rowsWithUploaderAndUrls(rows);
+}
+
+/** Photos of every line of a task's checklist, by line. */
+export async function listChecklistPhotos(taskId: string): Promise<Record<string, string[]>> {
+  const db = getDb();
+  if (!db) return {};
+  const rows = await db
+    .select({ a: taskAttachments, uploaderName: appUsers.fullName })
+    .from(taskAttachments)
+    .innerJoin(taskChecklistItems, eq(taskChecklistItems.id, taskAttachments.checklistItemId))
+    .innerJoin(taskChecklists, eq(taskChecklists.id, taskChecklistItems.checklistId))
+    .leftJoin(appUsers, eq(appUsers.id, taskAttachments.uploadedBy))
+    .where(and(eq(taskChecklists.taskId, taskId), eq(taskAttachments.uploadStatus, "uploaded")))
+    .orderBy(asc(taskAttachments.createdAt));
+  const out: Record<string, string[]> = {};
+  for (const r of await rowsWithUploaderAndUrls(rows)) if (r.signedUrl) (out[r.checklistItemId!] ??= []).push(r.signedUrl);
+  return out;
 }
 
 export async function listMaintenanceTicketAttachments(ticketId: string) {

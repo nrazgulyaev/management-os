@@ -9,6 +9,7 @@ import { channelConnections, channelReservations } from "@/lib/db/schema/channel
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { orgTurnoverPolicy } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { sendSoon } from "@/lib/channel-manager/delivery/send-soon";
 import {
   addDaysIso,
   findOccupancyConflicts,
@@ -213,10 +214,12 @@ export async function withVillaLock<T>(
   if (!db) throw new Error("Database is not configured.");
   // One order for everybody, so two moves between the same villas cannot deadlock.
   const ids = [...new Set([villaIds].flat())].sort();
-  return db.transaction(async (tx) => {
+  const done = await db.transaction(async (tx) => {
     for (const id of ids) await lockNights(tx, id);
     return fn(tx);
   });
+  sendSoon(ids);
+  return done;
 }
 
 /** For a transaction that is already open. Prefer `withVillaLock`. */
