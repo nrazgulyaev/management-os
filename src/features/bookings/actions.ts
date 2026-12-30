@@ -15,6 +15,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { refreshCleaningPlan } from "@/features/operations/cleaning-plan";
 import { bookingStatusEnum, createBookingSchema } from "./schema";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
@@ -331,6 +332,7 @@ export async function setBookingStatusAction(
   if (AUTOMATION_STATUSES.has(parsed.data.status) && !AUTOMATION_STATUSES.has(before.status)) {
     await runAutomationSafely(parsed.data.id);
   }
+  await refreshCleaningPlan(organizationId);
   revalidatePath("/dashboard/bookings");
   revalidatePath(`/dashboard/bookings/${parsed.data.id}`);
   // A desk check-in/out also moves the Front office boards.

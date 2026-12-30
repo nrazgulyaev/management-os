@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { TaskCard } from "@/components/operations/task-card";
+import { CleanerPicker, OrderCleaningButton, PlanDayButton } from "@/components/operations/cleaning/buttons";
+import { CleaningTimeline, TimelineKey } from "@/components/operations/cleaning/timeline";
+import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { shiftDay } from "@/components/front-office/stay-parts";
 import { TaskAddButton } from "@/components/operations/task-add-button";
 import { FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import {
@@ -27,7 +33,7 @@ const TABS: { key: string; label: string; statuses: string[] }[] = [
   { key: "done", label: "Done", statuses: ["completed", "approved"] },
 ];
 
-export default async function HousekeepingPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function HousekeepingPage({ searchParams }: { searchParams: Promise<{ status?: string; day?: string }> }) {
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.status);
   const [tasks, villas, projects, users, templates] = await Promise.all([
@@ -43,6 +49,10 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
   const templateOpts = templates.map((t) => ({ id: t.id, label: t.name }));
 
   const today = baliDate();
+  const tomorrow = shiftDay(today, 1);
+  const planDay = sp.day === "tomorrow" ? tomorrow : today;
+  const [plan, ctx] = await Promise.all([requireOrgId().then((org) => loadCleaningPlan(org, planDay)), getCurrentUserContext()]);
+  const canAssign = hasPermission(ctx, "operations.assign");
   const todays = tasks.filter((t) => taskGroup(t, today) === "today");
   const done = todays.filter((t) => isTaskDone(t.status)).length;
   const late = tasks.filter((t) => taskGroup(t, today) === "late").length;
@@ -72,8 +82,9 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
               appUsers={userOpts}
               templates={templateOpts}
               defaultCategory="housekeeping"
-              label="New cleaning"
+              label="Other task"
             />
+            {canAssign && <OrderCleaningButton villas={plan.villas.map((v) => ({ id: v.villaId, code: v.villaCode }))} day={planDay} today={today} className="btn btn-primary btn-sm" />}
           </>
         }
       />
@@ -92,6 +103,27 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
             { label: "Late", value: late, sub: "from earlier days", tone: late > 0 ? "danger" : undefined },
           ]}
         />
+      )}
+      {plan.cleaners.length > 0 && (
+        <WorkCard
+          title="Cleaners by hour"
+          aside={
+            <>
+              <nav className="work-seg" aria-label="Which day to plan">
+                <Link href="/dashboard/operations/housekeeping" aria-current={planDay === today ? "page" : undefined}>
+                  Today
+                </Link>
+                <Link href="/dashboard/operations/housekeeping?day=tomorrow" aria-current={planDay === tomorrow ? "page" : undefined}>
+                  Tomorrow
+                </Link>
+              </nav>
+              {canAssign && plan.slots.some((s) => s.kind === "proposed") && <PlanDayButton day={planDay} />}
+            </>
+          }
+        >
+          <CleaningTimeline plan={plan} />
+          <TimelineKey plan={plan} />
+        </WorkCard>
       )}
       <WorkCard
         title={tab?.label ?? "All tasks"}
@@ -129,6 +161,11 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
                     href={`/dashboard/operations/housekeeping/${t.id}`}
                     photo={t.villaId ? photos[t.villaId] : undefined}
                     showDay={g.id !== "today" && g.id !== "tomorrow"}
+                    pick={
+                      canAssign && t.villaId && ["open", "scheduled", "blocked"].includes(t.status) ? (
+                        <CleanerPicker taskId={t.id} villa={t.villaCode ?? "this villa"} current={t.assignedTo} className="pickup" label={t.assignedToName ?? "Choose a cleaner"} />
+                      ) : undefined
+                    }
                     menu={
                       <OperationsRowActions
                         kind="task"
