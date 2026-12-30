@@ -66,7 +66,7 @@ export function ServiceEditButton({
         description="Changes save instantly. Use the full editor to manage price options."
         size="xl"
       >
-        <div className="px-4 md:px-5 py-4">
+        <div className="pop-wrap">
           <ServiceEditorForm
             service={service}
             categories={categories}

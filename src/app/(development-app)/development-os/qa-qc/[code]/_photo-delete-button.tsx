@@ -9,6 +9,7 @@
  * `server-only`). Confirm-gated; the server is the authority + now org-scoped.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -25,8 +26,8 @@ export function QaQcPhotoDeleteButton({
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
 
-  function run() {
-    if (!confirm("Delete this photo? This permanently removes the file and its record.")) {
+  async function run() {
+    if (!(await askConfirm("Delete this photo? This permanently removes the file and its record.", "Delete photo", { danger: true }))) {
       return;
     }
     setErr(null);

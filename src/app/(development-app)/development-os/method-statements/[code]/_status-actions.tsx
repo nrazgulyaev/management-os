@@ -13,6 +13,7 @@
  * _revision-actions.tsx.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -75,9 +76,9 @@ export function MethodStatementStatusActions({
     );
   }
 
-  function run(to: MsStatus) {
+  async function run(to: MsStatus) {
     const m = META[to];
-    if (m?.confirm && !confirm(m.confirm)) return;
+    if (m?.confirm && !(await askConfirm(m.confirm, m.label, { danger: m.danger }))) return;
     setErr(null);
     start(async () => {
       try {

@@ -65,9 +65,9 @@ export function NewLeadDrawer({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className="side-pop">
       <div
-        className="absolute inset-0 bg-accent/30 backdrop-blur-[2px]"
+        className="side-scrim"
         onClick={() => onOpenChange(false)}
         aria-hidden
       />
@@ -75,19 +75,16 @@ export function NewLeadDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-lead-title"
-        className="absolute right-0 top-0 h-full w-full max-w-md bg-canvas border-l border-line-soft shadow-[var(--shadow-floating)] flex flex-col"
+        className="side-sheet"
       >
-        <header className="px-6 h-16 border-b border-line-soft flex items-center justify-between">
-          <h2
-            id="new-lead-title"
-            className="text-display text-[20px] font-medium text-ink"
-          >
-            New lead
-          </h2>
+        <header className="modal-head">
+          <div className="body">
+            <h2 id="new-lead-title">New lead</h2>
+          </div>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="text-ink-tertiary hover:text-ink"
+            className="close"
             aria-label="Close"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
@@ -96,7 +93,7 @@ export function NewLeadDrawer({
 
         <form
           action={onSubmit}
-          className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-5"
+          className="pop-form"
         >
           <p className="text-sm text-ink-secondary leading-relaxed">
             Creates a contact (deduped by email/phone), opens a{" "}
@@ -218,7 +215,7 @@ export function NewLeadDrawer({
           )}
         </form>
 
-        <footer className="px-6 py-4 border-t border-line-soft flex items-center justify-end gap-2">
+        <footer className="modal-foot">
           <Button
             type="button"
             variant="ghost"

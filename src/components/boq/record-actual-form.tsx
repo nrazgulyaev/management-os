@@ -8,6 +8,7 @@
  * the server action via validateBoqActual so both reject the same inputs.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -180,8 +181,8 @@ export function DeleteActualButton({ actualId }: { actualId: string }) {
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
 
-  function onClick() {
-    if (!window.confirm("Delete this actual entry? This can't be undone.")) return;
+  async function onClick() {
+    if (!(await askConfirm("Delete this actual entry? This can't be undone.", "Delete", { danger: true }))) return;
     startTransition(async () => {
       const res = await deleteBoqActualAction({ actualId });
       if (!res.ok) {

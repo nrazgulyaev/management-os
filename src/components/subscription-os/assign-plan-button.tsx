@@ -88,13 +88,13 @@ function AssignPlanForm({
 
   if (plans.length === 0) {
     return (
-      <div className="px-5 py-5 flex flex-col gap-4">
+      <div className="pop-form">
         <p className="text-sm text-ink-secondary">
           No active plans exist in the catalog yet. Create one in{" "}
           <span className="font-mono">Plans &amp; pricing</span> first, then
           return here to assign it.
         </p>
-        <div className="flex justify-end">
+        <div className="pop-foot">
           <Button type="button" variant="ghost" onClick={onDone}>
             Close
           </Button>
@@ -126,7 +126,7 @@ function AssignPlanForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Plan</span>
@@ -176,7 +176,7 @@ function AssignPlanForm({
 
       {err && <p className="text-xs text-danger">{err}</p>}
 
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>

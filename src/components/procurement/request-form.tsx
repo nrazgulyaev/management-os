@@ -79,13 +79,13 @@ export function PurchaseRequestForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {projects.map((p) => (<option key={p.id} value={p.id}>{p.label}</option>))}
             </select>
           </Field>
           <Field label="Villa">
             <select name="villaId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {villas.map((v) => (<option key={v.id} value={v.id}>{v.label}</option>))}
             </select>
           </Field>

@@ -10,6 +10,7 @@
  * pattern (see investor-modal-form.tsx).
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -122,7 +123,7 @@ export function AssignUnitControl({
       >
         <form
           action={handleSubmit}
-          className="px-5 md:px-6 py-5 flex flex-col gap-5"
+          className="pop-form"
         >
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
@@ -175,7 +176,7 @@ export function AssignUnitControl({
               </Field>
             </>
           )}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+          <div className="pop-foot">
             <Button
               type="button"
               variant="ghost"
@@ -289,8 +290,8 @@ export function PortalAccessControl({
     });
   }
 
-  function handleDisable() {
-    if (!window.confirm("Turn off this buyer's portal access? They will no longer be able to open the Buyer Portal.")) {
+  async function handleDisable() {
+    if (!(await askConfirm("Turn off this buyer's portal access? They will no longer be able to open the Buyer Portal.", "Turn off access", { danger: true }))) {
       return;
     }
     setError(null);
@@ -360,7 +361,7 @@ export function PortalAccessControl({
         size="md"
       >
         {outcome ? (
-          <div className="px-5 md:px-6 py-5 flex flex-col gap-4 text-sm text-ink">
+          <div className="pop-form">
             <p>
               {outcome.emailSent
                 ? `The invitation was emailed to ${outcome.email}. You can also send the link below yourself.`
@@ -374,7 +375,7 @@ export function PortalAccessControl({
               password the buyer signs in at /buyer-portal/login with {outcome.email}.
               If the link expires, press &ldquo;Send new sign-in link&rdquo;.
             </p>
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+            <div className="pop-foot">
               <Button type="button" variant="ghost" onClick={close}>
                 Done
               </Button>
@@ -386,7 +387,7 @@ export function PortalAccessControl({
         ) : (
           <form
             action={handleSubmit}
-            className="px-5 md:px-6 py-5 flex flex-col gap-5"
+            className="pop-form"
           >
             {error && (
               <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
@@ -407,7 +408,7 @@ export function PortalAccessControl({
                 className={inputCls}
               />
             </Field>
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+            <div className="pop-foot">
               <Button
                 type="button"
                 variant="ghost"
@@ -522,7 +523,7 @@ export function CreateProgressReportControl({
       >
         <form
           action={handleSubmit}
-          className="px-5 md:px-6 py-5 flex flex-col gap-5"
+          className="pop-form"
         >
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
@@ -603,7 +604,7 @@ export function CreateProgressReportControl({
           <Field label="Internal notes (never shown to buyer)">
             <textarea name="internalNotes" rows={2} className={textareaCls} placeholder="Optional" />
           </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+          <div className="pop-foot">
             <Button
               type="button"
               variant="ghost"

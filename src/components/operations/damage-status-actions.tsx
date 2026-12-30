@@ -8,6 +8,7 @@
  * Hidden once the report reaches a terminal state (closed / archived).
  */
 
+import { askText } from "@/components/ui/ask";
 import { useTransition, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { resolveDamageReportAction } from "@/features/operations/actions";
@@ -50,14 +51,11 @@ export function DamageStatusActions({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const transition = (to: string, needsCost?: boolean) => {
+  const transition = async (to: string, needsCost?: boolean) => {
     setError(null);
     let actualCostMinor: string | undefined;
     if (needsCost) {
-      const entered = window.prompt(
-        `Actual cost in ${currency ?? "USD"} (major units, e.g. 125.50). Leave blank to skip.`,
-        "",
-      );
+      const entered = await askText("What did it cost?", { label: `Amount in ${currency ?? "USD"}, leave empty if not known`, placeholder: "125.50", type: "number", min: 0, confirmLabel: "Save" });
       // Cancel aborts the whole transition.
       if (entered === null) return;
       const trimmed = entered.trim();

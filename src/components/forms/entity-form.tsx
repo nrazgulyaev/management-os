@@ -142,10 +142,10 @@ export function EntityForm({
     return (
       <form
         action={dispatch}
-        className="px-5 md:px-6 py-5 flex flex-col gap-5"
+        className="pop-form"
       >
         {body}
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 pt-4 mt-2">
+        <div className="pop-foot">
           {footer}
         </div>
       </form>

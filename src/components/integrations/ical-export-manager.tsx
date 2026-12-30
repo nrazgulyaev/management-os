@@ -2,13 +2,11 @@
 
 import { showMoment } from "@/lib/display";
 import * as React from "react";
-import { Copy, RefreshCw, Ban, Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { StateDot } from "@/components/dashboard/work-page";
 import {
   rotateVillaIcalTokenAction,
   revokeVillaIcalTokenAction,
 } from "@/features/integrations/calendar-export/actions";
-import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * ICAL-EXPORT-1 — per-villa outbound feed manager (client island on the
@@ -87,110 +85,56 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
     }
   }
 
+  if (rows.length === 0) return <p className="case-none">Add a villa first, then its address appears here.</p>;
+
   return (
-    <div className="rounded-md border border-line-soft bg-surface overflow-hidden">
-      <div className="p-4 border-b border-line-soft">
-        <div className="text-sm text-ink font-medium">Export to OTAs (outbound iCal)</div>
-        <p className="text-[11px] text-ink-tertiary mt-0.5 max-w-[640px]">
-          Each villa gets a secret feed URL serving its blocked dates
-          (bookings, manual blocks and reservations imported from your other
-          channels — no guest details). Paste the matching variant into each
-          channel&apos;s &quot;Import calendar&quot;: a booking anywhere then blocks
-          the villa everywhere. The URL is shown once — rotating it
-          invalidates the old one.
-        </p>
-      </div>
+    <>
       {error && (
-        <p className="px-4 pt-3 text-[11px] text-danger">{error}</p>
+        <p className="text-danger" role="alert">
+          {error}
+        </p>
       )}
-      <ul className="divide-y divide-line-soft">
+      <ul className="stays outs">
         {rows.map((r) => (
-          <li key={r.villaId} className="p-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="text-sm text-ink font-medium">{r.villaLabel}</span>
-                <div className="text-[11px] text-ink-tertiary mt-0.5">
-                  {r.tokenPrefix ? (
-                    <>
-                      feed active · token {r.tokenPrefix}… ·{" "}
-                      {r.accessCount > 0
-                        ? `${r.accessCount} fetch${r.accessCount === 1 ? "" : "es"}${
-                            r.lastAccessedAt
-                              ? `, last ${showMoment(r.lastAccessedAt)}`
-                              : ""
-                          }`
-                        : "never fetched yet"}
-                    </>
-                  ) : (
-                    "no export feed"
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={pendingVilla === r.villaId}
-                  onClick={() => onRotate(r.villaId)}
-                >
-                  <RefreshCw className="w-3.5 h-3.5 mr-1" strokeWidth={1.75} />
-                  {r.tokenPrefix ? "Rotate URL" : "Generate URL"}
-                </Button>
-                {r.tokenPrefix && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={pendingVilla === r.villaId}
-                    onClick={() => onRevoke(r.villaId)}
-                  >
-                    <Ban className="w-3.5 h-3.5 mr-1" strokeWidth={1.75} />
-                    Revoke
-                  </Button>
-                )}
-              </div>
+          <li key={r.villaId}>
+            <div className="who">
+              <b>{r.villaLabel.replace(" · ", ", ")}</b>
+              <small>
+                {!r.tokenPrefix
+                  ? "Platforms do not see the dates taken here"
+                  : r.accessCount === 0
+                    ? "No platform has read it yet"
+                    : `Read ${r.accessCount} ${r.accessCount === 1 ? "time" : "times"}${r.lastAccessedAt ? `, last on ${showMoment(r.lastAccessedAt)}` : ""}`}
+              </small>
+            </div>
+            <StateDot tone={r.tokenPrefix ? "ok" : "quiet"}>{r.tokenPrefix ? "On" : "Off"}</StateDot>
+            <div className="quiet-acts">
+              <button type="button" className="btn" disabled={pendingVilla === r.villaId} onClick={() => onRotate(r.villaId)}>
+                {pendingVilla === r.villaId ? "Working…" : r.tokenPrefix ? "New address" : "Get an address"}
+              </button>
+              {r.tokenPrefix && (
+                <button type="button" className="btn" disabled={pendingVilla === r.villaId} onClick={() => onRevoke(r.villaId)}>
+                  Switch off
+                </button>
+              )}
             </div>
             {revealed?.villaId === r.villaId && (
-              <div className="rounded-md border border-line-soft bg-muted/20 p-3 flex flex-col gap-2">
-                <p className="text-[11px] text-warning">
-                  Copy this URL now — it is shown only once. Rotating later
-                  produces a new URL and invalidates this one.
-                </p>
+              <div className="addresses">
+                <p>Copy the address now, it is shown only once. Each platform gets its own: paste it into “Import calendar” there. Any older address has stopped working.</p>
                 {channelUrls(revealed.feedUrl).map((c) => (
-                  <div key={c.label} className="flex flex-col gap-1">
-                    <span className="text-[11px] text-ink-secondary">{c.label}</span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        readOnly
-                        value={c.url}
-                        aria-label={`Export URL for ${c.label}`}
-                        className="flex-1 min-w-0 text-[12px] font-mono bg-surface border border-line-soft rounded px-2 py-1.5"
-                        onFocus={(e) => e.currentTarget.select()}
-                      />
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={`Copy URL for ${c.label}`}
-                        onClick={() => onCopy(c.url)}
-                      >
-                        {copied === c.url ? (
-                          <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
+                  <label key={c.label}>
+                    <span>{c.label}</span>
+                    <input readOnly value={c.url} className="input" onFocus={(e) => e.currentTarget.select()} />
+                    <button type="button" className="btn btn-secondary" aria-label={`Copy the address for ${c.label}`} onClick={() => onCopy(c.url)}>
+                      {copied === c.url ? "Copied" : "Copy"}
+                    </button>
+                  </label>
                 ))}
               </div>
             )}
           </li>
         ))}
-        {rows.length === 0 && (
-          <li className="p-4 text-[12px] text-ink-tertiary">
-            No villas yet — add a villa first, then generate its export feed.
-          </li>
-        )}
       </ul>
-    </div>
+    </>
   );
 }

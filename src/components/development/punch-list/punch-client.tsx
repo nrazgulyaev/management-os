@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -256,9 +257,9 @@ export function PunchStatusButtons({ id, status, viewerId }: { id: string; statu
       {status_ === "ready_for_review" && (
         <>
           <Button size="sm" variant="accent" disabled={pending} onClick={() => go("closed")}>Accept and close</Button>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => {
-            const reason = window.prompt("Why is this sent back?");
-            if (reason?.trim()) go("open", reason.trim());
+          <Button size="sm" variant="ghost" disabled={pending} onClick={async () => {
+            const reason = await askText("Send this back?", { label: "What is still wrong", type: "note", confirmLabel: "Send back" });
+            if (reason) go("open", reason);
           }}>Reject</Button>
         </>
       )}
@@ -341,8 +342,8 @@ export function DeletePunchButton({ id }: { id: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <Button size="sm" variant="ghost" disabled={pending} onClick={() => {
-      if (!window.confirm("Delete this snag and its photos record?")) return;
+    <Button size="sm" variant="ghost" disabled={pending} onClick={async () => {
+      if (!(await askConfirm("Delete this snag and its photos record?", "Delete", { danger: true }))) return;
       start(async () => {
         const r = await deletePunchItemAction(id);
         if (r.ok) router.push("/development-os/punch-list");

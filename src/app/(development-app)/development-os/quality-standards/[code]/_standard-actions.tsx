@@ -6,6 +6,7 @@
  * has columns for. This island mounts all three.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Upload, X } from "lucide-react";
@@ -58,8 +59,8 @@ export function QualityStandardActions({ standard }: { standard: StandardShape }
         type="button"
         className="btn btn-secondary btn-sm"
         disabled={pending}
-        onClick={() => {
-          if (standard.isActive && !window.confirm("Retire this standard? It stays on past inspections but is hidden from the list.")) return;
+        onClick={async () => {
+          if (standard.isActive && !(await askConfirm("Retire this standard? It stays on past inspections but is hidden from the list.", "Retire"))) return;
           setError(null);
           startTransition(async () => {
             const r = await setQualityStandardActive({ id: standard.id, isActive: !standard.isActive });
@@ -169,7 +170,7 @@ export function ReferencePhotos({
                 aria-label="Remove photo"
                 disabled={busy}
                 onClick={async () => {
-                  if (!window.confirm("Remove this reference photo?")) return;
+                  if (!(await askConfirm("Remove this reference photo?", "Remove", { danger: true }))) return;
                   setBusy(true);
                   const r = await removeQualityStandardPhotoAction({ standardId, documentId: p.documentId });
                   setBusy(false);

@@ -8,6 +8,7 @@
  * org-scoping) lives in the underlying actions.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -211,8 +212,8 @@ export function WaterfallRuleRowControls({
     });
   }
 
-  function deactivate() {
-    if (!window.confirm("Deactivate this rule? It will be closed effective today.")) {
+  async function deactivate() {
+    if (!(await askConfirm("Deactivate this rule? It will be closed effective today.", "Deactivate", { danger: true }))) {
       return;
     }
     setErr(null);

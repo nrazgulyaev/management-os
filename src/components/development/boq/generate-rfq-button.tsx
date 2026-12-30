@@ -8,6 +8,7 @@
  * we materialize one draft purchase request per item.
  */
 
+import { askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,18 @@ export function GenerateRfqFromBoqButton({ boqItemIds }: Props) {
 
   if (boqItemIds.length === 0) return null;
 
-  const handleClick = () => {
+  const handleClick = async () => {
     setError(null);
     setSuccess(null);
-    const requiredBy = window.prompt(
-      `Generate ${boqItemIds.length} draft purchase requests from these BOQ items?\n\nRequired-by date (YYYY-MM-DD):`,
-      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-    );
+    const requiredBy = await askText(`Create ${boqItemIds.length} draft purchase requests from these items?`, {
+      label: "Needed by",
+      type: "date",
+      value: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      confirmLabel: "Create drafts",
+    });
     if (!requiredBy) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(requiredBy)) {
-      setError("Date must be YYYY-MM-DD.");
+      setError("Pick a date.");
       return;
     }
     startTransition(async () => {

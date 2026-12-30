@@ -99,7 +99,7 @@ function NewFlagForm({ onDone }: { onDone: () => void }) {
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className="flex flex-col gap-1.5 text-sm">
@@ -171,7 +171,7 @@ function NewFlagForm({ onDone }: { onDone: () => void }) {
         />
       </label>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
