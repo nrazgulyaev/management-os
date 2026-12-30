@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { MGMT_DASHBOARD_NAV, type DashboardNavGroup } from "@/config/navigation/management";
-import { focusSections, shortMenu } from "@/config/navigation/role-sections";
+import { focusSections, hiddenInMenu, shortMenu } from "@/config/navigation/role-sections";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getCabinetAccess } from "@/features/keystone/access";
 import { accessKeyFor } from "@/config/navigation/page-access";
@@ -20,17 +20,19 @@ const visibleNav = cache(async (): Promise<{ groups: DashboardNavGroup[]; focus:
   let canSee: (cabinetKey: string) => boolean = () => true;
   let focus: Set<string> | null = null;
   let menu: Set<string> | null = null;
+  let roles: readonly string[] = [];
   const [access, ctx] = await Promise.allSettled([getCabinetAccess(), getCurrentUserContext()]);
   if (access.status === "fulfilled") canSee = access.value.canSee;
   if (ctx.status === "fulfilled" && ctx.value.mode !== "demo") {
     focus = focusSections(ctx.value.roles);
     menu = shortMenu(ctx.value.roles);
+    roles = ctx.value.roles;
   }
   const groups = MGMT_DASHBOARD_NAV.map((g) => ({
     ...g,
     items: g.items.filter((item) => {
       const key = accessKeyFor(item.href);
-      return (key === null || canSee(key)) && (!menu || menu.has(item.href));
+      return (key === null || canSee(key)) && (!menu || menu.has(item.href)) && !hiddenInMenu(roles, item.href);
     }),
   })).filter((g) => g.items.length > 0);
   return { groups, focus: focus && [...focus] };

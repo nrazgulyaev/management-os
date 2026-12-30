@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { accessKeyFor, PAGE_RULES } from "../src/config/navigation/page-access";
-import { shortMenu } from "../src/config/navigation/role-sections";
+import { hiddenInMenu, ROLE_HIDDEN, shortMenu } from "../src/config/navigation/role-sections";
 import { MGMT_DASHBOARD_NAV } from "../src/config/navigation/management";
 import { hasPermission, INTERNAL_ROLES, isFieldOnly, ROLE_CAPABILITIES, type CurrentUserContext, type RoleKey } from "../src/features/auth/permission-matrix";
 import { defaultAccess, isPermissionKey, MATRIX_CABINETS } from "../src/features/keystone/matrix";
@@ -85,4 +85,14 @@ test("the concierge has a short menu, and every page in it opens", () => {
 test("the company's own subscription is offered only to those who may see it", () => {
   for (const r of ["super_admin", "director", "finance_manager"] as RoleKey[]) assert.ok(menuOf(r).includes("/dashboard/billing"), r);
   for (const r of ["operations_manager", "concierge", "accountant"] as RoleKey[]) assert.ok(!menuOf(r).includes("/dashboard/billing"), r);
+});
+
+test("the general manager's menu leaves out technical pages", () => {
+  for (const h of ROLE_HIDDEN.operations_manager!) {
+    assert.ok(menuOf("operations_manager").includes(h), `${h} is no longer in the menu tree: drop it from ROLE_HIDDEN`);
+    assert.ok(hiddenInMenu(["operations_manager"], h), h);
+    assert.ok(!hiddenInMenu(["operations_manager", "super_admin"], h), h);
+    assert.ok(!hiddenInMenu(["super_admin"], h), h);
+  }
+  assert.ok(!hiddenInMenu([], "/dashboard/jobs"));
 });

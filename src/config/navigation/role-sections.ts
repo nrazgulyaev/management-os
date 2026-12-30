@@ -56,6 +56,16 @@ export function shortMenu(roles: readonly string[]): Set<string> | null {
   return new Set(lists.flatMap((l) => [...l!]));
 }
 
+/** Technical pages a role may open but does not need in its menu. */
+export const ROLE_HIDDEN: Partial<Record<RoleKey, readonly string[]>> = {
+  operations_manager: ["/dashboard/jobs", "/dashboard/payments/webhooks", "/dashboard/security/auth"],
+};
+
+/** Hidden only when every role of the person hides the page. */
+export function hiddenInMenu(roles: readonly string[], href: string): boolean {
+  return roles.length > 0 && roles.every((r) => ROLE_HIDDEN[r as RoleKey]?.includes(href));
+}
+
 /** Union over the person's roles; null means "show everything". */
 export function focusSections(roles: readonly string[]): Set<string> | null {
   if (roles.length === 0) return null;
