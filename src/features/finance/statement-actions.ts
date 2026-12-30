@@ -13,8 +13,10 @@ import {
   generateAllPendingStatementsViaEngine,
   regenerateOwnerVillaViaEngine,
 } from "@/features/finance/statement-generator";
+import { sendStatementToOwner } from "@/features/finance/statement-send";
+import { syncStatementToBalance } from "@/features/owner-balance/ledger";
+import { owners } from "@/lib/db/schema/ownership";
 import {
-  AUTO_ACK_DAYS,
   assertTransition,
   type OwnerStatementState,
 } from "@/features/owner-statements/state-machine";
@@ -127,117 +129,71 @@ export async function markStatementSent(
     return { ok: false, error: "Statement must be approved before sending" };
   }
 
-  // EMAIL-1 (founder decision): the email MUST genuinely send before we
-  // advance the statement to `sent` and arm the owner lifecycle. A failed
-  // send (provider error / not configured / threw) leaves the statement in
-  // its current state so the operator can fix the email config and retry —
-  // we never tell the owner a statement was sent when the email never left.
-  const { sendEmail, isEmailConfigured } = await import("@/features/email/email-service");
-  const { statementReady } = await import("@/features/email/templates");
-
-  // A resend (statement already `sent`) only RE-fires the email; it does not
-  // re-arm the owner lifecycle (the owner may have already viewed/disputed).
-  // The first send→advance is the only path gated on success.
-  const firstSend = statement.sentAt == null;
-
-  let emailReason: string | undefined;
-  let emailSent = false;
-  if (!isEmailConfigured()) {
-    emailReason = "no_api_key";
-  } else if (!sentToEmail || !sentToEmail.includes("@")) {
-    emailReason = "no_recipient_email";
-  } else {
-    const monthLabel = statement.periodMonth
-      ? new Date(statement.periodMonth + "T00:00:00Z").toLocaleString("en", {
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "your statement";
-    const { getOrgBranding } = await import("@/lib/branding/branding-queries");
-    const senderBrand = await getOrgBranding(statement.organizationId);
-    const tpl = statementReady({
-      brandName: senderBrand.isCustom ? senderBrand.displayName : null,
-      ownerFirstName: "there",
-      monthLabel,
-      villaCode: null,
-      netToOwnerUsdMinor: statement.netToOwnerUsdMinor ?? 0n,
-      portalUrl: "https://management.arconique.com/owner/statements",
-    });
-    try {
-      const result = await sendEmail({
-        to: sentToEmail,
-        organizationId: statement.organizationId ?? undefined,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
-      });
-      if (result.ok) {
-        emailSent = true;
-      } else {
-        emailReason = result.reason;
-      }
-    } catch (e) {
-      emailReason = e instanceof Error ? e.message : "send_threw";
-    }
-  }
-
-  // BLOCK: send failed → do NOT advance status, do NOT arm the lifecycle.
-  // Audit the failed attempt so the operator action is still traceable.
-  if (!emailSent) {
+  // EMAIL-1 (founder decision): the email MUST genuinely send before the statement
+  // becomes `sent`, the owner lifecycle starts and the net lands on the owner's
+  // balance. A failed send leaves everything as it was, so it can be retried.
+  const outcome = await sendStatementToOwner(db, {
+    statementId,
+    organizationId: await requireOrgId(),
+    to: sentToEmail,
+    actorUserId: user.id,
+  });
+  if (!outcome.sent) {
+    const emailReason = outcome.reason;
     await recordAuditEvent({
       actorUserId: user.id,
       action: "statement.send_failed",
       entityType: "owner_statement",
       entityId: statementId,
       before: { status: statement.status },
-      after: { status: statement.status, sentToEmail, firstSend, emailReason: emailReason ?? null },
+      after: { status: statement.status, sentToEmail, firstSend: outcome.firstSend, emailReason },
     });
     const human =
       emailReason === "no_api_key"
         ? "no email provider is configured"
         : emailReason === "no_recipient_email"
           ? "no valid recipient email was provided"
-          : emailReason ?? "unknown error";
+          : emailReason;
     return {
       ok: false,
       error: `Email failed to send: ${human}. The statement was not marked sent — fix the email config and retry.`,
       emailReason,
     };
   }
-
-  // Email genuinely sent. Advance to `sent`; the first send arms the owner
-  // lifecycle (FC-OWNER-STATEMENTS §1, first row): the owner view unlocks at
-  // `pending` and the 14d auto-ack timer starts. A resend must NOT reset an
-  // owner who already viewed/acknowledged/disputed, so we only arm when
-  // `sentAt` was null.
-  const now = new Date();
-  await db
-    .update(ownerStatements)
-    .set({
-      status: "sent",
-      sentAt: now,
-      sentToEmail,
-      updatedAt: now,
-      ...(firstSend
-        ? {
-            ownerState: "pending",
-            autoAckAt: new Date(now.getTime() + AUTO_ACK_DAYS * 86_400_000),
-          }
-        : {}),
-    })
-    .where(eq(ownerStatements.id, statementId));
   await recordAuditEvent({
     actorUserId: user.id,
     action: "statement.sent",
     entityType: "owner_statement",
     entityId: statementId,
     before: { status: statement.status },
-    after: { status: "sent", sentToEmail, firstSend, emailReason: emailReason ?? null },
+    after: { status: "sent", sentToEmail, firstSend: outcome.firstSend },
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/owner/statements");
-  return { ok: true, emailReason };
+  return { ok: true };
+}
+
+/**
+ * One step of "send to owners": approves the statement if it is still a draft and
+ * emails it to the address on the owner's card. The page calls it once per statement,
+ * so a long list shows its progress and one failure does not stop the rest.
+ */
+export async function approveAndSendStatement(statementId: string): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
+  const db = getDb();
+  if (!db) return { ok: false, error: "DB not configured" };
+  const statement = await loadStatementForOrg(statementId);
+  if (!statement) return { ok: false, error: "Statement not found" };
+  // Pressing twice, or two people sending the same list, must not email the owner twice.
+  if (statement.sentAt) return { ok: false, error: "It was already sent." };
+  const [owner] = await db.select({ email: owners.email }).from(owners).where(eq(owners.id, statement.ownerId)).limit(1);
+  if (!owner?.email?.includes("@")) return { ok: false, error: "The owner has no email. Add it on the owner's page." };
+  const approved = await approveStatement(statementId);
+  if (!approved.ok) return approved;
+  const { ok, error } = await markStatementSent(statementId, owner.email);
+  revalidatePath("/dashboard/finance/statements");
+  revalidatePath("/dashboard/finance/balances");
+  return { ok, error };
 }
 
 /**
@@ -289,6 +245,8 @@ export async function resolveDisputeAndReissue(
       .update(ownerStatements)
       .set({ ownerState: "superseded", updatedAt: new Date() })
       .where(eq(ownerStatements.id, statementId));
+    // Its money leaves the balance; the corrected statement brings its own when sent.
+    await syncStatementToBalance(tx, statementId, { actorUserId: user.id });
 
     // 2) revised statement — a draft copy the builder can correct.
     const [created] = await tx
