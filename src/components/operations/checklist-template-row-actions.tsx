@@ -275,7 +275,7 @@ export function ChecklistTemplateRowActions({
                 </div>
               )}
               <div className="pop-foot">
-<button
+                <button
                   type="button"
                   onClick={() => setOpen(false)}
                   disabled={pending}
@@ -283,14 +283,14 @@ export function ChecklistTemplateRowActions({
                 >
                   Cancel
                 </button>
-<button
+                <button
                   type="submit"
                   disabled={pending}
                   className="btn btn-primary"
                 >
                   {pending ? "Saving…" : "Save changes"}
                 </button>
-</div>
+              </div>
             </form>
         </EntityModal>
       )}

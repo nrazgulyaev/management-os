@@ -230,7 +230,7 @@ export function SpecificationLifecycleActions({
               </div>
               {err && <p className="pop-problem">{err}</p>}
               <div className="pop-foot">
-<button
+                <button
                   type="button"
                   disabled={pending}
                   onClick={() => setShowModal(false)}
@@ -238,14 +238,14 @@ export function SpecificationLifecycleActions({
                 >
                   Cancel
                 </button>
-<button
+                <button
                   type="submit"
                   disabled={pending}
                   className="btn btn-primary"
                 >
                   {pending ? "Replacing…" : "Create and replace"}
                 </button>
-</div>
+              </div>
             </form>
         </EntityModal>
       )}

@@ -242,7 +242,7 @@ export function MethodStatementEditForm({
 
           {err && <p className="pop-problem">{err}</p>}
           <div className="pop-foot">
-<button
+            <button
               type="button"
               disabled={pending}
               onClick={() => setOpen(false)}
@@ -250,14 +250,14 @@ export function MethodStatementEditForm({
             >
               Cancel
             </button>
-<button
+            <button
               type="submit"
               disabled={pending}
               className="btn btn-primary"
             >
               {pending ? "Saving…" : "Save details"}
             </button>
-</div>
+          </div>
         </form>
     </EntityModal>
   );

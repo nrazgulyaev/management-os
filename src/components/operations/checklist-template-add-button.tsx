@@ -137,11 +137,11 @@ export function ChecklistTemplateAddButton() {
 
               {err && <div className="pop-problem">{err}</div>}
               <div className="pop-foot">
-<button type="button" onClick={() => setOpen(false)} disabled={pending}
+                <button type="button" onClick={() => setOpen(false)} disabled={pending}
                   className="btn btn-secondary">Cancel</button>
-<button type="submit" disabled={pending}
+                <button type="submit" disabled={pending}
                   className="btn btn-primary">{pending ? "Creating…" : "Create template"}</button>
-</div>
+              </div>
             </form>
         </EntityModal>
       )}
