@@ -9,6 +9,7 @@ import {
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
+import { FEE_FIELD, RatePlanFields } from "./rate-plan-fields";
 import { updateRatePlanAction } from "@/features/pricing/actions";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -63,69 +64,9 @@ export function EditRatePlanForm({
           </>
         }
       >
-        <Field label="Name" required>
-          <input
-            type="text"
-            name="name"
-            required
-            maxLength={160}
-            defaultValue={plan.name}
-            className={inputCls}
-          />
-        </Field>
+        <RatePlanFields villas={villas} projects={projects} value={plan} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Project (optional)">
-            <select
-              name="projectId"
-              className={selectCls}
-              defaultValue={plan.projectId ?? ""}
-            >
-              <option value="">— global / villa-specific —</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Villa (optional, beats project)">
-            <select
-              name="villaId"
-              className={selectCls}
-              defaultValue={plan.villaId ?? ""}
-            >
-              <option value="">—</option>
-              {villas.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Base currency">
-            <input
-              type="text"
-              name="baseCurrency"
-              defaultValue={plan.baseCurrency}
-              maxLength={3}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Base nightly rate (e.g. 250 = 250 USD)">
-            <input
-              type="number"
-              name="baseNightlyRate"
-              min={0}
-              step="0.01"
-              defaultValue={Number(plan.baseNightlyRateMinor) / 100}
-              className={inputCls}
-            />
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Management fee % (optional)">
+          <Field {...FEE_FIELD}>
             <input
               type="number"
               name="managementFeePercent"
@@ -136,14 +77,14 @@ export function EditRatePlanForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Status" hint="Archive to retire the plan from quoting">
+          <Field label="Is it used" hint="A plan put away no longer sets prices">
             <select
               name="status"
               className={selectCls}
               defaultValue={plan.status === "archived" ? "archived" : "active"}
             >
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
+              <option value="active">Yes, sets prices</option>
+              <option value="archived">No, put away</option>
             </select>
           </Field>
         </div>

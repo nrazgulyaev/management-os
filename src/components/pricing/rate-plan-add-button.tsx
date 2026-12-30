@@ -17,7 +17,7 @@ export function RatePlanAddButton({
     <ModalFirstAddButton
       label="New plan"
       modalTitle="New rate plan"
-      modalDescription="Rate plans price bookings. Scope per villa, per project, or globally; villa beats project beats global."
+      modalDescription="The usual price of a night. Seasons and single dates are added after."
       formComponent={CreateRatePlanForm}
       formProps={{ villas, projects }}
       newRouteHref="/dashboard/bookings/rates/new"

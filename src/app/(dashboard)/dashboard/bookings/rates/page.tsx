@@ -1,105 +1,84 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { listRatePlans } from "@/features/pricing/services";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { RatePlanAddButton } from "@/components/pricing/rate-plan-add-button";
+import { formatMoneyMinor } from "@/lib/money";
+import { planScope } from "./words";
 
 export const metadata = { title: "Rate plans" };
 export const dynamic = "force-dynamic";
 
-function formatMoney(minor: number, currency: string) {
-  return `${(minor / 100).toFixed(2)} ${currency}`;
-}
-
 export default async function RatePlansPage() {
-  const [plans, villas, projects] = await Promise.all([
-    listRatePlans(),
-    listVillas(),
-    listProjects(),
-  ]);
-  const villaOpts = villas.map((v) => ({
-    id: v.id,
-    label: `${v.unitCode} · ${v.projectName ?? ""}`,
-  }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
-  return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> /{" "}
-            <span>Rate plans</span>
+  const [plans, villas, projects] = await Promise.all([listRatePlans(), listVillas(), listProjects()]);
+  const add = <RatePlanAddButton villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode}, ${v.projectName ?? "no project"}` }))} projects={projects.map((p) => ({ id: p.id, label: p.name }))} />;
+  const active = plans.filter((p) => p.status === "active");
+  const away = plans.filter((p) => p.status !== "active");
+  const open = villas.filter((v) => v.status !== "archived");
+  // The same choice as the price engine: the villa's own plan, then its project's.
+  const without = open.filter((v) => !active.some((p) => p.villaId === v.id || (!p.villaId && p.projectId === (v.projectId || null))));
+  const own = active.filter((p) => p.villaId).length;
+
+  const list = (rows: typeof plans) => (
+    <ul className="stays entries">
+      {rows.map((p) => (
+        <li key={p.id}>
+          <div className="when">
+            <Link href={`/dashboard/bookings/rates/${p.id}`}>{p.name}</Link>
+            <small>{planScope(p)}</small>
           </div>
-          <h1>Rate plans</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Nightly price of a villa or project with seasons and changes. Used for owner stays and direct booking quotes.
-          </p>
-        </div>
-        <div className="actions">
-          <RatePlanAddButton villas={villaOpts} projects={projectOpts} />
-        </div>
-      </div>
+          <b className="sum">
+            {formatMoneyMinor(p.baseNightlyRateMinor, p.baseCurrency)} <small>a night</small>
+          </b>
+        </li>
+      ))}
+    </ul>
+  );
 
-      <div className="rounded-md border border-info-weak/40 bg-info-weak/20 px-5 py-3 text-xs text-info">
-        Basic rate plans are still supported. Dynamic pricing rule sets now
-        power the quote engine when configured —
-        <Link href="/dashboard/pricing/rule-sets" className="ml-1 underline underline-offset-4">
-          manage rule sets
-        </Link>
-      </div>
-
-      <div>
-        <h2 className="section-title">Full list</h2>
-        {plans.length === 0 ? (
-          <Card padding="default">
-            <p className="empty-note">
-              No rate plans yet.
-            </p>
-          </Card>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Scope</th>
-                  <th scope="col" className="num">Base nightly</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {plans.map((p) => (
-                  <tr key={p.id}>
-                    <td className="row-title">{p.name}</td>
-                    <td>
-                      {p.villaCode ? `villa ${p.villaCode}` : p.projectName ? `project ${p.projectName}` : "global"}
-                    </td>
-                    <td className="num">
-                      {formatMoney(p.baseNightlyRateMinor, p.baseCurrency)}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={p.status === "active" ? "ok" : "soft"}>
-                        {humanize(p.status)}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-right">
-                      <Link
-                        href={`/dashboard/bookings/rates/${p.id}`}
-                        className="text-xs text-ink hover:text-terra"
-                      >
-                        Detail
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </div>
+  return (
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
+        title="Rate plans"
+        lead="The usual price of a night, with seasons and single dates. Used for owner stays and price requests from your website."
+        actions={
+          <>
+            <Link href="/dashboard/bookings/rates/quote" className="btn btn-secondary">
+              Check a price
+            </Link>
+            {add}
+          </>
+        }
+      />
+      {plans.length === 0 ? (
+        <WorkEmpty title="No rate plans yet" actions={add}>
+          Give a project or a villa its usual price. Then add high season, holidays and closed dates.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Villas with a plan", value: `${open.length - without.length} of ${open.length}`, share: open.length ? (open.length - without.length) / open.length : 0, sub: without.length ? `No plan: ${without.slice(0, 4).map((v) => v.unitCode).join(", ")}${without.length > 4 ? ` and ${without.length - 4} more` : ""}` : "Every villa has a price" }}
+            rest={[
+              { label: "Plans in use", value: active.length, sub: away.length ? `${away.length} put away` : "None put away" },
+              { label: "For one villa", value: own, sub: "They win over the project plan" },
+            ]}
+          />
+          {active.length > 0 && (
+            <WorkCard title="In use" count={active.length}>
+              {list(active)}
+            </WorkCard>
+          )}
+          {away.length > 0 && (
+            <WorkCard title="Put away" count={away.length} note={<StateDot tone="quiet">They set no prices</StateDot>}>
+              {list(away)}
+            </WorkCard>
+          )}
+        </>
+      )}
+      <p className="set-side">
+        Prices for Airbnb, Booking.com and other platforms come from <Link href="/dashboard/pricing/rule-sets">price rules</Link>, not from here.
+      </p>
     </div>
   );
 }

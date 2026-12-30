@@ -246,7 +246,6 @@ export async function createRatePlanSeasonAction(
   });
 
   revalidatePath(`/dashboard/bookings/rates/${parsed.data.ratePlanId}`);
-  revalidatePath(`/dashboard/bookings/rates/${parsed.data.ratePlanId}/seasons`);
   return { ok: true, seasonId: row!.id };
 }
 
@@ -314,6 +313,5 @@ export async function upsertRatePlanOverrideAction(
   });
 
   revalidatePath(`/dashboard/bookings/rates/${parsed.data.ratePlanId}`);
-  revalidatePath(`/dashboard/bookings/rates/${parsed.data.ratePlanId}/overrides`);
   return { ok: true };
 }
