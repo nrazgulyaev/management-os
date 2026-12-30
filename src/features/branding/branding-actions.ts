@@ -70,7 +70,7 @@ export async function saveBrandingAction(input: {
     ok: true,
     accentAdjustedFrom: v.value.accentAdjustedFrom,
     message: v.value.accentAdjustedFrom
-      ? `Saved. The accent colour was darkened to ${v.value.accentHex} to keep text readable (WCAG AA).`
+      ? `Saved. The colour is a little darker now, ${v.value.accentHex}, so white text can be read on it.`
       : "Branding saved.",
   };
 }

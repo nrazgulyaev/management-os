@@ -31,6 +31,7 @@ import {
   ArchiveConfirmDialog,
   type EntityFormField,
 } from "@/components/ui/primitives";
+import { SCOPE_WORDS, TASK_WORDS } from "@/features/responsibility-scopes/words";
 import {
   editResponsibilityScopeAction,
   archiveResponsibilityScopeAction,
@@ -63,15 +64,7 @@ interface BaseRow {
   values: Record<string, unknown>;
 }
 
-const SCOPE_TYPES = [
-  { value: "operations", label: "Operations" },
-  { value: "housekeeping", label: "Housekeeping" },
-  { value: "maintenance", label: "Maintenance" },
-  { value: "front_office", label: "Front office" },
-  { value: "security", label: "Security" },
-  { value: "procurement", label: "Procurement" },
-  { value: "finance", label: "Finance" },
-];
+const choices = (words: Record<string, string>) => Object.entries(words).map(([value, label]) => ({ value, label }));
 
 const CAMERA_PROVIDERS = [
   { value: "ezviz", label: "EZVIZ" },
@@ -91,14 +84,8 @@ const FEED_TYPES = [
 function fieldsFor(kind: SettingsEntityKind): EntityFormField<Record<string, unknown>>[] {
   if (kind === "scope") {
     return [
-      {
-        name: "scopeType",
-        label: "Scope type",
-        type: "select",
-        options: SCOPE_TYPES,
-      },
-      { name: "roleKey", label: "Role key (optional)", placeholder: "e.g. operations_manager" },
-      { name: "taskCategory", label: "Task category (optional)" },
+      { name: "scopeType", label: "Answers for", type: "select", options: choices(SCOPE_WORDS) },
+      { name: "taskCategory", label: "Which tasks", type: "select", options: [{ value: "", label: "All of them" }, ...choices(TASK_WORDS)] },
     ];
   }
   if (kind === "camera") {
@@ -154,7 +141,7 @@ function fieldsFor(kind: SettingsEntityKind): EntityFormField<Record<string, unk
 function entityWord(kind: SettingsEntityKind): string {
   switch (kind) {
     case "scope":
-      return "responsibility scope";
+      return "area";
     case "camera":
       return "camera";
     case "payment_connection":
@@ -275,7 +262,7 @@ export function SettingsRowActions({
           open={editOpen}
           onOpenChange={setEditOpen}
           title={`Edit ${entityWord(kind)}`}
-          description="Changes save immediately. Audit log captures the diff."
+          description="The change is saved at once."
           fields={fields}
           initialValues={row.values}
           onSubmit={onSubmit}

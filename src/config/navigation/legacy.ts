@@ -322,7 +322,7 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/audit", label: "Audit log", icon: ShieldCheck },
       { href: "/dashboard/settings", label: "Settings", icon: Settings },
       { href: "/dashboard/settings/responsibility-scopes", label: "Responsibility scopes" },
-      { href: "/dashboard/settings/security", label: "My account security" },
+      { href: "/dashboard/settings/account-security", label: "My account security" },
     ],
   },
 ];

@@ -53,6 +53,7 @@ const INDEX_REDIRECTS = [
   { source: "/development-os/platform/organizations", destination: "/platform/organizations", permanent: false },
   { source: "/development-os/platform/usage", destination: "/platform/usage", permanent: false },
   { source: "/dashboard/billing", destination: "/dashboard/billing/upgrade", permanent: false },
+  { source: "/dashboard/settings/security", destination: "/dashboard/settings/account-security", permanent: false },
   // Payouts are part of the owner's balance now; saved links still work.
   { source: "/owner/distributions", destination: "/owner/balance", permanent: false },
   { source: "/buyer-portal", destination: "/buyer-portal/dashboard", permanent: false },

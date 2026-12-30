@@ -17,7 +17,7 @@ export default async function MfaVerifyPage() {
   const status = await getMfaStatus(me.id);
   if (!status.pendingEnrolment) {
     if (status.verified) {
-      redirect("/dashboard/settings/security");
+      redirect("/dashboard/settings/account-security");
     }
     redirect("/setup/mfa");
   }

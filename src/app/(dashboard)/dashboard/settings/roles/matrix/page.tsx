@@ -17,7 +17,7 @@
  */
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getDb } from "@/lib/db/client";
 import {
@@ -34,20 +34,18 @@ import {
 } from "@/features/keystone/matrix";
 import { MatrixEditor, type InitialOverride } from "./matrix-editor";
 
-export const metadata: Metadata = { title: "Role access matrix · Settings" };
+export const metadata: Metadata = { title: "Roles · Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function RoleMatrixPage() {
-  const db = getDb();
-  if (!db) {
+  const head = (
+    <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="What each role opens" lead="Choose a role and see its sections. A company administrator always sees everything, so it is not in the list." />
+  );
+  if (!getDb()) {
     return (
-      <div className="flex flex-col gap-8">
-        <div className="page-header">
-          <div className="left">
-            <h1>Role access matrix</h1>
-          </div>
-        </div>
-        <EmptyState title="Database not configured" description="The database is not connected yet." />
+      <div className="work">
+        {head}
+        <EmptyState title="Roles cannot be shown now" description="The database is not connected yet." />
       </div>
     );
   }
@@ -84,43 +82,10 @@ export default async function RoleMatrixPage() {
     }
   }
 
-  const matrixDescription = canEdit
-    ? "Toggle cells, then Save. Cells outlined in amber differ from the built-in default."
-    : allAccess
-      ? "You always have full access to every cabinet, so no column is highlighted. Read-only — only a super-admin can change the matrix."
-      : viewerRoles.length > 0
-        ? "Your role's column is highlighted. Read-only — only a super-admin can change the matrix."
-        : "Read-only — only a super-admin can change the matrix.";
-
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> /{" "}
-            <Link href="/dashboard/settings/team">Users &amp; roles</Link> /{" "}
-            <span>Access matrix</span>
-          </div>
-          <h1>Who sees what</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            A grid of cabinets against roles — the same mapping that filters the
-            sidebar and gates every cabinet route. Defaults come from the
-            built-in permission table; admin changes are saved as overrides.
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Matrix</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          {matrixDescription}
-        </p>
-        <MatrixEditor
-          initialOverrides={initialOverrides}
-          readOnly={!canEdit}
-          viewerRoles={viewerRoles}
-        />
-      </div>
+    <div className="work">
+      {head}
+      <MatrixEditor initialOverrides={initialOverrides} readOnly={!canEdit} viewerRoles={viewerRoles} />
     </div>
   );
 }
