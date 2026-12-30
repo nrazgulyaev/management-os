@@ -1,198 +1,133 @@
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import {
-  listOwnerStayRequests,
-  listOwnerStayPolicies,
-  listEquivalenceGroups,
-} from "@/features/owner-stays/services";
-import { mapPoolAll } from "@/lib/db/map-pool";
+import { DateTile, FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { ApproveButton, DeclineButton } from "@/components/owner-stays/stay-buttons";
+import { WAITING, nightsSplit, nightsWord, peopleWord, stateOf } from "@/components/owner-stays/words";
+import { listOwnerStayRequests, type OwnerStayRequestRow } from "@/features/owner-stays/services";
+import { showTotals } from "@/features/finance/totals";
+import { formatMoneyMinor } from "@/lib/money";
+import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
+import { HOME, StaysHead, loadVillas } from "./_parts";
 
 export const metadata = { title: "Owner stays" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<
-  string,
-  "success" | "warning" | "info" | "neutral" | "danger"
-> = {
-  approved: "success",
-  requires_relocation: "warning",
-  pending_admin_approval: "info",
-  completed: "neutral",
-  rejected: "danger",
-};
+const open = (r: OwnerStayRequestRow) => `${HOME}/requests/${r.id}`;
+const dates = (r: OwnerStayRequestRow) => `${stayDay(r.requestedStart)} to ${stayDay(r.requestedEnd)}`;
+const nights = (r: OwnerStayRequestRow) => nightsBetween(r.requestedStart, r.requestedEnd);
+const SHOWN = 12;
 
-function money(minor: number, currency: string | null): string {
-  return `${currency ?? ""} ${Math.round(minor / 100).toLocaleString()}`.trim();
-}
+export default async function OwnerStaysPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  const [{ all }, rows, { photos, nameOf, canApprove }] = await Promise.all([searchParams, listOwnerStayRequests({ limit: 500 }), loadVillas()]);
+  const today = baliDate();
+  const year = Number(today.slice(0, 4));
+  const waiting = rows.filter((r) => WAITING.includes(r.status)).sort((a, b) => a.requestedStart.localeCompare(b.requestedStart));
+  const agreed = rows.filter((r) => r.status === "approved").sort((a, b) => a.requestedStart.localeCompare(b.requestedStart));
+  const past = rows.filter((r) => !WAITING.includes(r.status) && r.status !== "approved").sort((a, b) => b.requestedStart.localeCompare(a.requestedStart));
+  const kept = rows.filter((r) => r.allowanceYear === year && !["rejected", "cancelled"].includes(r.status));
+  const toCharge = [...agreed, ...past].filter((r) => ["approved", "completed"].includes(r.status) && !["bridged", "skipped_no_charge", "not_applicable", "reversed"].includes(r.financeBridgeStatus) && r.estimatedTotalOwnerChargeMinor > 0);
+  const shownPast = all ? past : past.slice(0, SHOWN);
 
-export default async function OwnerStaysOverview() {
-  const [allRequests, pending, requiresRelocation, approved, policies, groups] =
-    await mapPoolAll([
-      () => listOwnerStayRequests({ limit: 50 }),
-      () => listOwnerStayRequests({ status: "pending_admin_approval", limit: 50 }),
-      () => listOwnerStayRequests({ status: "requires_relocation", limit: 50 }),
-      () => listOwnerStayRequests({ status: "approved", limit: 50 }),
-      () => listOwnerStayPolicies({ status: "active" }),
-      () => listEquivalenceGroups(),
-    ] as const, 4);
-
-  const queuedCharge = [...pending, ...requiresRelocation, ...approved].reduce(
-    (s, r) => s + (r.estimatedTotalOwnerChargeMinor ?? 0),
-    0,
-  );
-  const currency =
-    allRequests.find((r) => r.currency)?.currency ??
-    policies.find((p) => p.currency)?.currency ??
-    "";
+  const Row = ({ r }: { r: OwnerStayRequestRow }) => {
+    const state = stateOf(r, today);
+    return (
+      <li>
+        <VillaThumb url={photos[r.villaId]} code={r.villaCode} />
+        <div className="who">
+          <Link href={open(r)}>{nameOf(r.villaId, r.villaCode)}</Link>
+          <small>{r.ownerName ?? "Owner"}</small>
+        </div>
+        <div className="when">
+          <b>{dates(r)}</b>
+          <small>
+            {nightsWord(nights(r))}, {nightsSplit(r.allowanceNightsApplied, r.billableNights).toLowerCase()}
+          </small>
+        </div>
+        <span className="sum">{r.estimatedTotalOwnerChargeMinor > 0 && !["rejected", "cancelled"].includes(r.status) ? formatMoneyMinor(r.estimatedTotalOwnerChargeMinor, r.currency) : ""}</span>
+        <StateDot tone={state.tone}>{state.words}</StateDot>
+      </li>
+    );
+  };
 
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Owner stays</span>
-          </div>
-          <h1>Owner stays</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Free nights, high-season rules, other villa suggestions and clear compensation. Approved stays block the dates and don&apos;t count as rental income.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/owner-stays/equivalence-groups" className="btn btn-secondary btn-sm">
-            Equivalence groups
-          </Link>
-          <Link href="/dashboard/owner-stays/policies" className="btn btn-secondary btn-sm">
-            Policies
-          </Link>
-          <Link href="/dashboard/owner-stays/requests" className="btn btn-accent btn-sm">
-            Requests
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="Pending approval"
-          value={String(pending.length)}
-          sub="need review"
-          tone={pending.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Needs relocation"
-          value={String(requiresRelocation.length)}
-          sub={requiresRelocation.length > 0 ? "guest conflict" : "none"}
-          tone={requiresRelocation.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Approved"
-          value={String(approved.length)}
-          sub="active"
-          tone={approved.length > 0 ? "success" : undefined}
-        />
-        <Kpi label="Active policies" value={String(policies.length)} sub={`${groups.length} equivalence groups`} />
-        <Kpi label="Owner charge queued" value={money(queuedCharge, currency)} sub="to statements" tone="gold" />
-      </div>
-
-      {/* Requests */}
-      <div className="flex items-end justify-between mt-2 mb-3.5">
-        <h2 className="display text-[22px] font-normal" id="requests">Requests</h2>
-        <Link
-          href="/dashboard/owner-stays/requests"
-          className="text-[12px] text-ink-3 hover:text-ink underline"
-        >
-          All requests
-        </Link>
-      </div>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Request</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Stay</th>
-              <th scope="col" className="num">Nights</th>
-              <th scope="col" className="num">Charge</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {allRequests.length === 0 ? (
-              <TableEmpty colSpan={7}>No owner-stay requests yet.</TableEmpty>
-            ) : (
-              allRequests.slice(0, 12).map((r) => (
-                <tr key={r.id}>
-                  <td className="mono text-[11px] text-ink-3">
-                    <Link
-                      href={`/dashboard/owner-stays/requests/${r.id}`}
-                      className="hover:text-terra"
-                    >
-                      {r.id.slice(0, 8)}…
-                    </Link>
-                  </td>
-                  <td>{r.ownerName ?? "—"}</td>
-                  <td className="mono">{r.villaCode ?? "—"}</td>
-                  <td className="mono text-[12px]">
-                    {r.requestedStart} → {r.requestedEnd}
-                  </td>
-                  <td className="num">{r.billableNights}</td>
-                  <td className="num mono text-[12px]">
-                    {money(r.estimatedTotalOwnerChargeMinor, r.currency)}
-                  </td>
-                  <td>
-                    <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>
-                      {r.status.replace(/_/g, " ")}
-                    </Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Policies + surfaces */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-3.5">
-        <div className="card p-5">
-          <h3 className="display-sm">Policies · {policies.length} active</h3>
-          {policies.length === 0 ? (
-            <p className="empty-note mt-3">No active policies.</p>
-          ) : (
-            <ul className="clean p-0 mt-3">
-              {policies.slice(0, 6).map((p) => (
-                <li key={p.id} className="py-2 border-b border-line-soft last:border-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] text-ink">{p.policyName}</span>
-                    <Badge tone="info">{p.projectName ?? p.villaCode ?? "global"}</Badge>
-                  </div>
-                  <div className="text-[12px] text-ink-3 mt-0.5">
-                    {p.freeNightsPerYear} free nights/yr · {p.compensationModel.replace(/_/g, " ")}
-                  </div>
-                </li>
-              ))}
-            </ul>
+    <div className="work">
+      <StaysHead on="" title="Owner stays" lead="Owners ask for nights in their own villa. You answer, the calendar closes, and the rules set the price." />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="No owner has asked yet" actions={<Link href={`${HOME}/policies`} className="btn btn-primary">Set the rules</Link>}>
+          Owners ask in their cabinet, on the calendar page. Set how many free nights they have before the first one does.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Wait for your answer", value: waiting.length, sub: waiting.length === 0 ? "Every request is answered" : `The nearest is from ${stayDay(waiting[0]!.requestedStart)}` }}
+            rest={[
+              { label: "Agreed and coming", value: agreed.filter((r) => r.requestedStart > today).length, sub: agreed.some((r) => r.requestedStart <= today && today < r.requestedEnd) ? "One is staying now" : "Nobody is staying now" },
+              { label: `Free nights in ${year}`, value: kept.reduce((s, r) => s + r.allowanceNightsApplied, 0), sub: "taken or asked for" },
+              { label: "Not in finance yet", value: showTotals(toCharge.map((r) => ({ currency: r.currency, amountMinor: BigInt(r.estimatedTotalOwnerChargeMinor) }))), sub: `${toCharge.length} ${toCharge.length === 1 ? "stay" : "stays"}` },
+            ]}
+          />
+          {waiting.length > 0 && (
+            <WorkCard title="Answer the owners" count={waiting.length}>
+              <ul className="near asks">
+                {waiting.map((r) => {
+                  const blocked = r.status === "requires_relocation";
+                  const name = nameOf(r.villaId, r.villaCode);
+                  return (
+                    <li key={r.id}>
+                      <div className="pic" style={photos[r.villaId] ? { backgroundImage: `url(${JSON.stringify(photos[r.villaId])})` } : undefined}>
+                        <DateTile iso={r.requestedStart} />
+                      </div>
+                      <div className="txt">
+                        <h3>
+                          <Link href={open(r)}>{name}</Link>
+                        </h3>
+                        <p className="far">{[r.ownerName, `until ${stayDay(r.requestedEnd)}`, nightsWord(nights(r)), peopleWord(r.guestsCount)].filter(Boolean).join(", ")}</p>
+                        {r.purpose && <p>“{r.purpose}”</p>}
+                        <p className="pays">
+                          <b>{r.estimatedTotalOwnerChargeMinor > 0 ? formatMoneyMinor(r.estimatedTotalOwnerChargeMinor, r.currency) : "Nothing to pay"}</b>
+                          <span>{nightsSplit(r.allowanceNightsApplied, r.billableNights)}</span>
+                        </p>
+                        {blocked && <StateDot tone="danger">A guest is booked on some of these nights</StateDot>}
+                        <footer>
+                          {canApprove && !blocked && <ApproveButton id={r.id} who={`${r.ownerName ?? "the owner"} in ${name}`} />}
+                          <Link href={open(r)} className={blocked ? "btn btn-primary" : "btn"}>
+                            {blocked ? "Move the guest" : "Open"}
+                          </Link>
+                          {canApprove && <DeclineButton id={r.id} className="btn btn-ghost" />}
+                        </footer>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
           )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3">
-          {[
-            { href: "/dashboard/owner-stays/policies", title: "Policies", detail: `${policies.length} active` },
-            { href: "/dashboard/owner-stays/equivalence-groups", title: "Equivalence groups", detail: `${groups.length} groups` },
-            { href: "/dashboard/bookings/rates", title: "Rate plans", detail: "Used by the stay estimator" },
-          ].map((c) => (
-            <Link
-              key={c.href}
-              href={c.href}
-              className="card p-4 block hover:border-line-strong transition-colors"
-            >
-              <div className="text-ink font-medium text-[14px]">{c.title}</div>
-              <div className="text-[12px] text-ink-3 mt-1">{c.detail}</div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </>
+          {agreed.length > 0 && (
+            <WorkCard title="Agreed" count={agreed.length} note="The nights are closed for guests">
+              <ul className="stays own-asks">
+                {agreed.map((r) => (
+                  <Row key={r.id} r={r} />
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+          {past.length > 0 && (
+            <WorkCard title="Earlier" count={past.length}>
+              <ul className="stays own-asks">
+                {shownPast.map((r) => (
+                  <Row key={r.id} r={r} />
+                ))}
+              </ul>
+              {past.length > shownPast.length && (
+                <p className="case-none">
+                  <Link href="?all=1" scroll={false}>
+                    Show all {past.length}
+                  </Link>
+                </p>
+              )}
+            </WorkCard>
+          )}
+        </>
+      )}
+    </div>
   );
 }

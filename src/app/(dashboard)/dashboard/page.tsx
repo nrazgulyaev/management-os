@@ -308,7 +308,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
   if (stayRequests > 0) {
     attentionItems.push({
       text: `${stayRequests} owner stay ${stayRequests === 1 ? "request" : "requests"} awaiting decision`,
-      href: "/dashboard/owner-stays/requests",
+      href: "/dashboard/owner-stays",
     });
   }
   if (openMaintenance > 0) {
@@ -458,7 +458,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           <Figure label="Turnovers" value={opsHealth ? String(turnoversToday) : "—"} note="Today" href="/dashboard/operations/turnovers" />
           <Figure label="Repairs" value={opsHealth ? String(openMaintenance) : "—"} note="Open" href="/dashboard/operations" />
           <Figure label="Check-ins" value={String(upcomingCheckIns)} note="Next 14 days" href="/dashboard/front-office" />
-          <Figure label="Owner stays" value={opsHealth ? String(stayRequests) : "—"} note="To decide" href="/dashboard/owner-stays/requests" />
+          <Figure label="Owner stays" value={opsHealth ? String(stayRequests) : "—"} note="To decide" href="/dashboard/owner-stays" />
         </div>
 
         <section className="soft-card b8">

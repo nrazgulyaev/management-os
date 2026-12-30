@@ -1,131 +1,89 @@
-import { humanize } from "@/lib/display";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  listEquivalenceGroups,
-  listEquivalenceMembers,
-} from "@/features/owner-stays/services";
-import { listVillas } from "@/features/villas/services";
-import { AddEquivalenceMemberForm } from "@/components/owner-stays/add-member-form";
-import { OwnersRowActions } from "@/components/dashboard/owners/owners-row-actions";
-import { AddEquivalenceGroupButton } from "@/components/dashboard/owners/owners-add-buttons";
-import { NoItemsYet } from "@/components/ui/primitives";
-import { removeEquivalenceMemberAction } from "@/features/owner-stays/actions";
-import Link from "next/link";
+import { VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { GroupButton, MemberButton, RemoveGroupButton, RemoveMemberButton, type Level } from "@/components/owner-stays/stay-forms";
+import { listEquivalenceGroups, listEquivalenceMembers } from "@/features/owner-stays/services";
+import { StaysHead, loadVillas } from "../_parts";
 
-export const metadata = { title: "Equivalence groups" };
+export const metadata = { title: "Similar villas" };
 export const dynamic = "force-dynamic";
 
-export default async function EquivalenceGroupsPage() {
-  const groups = await listEquivalenceGroups();
-  const allVillas = await listVillas();
-  const groupsWithMembers = await Promise.all(
-    groups.map(async (g) => ({
-      ...g,
-      members: await listEquivalenceMembers(g.id),
-    })),
+export default async function SimilarVillasPage() {
+  const [all, { photos, nameOf, complexes, places, canMove }] = await Promise.all([listEquivalenceGroups(), loadVillas()]);
+  const groups = await Promise.all(
+    all.filter((g) => g.status === "active").map(async (g) => ({ ...g, members: (await listEquivalenceMembers(g.id)).filter((m) => m.status === "active") })),
   );
+  const single = groups.some((g) => g.members.length === 1);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-stays">Owner stays</Link> /{" "}
-            <span>Equivalence groups</span>
-          </div>
-          <h1>Villa equivalence groups</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Villas that can replace each other. A guest can be moved only to a villa of the same group and equal or better quality.
-          </p>
-        </div>
-        <div className="actions">
-          <AddEquivalenceGroupButton />
-        </div>
-      </div>
-
-      {groupsWithMembers.length === 0 ? (
-        <NoItemsYet
-          entityLabel="equivalence groups"
-          description="Group swap-comparable villas so the relocation engine can move bookings between them with a same-or-better quality rank."
-          addAction={<AddEquivalenceGroupButton />}
-        />
+    <div className="work">
+      <StaysHead
+        on="/equivalence-groups"
+        title="Similar villas"
+        lead="When an owner wants the nights of a guest, we offer the guest a villa from the same group, as good or better."
+        actions={canMove && <GroupButton complexes={complexes} />}
+      />
+      {groups.length === 0 ? (
+        <WorkEmpty photo="project-aerial" title="No groups yet">
+          Put villas that can replace each other into one group. For example, all two-bedroom villas with a pool.
+        </WorkEmpty>
       ) : (
-        groupsWithMembers.map((g) => (
-          <div key={g.id} className="flex flex-col gap-4">
-            <div className="flex items-end gap-3">
-              <div className="flex-1 min-w-0">
-                <h2 className="section-title">{g.projectName ?? "global"}</h2>
-                <h2 className="serif text-[22px] m-0">{g.name}</h2>
-              </div>
-              <OwnersRowActions
-                kind="equivalence_group"
-                row={{
-                  id: g.id,
-                  displayName: g.name,
-                  values: {
-                    name: g.name,
-                    projectId: g.projectId ?? "",
-                    description: g.description ?? "",
-                  },
-                }}
-              />
-            </div>
-            <Card padding="none" overflowHidden>
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Villa</th>
-                    <th scope="col" className="num">Quality rank</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Notes</th>
-                    <th scope="col" className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {g.members.map((m) => (
-                    <tr key={m.id}>
-                      <td className="row-title">{m.villaCode ?? "—"}</td>
-                      <td className="num">{m.qualityRank}</td>
-                      <td>
-                        <HandoffBadge tone={m.villaStatus === "active" ? "ok" : "soft"}>
-                          {humanize(m.villaStatus) ?? "—"}
-                        </HandoffBadge>
-                      </td>
-                      <td className="text-ink-3 text-xs">{m.notes ?? "—"}</td>
-                      <td className="text-right">
-                        {m.status === "archived" ? (
-                          <span className="text-ink-3 text-xs">Removed</span>
-                        ) : (
-                          <form
-                            action={async (fd: FormData) => {
-                              "use server";
-                              await removeEquivalenceMemberAction(fd);
-                            }}
-                          >
-                            <input type="hidden" name="id" value={m.id} />
-                            <button
-                              type="submit"
-                              className="text-xs text-danger hover:underline"
-                            >
-                              Remove
-                            </button>
-                          </form>
-                        )}
-                      </td>
-                    </tr>
+        groups.map((g) => {
+          const ranks = [...new Set(g.members.map((m) => m.qualityRank))].sort((a, b) => a - b);
+          const levels: Level[] = ranks.map((rank) => ({ rank, names: g.members.filter((m) => m.qualityRank === rank).map((m) => nameOf(m.villaId, m.villaCode)) }));
+          const others = places.filter((p) => !g.members.some((m) => m.villaId === p.id));
+          return (
+            <WorkCard
+              key={g.id}
+              title={g.name}
+              count={g.members.length}
+              note={g.description ?? g.projectName ?? undefined}
+              aside={
+                canMove && (
+                  <span className="acts">
+                    {others.length > 0 && <MemberButton groupId={g.id} villas={others} levels={levels} />}
+                    <GroupButton complexes={complexes} group={g} />
+                    <RemoveGroupButton id={g.id} name={g.name} />
+                  </span>
+                )
+              }
+            >
+              {g.members.length === 0 ? (
+                <p className="case-none">Add at least two villas, so that there is somewhere to move a guest.</p>
+              ) : (
+                <ol className="levels">
+                  {ranks.map((rank, i) => (
+                    <li key={rank}>
+                      <h3>{ranks.length === 1 ? "All of one level" : i === 0 ? "The best" : i === ranks.length - 1 ? "Simpler" : "In between"}</h3>
+                      <ul className="stays swaps">
+                        {g.members
+                          .filter((m) => m.qualityRank === rank)
+                          .map((m) => {
+                            const name = nameOf(m.villaId, m.villaCode);
+                            return (
+                              <li key={m.id}>
+                                <VillaThumb url={photos[m.villaId]} code={m.villaCode} />
+                                <div className="who">
+                                  <b>{name}</b>
+                                  <small>{m.notes ?? m.villaCode}</small>
+                                </div>
+                                {canMove && (
+                                  <span className="acts">
+                                    {g.members.length > 1 && <MemberButton groupId={g.id} villas={[]} levels={levels} member={{ villaId: m.villaId, name, rank, notes: m.notes }} />}
+                                    <RemoveMemberButton id={m.id} name={name} />
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                      </ul>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </Card>
-            <AddEquivalenceMemberForm
-              groupId={g.id}
-              villas={allVillas
-                .filter((v) => !g.members.some((m) => m.villaId === v.id))
-                .map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-            />
-          </div>
-        ))
+                </ol>
+              )}
+            </WorkCard>
+          );
+        })
       )}
+      {single && <p className="case-none">A group with one villa does nothing: there is nowhere to move a guest.</p>}
     </div>
   );
 }

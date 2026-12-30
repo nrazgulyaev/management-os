@@ -8,7 +8,7 @@ import {
   villaEquivalenceGroupMembers,
 } from "@/lib/db/schema/owner-stays";
 import { villas } from "@/lib/db/schema/projects";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 import { findVillaConflicts, withVillaLock } from "@/features/availability/occupancy";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -116,6 +116,36 @@ export async function listRelocationCandidates(
     appliedAt: r.c.appliedAt?.toISOString() ?? null,
     createdAt: r.c.createdAt.toISOString(),
   }));
+}
+
+export interface GuestInTheWay {
+  id: string;
+  code: string | null;
+  guestName: string | null;
+  checkIn: string;
+  checkOut: string;
+}
+
+/** Guests booked on the nights of this request right now. For the team only. */
+export async function listGuestsInTheWay(ownerStayRequestId: string): Promise<GuestInTheWay[]> {
+  const db = getDb();
+  if (!db) return [];
+  const organizationId = await requireOrgId();
+  const [req] = await db
+    .select()
+    .from(ownerStayRequests)
+    .where(and(eq(ownerStayRequests.id, ownerStayRequestId), eq(ownerStayRequests.organizationId, organizationId)))
+    .limit(1);
+  if (!req) return [];
+  const taken = await findVillaConflicts(db, { villaId: req.villaId, from: req.requestedStart, to: req.requestedEnd, exclude: { ownerStayId: req.id } });
+  const ids = taken.flatMap((c) => (c.source === "booking" && c.sourceId ? [c.sourceId] : []));
+  if (ids.length === 0) return [];
+  return db
+    .select({ id: bookings.id, code: bookings.bookingCode, guestName: guests.fullName, checkIn: bookings.checkIn, checkOut: bookings.checkOut })
+    .from(bookings)
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
+    .where(and(inArray(bookings.id, ids), eq(bookings.organizationId, organizationId)))
+    .orderBy(asc(bookings.checkIn));
 }
 
 /**

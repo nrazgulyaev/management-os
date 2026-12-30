@@ -87,6 +87,7 @@
 @import "../styles/theme-owners.css";
 @import "../styles/theme-insights.css";
 @import "../styles/theme-guides.css";
+@import "../styles/theme-stays.css";
 @import "../styles/theme-service-charge.css";
 /* Pace of buttons, tabs and menus. Must stay LAST. */
 @import "../styles/soft-motion.css";

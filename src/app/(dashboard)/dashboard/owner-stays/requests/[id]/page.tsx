@@ -1,258 +1,220 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getOwnerStayRequestByIdForOrg } from "@/features/owner-stays/services";
-import { listRelocationCandidates } from "@/features/owner-stays/relocation";
-import { OwnerStayDecisionBar } from "@/components/owner-stays/decision-bar";
-import { OwnerStayLifecycleBar } from "@/components/owner-stays/lifecycle-bar";
-import { RelocationCandidateRow } from "@/components/owner-stays/relocation-candidate-row";
+import { StateDot, VillaThumb, WorkCard } from "@/components/dashboard/work-page";
+import { ApproveButton, CancelButton, DeclineButton, FindVillaButton, FinishButton, MoveGuestButton, NotThisVillaButton, TakeBackButton, ToFinanceButton } from "@/components/owner-stays/stay-buttons";
+import { WAITING, financeState, nightsWord, peopleWord, stateOf } from "@/components/owner-stays/words";
+import { listGuestsInTheWay, listRelocationCandidates } from "@/features/owner-stays/relocation";
+import { getApplicableOwnerStayPolicy, getOwnerStayRequestByIdForOrg } from "@/features/owner-stays/services";
+import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { baliDate, nightsBetween, stayDay, stayMoment } from "@/lib/stay-dates";
+import { HOME, loadVillas } from "../../_parts";
 
-export const metadata = { title: "Owner stay request" };
+export const metadata = { title: "Owner stay" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  requested: "info",
-  availability_check: "info",
-  requires_relocation: "warn",
-  pending_admin_approval: "warn",
-  approved: "ok",
-  rejected: "danger",
-  cancelled: "soft",
-  completed: "soft",
-};
-
-const FINANCE_STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  pending: "info",
-  bridged: "ok",
-  skipped_no_charge: "soft",
-  skipped_locked_period: "warn",
-  failed: "danger",
-  reversed: "soft",
-  not_applicable: "soft",
-};
-
-function formatMoney(minor: number, currency: string) {
-  return `${(minor / 100).toFixed(2)} ${currency}`;
-}
-
-export default async function OwnerStayRequestDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function OwnerStayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const [request, candidates] = await Promise.all([
-    getOwnerStayRequestByIdForOrg(id),
+  const r = await getOwnerStayRequestByIdForOrg(id);
+  if (!r) notFound();
+  const waits = WAITING.includes(r.status);
+  const [candidates, inTheWay, policy, { photos, nameOf, canApprove, canMove }] = await Promise.all([
     listRelocationCandidates(id),
+    waits ? listGuestsInTheWay(id) : [],
+    getApplicableOwnerStayPolicy(r.villaId, r.projectId),
+    loadVillas(),
   ]);
-  if (!request) notFound();
-
-  // Build a status timeline from the columns we already track. Pure
-  // chronological list — we don't query the audit log here to keep the
-  // page lightweight.
-  const timeline = buildTimeline(request);
+  const today = baliDate();
+  // The saved word may be old: the guest can be moved or cancelled since.
+  const state = waits ? (inTheWay.length > 0 ? stateOf({ ...r, status: "requires_relocation" }, today) : stateOf({ ...r, status: "requested" }, today)) : stateOf(r, today);
+  const name = nameOf(r.villaId, r.villaCode);
+  const nights = nightsBetween(r.requestedStart, r.requestedEnd);
+  const money = (minor: number) => formatMoneyMinor(minor, r.currency);
+  const photo = photos[r.villaId];
+  const inFinance = financeState(r);
+  const agreed = r.status === "approved" || r.status === "completed";
+  const closed = r.status === "rejected" || r.status === "cancelled";
+  const toFinance = agreed && r.estimatedTotalOwnerChargeMinor > 0 && !["bridged", "skipped_no_charge", "not_applicable"].includes(r.financeBridgeStatus);
+  const canFinish = r.status === "approved" && r.requestedStart <= today;
+  const free = nights - r.billableNights;
+  const steps = [
+    { what: "The owner asked", at: r.createdAt },
+    ...(r.approvedAt ? [{ what: "Approved", at: r.approvedAt }] : []),
+    ...(r.rejectedAt ? [{ what: "Declined", at: r.rejectedAt }] : []),
+    ...(r.completedAt ? [{ what: "Finished", at: r.completedAt }] : []),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const moved = candidates.filter((c) => c.candidateStatus === "applied");
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-stays">Owner stays</Link> /{" "}
-            <Link href="/dashboard/owner-stays/requests">Requests</Link> /{" "}
-            <span>{id.slice(0, 8)}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/owners">Owners</Link>
+        <Link href={HOME}>Owner stays</Link>
+        <span>{name}</span>
+      </nav>
+      <section className="case">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <div className="glass">
+            <b>{r.villaCode}</b>
+            <span>{r.projectName}</span>
           </div>
-          <h1>Owner stay — {request.villaCode ?? "villa"}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {request.ownerName ?? "owner"} · {request.requestedStart} →{" "}
-            {request.requestedEnd}
-          </p>
         </div>
-        <div className="actions">
-          <OwnerStayDecisionBar id={request.id} status={request.status} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Status · Request</h2>
-        <Card padding="default" className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <Field label="Status">
-            <HandoffBadge tone={STATUS_TONES[request.status] ?? "soft"}>
-              {request.status.replace(/_/g, " ")}
-            </HandoffBadge>
-          </Field>
-          <Field label="Total nights" value={String(request.allowanceNightsApplied + request.billableNights)} />
-          <Field label="Allowance nights" value={String(request.allowanceNightsApplied)} />
-          <Field label="Billable nights" value={String(request.billableNights)} />
-          <Field
-            label="Estimated gross"
-            value={formatMoney(request.estimatedGrossRevenueMinor, request.currency)}
-          />
-          <Field
-            label="Management compensation"
-            value={formatMoney(
-              request.estimatedManagementCompensationMinor,
-              request.currency,
-            )}
-          />
-          <Field
-            label="Operational cost"
-            value={formatMoney(
-              request.estimatedOperationalCostMinor,
-              request.currency,
-            )}
-          />
-          <Field
-            label="Total owner charge"
-            value={formatMoney(
-              request.estimatedTotalOwnerChargeMinor,
-              request.currency,
-            )}
-          />
-          {request.purpose && (
-            <div className="md:col-span-4">
-              <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-                Purpose
-              </div>
-              <p className="text-sm text-ink-secondary mt-1">{request.purpose}</p>
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>
+                {r.ownerName ?? "The owner"} in {name}
+              </h1>
+              <p>
+                <StateDot tone={state.tone}>{state.words}</StateDot>
+                {agreed && <StateDot tone={inFinance.tone}>{inFinance.words}</StateDot>}
+              </p>
+            </div>
+            {!closed && <div className="sum">
+              <b>{r.estimatedTotalOwnerChargeMinor > 0 ? money(r.estimatedTotalOwnerChargeMinor) : "Free"}</b>
+              <span>{r.estimatedTotalOwnerChargeMinor > 0 ? "the owner pays" : "nothing to pay"}</span>
+            </div>}
+          </div>
+          <dl className="case-facts">
+            <div>
+              <dt>Dates</dt>
+              <dd>
+                {stayDay(r.requestedStart)} to {stayDay(r.requestedEnd)}
+              </dd>
+            </div>
+            <div>
+              <dt>Nights</dt>
+              <dd>{nights}</dd>
+            </div>
+            <div>
+              <dt>Who comes</dt>
+              <dd>{peopleWord(r.guestsCount) ?? "Not said"}</dd>
+            </div>
+            <div>
+              <dt>Owner</dt>
+              <dd>
+                <Link href={`/dashboard/owners/${r.ownerId}`}>{r.ownerName ?? "Open"}</Link>
+              </dd>
+            </div>
+          </dl>
+          {canApprove && (waits || canFinish || toFinance || r.financeBridgeStatus === "bridged") && (
+            <div className="acts">
+              {waits && inTheWay.length === 0 && <ApproveButton id={r.id} who={`${r.ownerName ?? "the owner"} in ${name}`} />}
+              {waits && <DeclineButton id={r.id} />}
+              {waits && <CancelButton id={r.id} />}
+              {canFinish && <FinishButton id={r.id} />}
+              {toFinance && <ToFinanceButton id={r.id} />}
+              {r.financeBridgeStatus === "bridged" && <TakeBackButton id={r.id} />}
             </div>
           )}
-          {request.adminNotes && (
-            <div className="md:col-span-4">
-              <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-                Admin notes
+        </div>
+      </section>
+
+      {(inTheWay.length > 0 || moved.length > 0) && (
+        <WorkCard
+          title={inTheWay.length > 0 ? "First move the guest" : "The guest is moved"}
+          note={inTheWay.length > 0 ? "Then you can approve the stay" : undefined}
+          aside={inTheWay.length > 0 && canMove && <FindVillaButton id={r.id} again={candidates.some((c) => c.candidateStatus === "candidate")} />}
+        >
+          {inTheWay.map((g) => {
+            const options = candidates.filter((c) => c.bookingId === g.id && ["candidate", "approved"].includes(c.candidateStatus));
+            return (
+              <div key={g.id} className="moving">
+                <p>
+                  <Link href={`/dashboard/bookings/${g.id}`}>{g.guestName ?? g.code ?? "Guest"}</Link> stays {stayDay(g.checkIn)} to {stayDay(g.checkOut)}.
+                </p>
+                {options.length === 0 ? (
+                  <p className="case-none">
+                    We look among <Link href={`${HOME}/equivalence-groups`}>similar villas</Link> that are free on all of these nights.
+                  </p>
+                ) : (
+                  <ul className="stays swaps">
+                    {options.map((c) => (
+                      <li key={c.id}>
+                        <VillaThumb url={photos[c.toVillaId]} code={c.toVillaCode} />
+                        <div className="who">
+                          <b>{nameOf(c.toVillaId, c.toVillaCode)}</b>
+                          <small>{c.reason === "upgrade" ? "A better villa" : "The same level"}</small>
+                        </div>
+                        {canMove && (
+                          <span className="acts">
+                            <MoveGuestButton id={c.id} chosen={c.candidateStatus === "approved"} to={nameOf(c.toVillaId, c.toVillaCode)} guest={g.guestName ?? "the guest"} />
+                            <NotThisVillaButton id={c.id} />
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <p className="text-sm text-ink-secondary mt-1">{request.adminNotes}</p>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Lifecycle · Complete + finance bridge</h2>
-        <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
-          Mark the stay completed after checkout, then send it to finance. Sending it twice does not create copies.
-        </p>
-        <Card padding="default" className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-          <Field label="Completed at">
-            {request.completedAt ? (
-              <span className="text-ink-secondary tabular-nums">
-                {request.completedAt.slice(0, 16).replace("T", " ")}
-              </span>
-            ) : (
-              <span className="text-ink-tertiary">not yet</span>
-            )}
-          </Field>
-          <Field label="Finance bridge">
-            <HandoffBadge tone={FINANCE_STATUS_TONES[request.financeBridgeStatus] ?? "soft"}>
-              {request.financeBridgeStatus.replace(/_/g, " ")}
-            </HandoffBadge>
-          </Field>
-          <div className="md:col-start-3 md:row-start-1 md:row-span-2 flex items-start justify-end">
-            <OwnerStayLifecycleBar
-              id={request.id}
-              status={request.status}
-              financeBridgeStatus={request.financeBridgeStatus}
-            />
-          </div>
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Timeline · {timeline.length} events</h2>
-        {timeline.length === 0 ? (
-          <p className="text-[13px] text-ink-3">No transitions recorded yet.</p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <ol className="divide-y divide-line-soft">
-              {timeline.map((e, i) => (
-                <li key={i} className="p-4 flex items-start justify-between gap-4">
-                  <div>
-                    <div className="text-sm text-ink font-medium">{e.label}</div>
-                    {e.detail && (
-                      <div className="text-xs text-ink-tertiary mt-1">{e.detail}</div>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-ink-tertiary tabular-nums shrink-0">
-                    {e.at.slice(0, 16).replace("T", " ")}
-                  </div>
+            );
+          })}
+          {moved.length > 0 && (
+            <ul className="money-lines">
+              {moved.map((c) => (
+                <li key={c.id}>
+                  <b>
+                    <Link href={`/dashboard/bookings/${c.bookingId}`}>{c.bookingCode ?? "Booking"}</Link> moved from {nameOf(c.fromVillaId, c.fromVillaCode)} to {nameOf(c.toVillaId, c.toVillaCode)}
+                  </b>
+                  <span>{c.appliedAt && stayMoment(c.appliedAt)}</span>
                 </li>
               ))}
-            </ol>
-          </Card>
-        )}
-      </div>
-
-      <div>
-        <h2 className="section-title">
-          Relocation · {candidates.length} candidate
-          {candidates.length === 1 ? "" : "s"}
-        </h2>
-        <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
-          {request.relocationRequired
-            ? "Approving the owner stay requires relocating overlapping guest bookings. Approve and apply candidates, then approve the owner stay."
-            : "No relocation needed for this request."}
-        </p>
-        {candidates.length === 0 ? (
-          <Card padding="default">
-            <p className="empty-note">
-              No candidates discovered yet.
-            </p>
-          </Card>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <ul className="divide-y divide-line-soft">
-              {candidates.map((c) => (
-                <RelocationCandidateRow key={c.id} candidate={c} />
-              ))}
             </ul>
-          </Card>
-        )}
+          )}
+        </WorkCard>
+      )}
+
+      <div className="work-pair">
+        <WorkCard title={closed ? "What it would cost" : "What the owner pays"}>
+          <ul className="money-lines">
+            {free > 0 && (
+              <li data-muted>
+                <b>{nightsWord(free)} for free</b>
+                <span>{money(0)}</span>
+              </li>
+            )}
+            {r.billableNights > 0 && (
+              <li>
+                <b>
+                  {nightsWord(r.billableNights)} over the free ones
+                  {r.estimatedGrossRevenueMinor > 0 && <small>A guest would pay {money(r.estimatedGrossRevenueMinor)}</small>}
+                </b>
+                <span>{money(r.estimatedManagementCompensationMinor)}</span>
+              </li>
+            )}
+            <li>
+              <b>
+                Cleaning and utilities
+                {policy?.operationalCostModel === "actual_costs" && <small>Charged by the real cost after the stay</small>}
+              </b>
+              <span>{policy?.operationalCostModel === "actual_costs" && r.estimatedOperationalCostMinor === 0 ? "Later" : money(r.estimatedOperationalCostMinor)}</span>
+            </li>
+            <li>
+              <b>Total</b>
+              <span>
+                <strong>{money(r.estimatedTotalOwnerChargeMinor)}</strong>
+              </span>
+            </li>
+          </ul>
+        </WorkCard>
+        <WorkCard title="What happened">
+          {r.purpose && (
+            <blockquote className="wish">{r.purpose}</blockquote>
+          )}
+          <ul className="money-lines">
+            {steps.map((s) => (
+              <li key={s.what}>
+                <b>
+                  {s.what}
+                  {s.what === "Declined" && r.adminNotes && <small>{r.adminNotes}</small>}
+                </b>
+                <span>{stayMoment(s.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
       </div>
-    </div>
-  );
-}
-
-interface TimelineEntry {
-  label: string;
-  detail?: string;
-  at: string;
-}
-
-function buildTimeline(
-  r: NonNullable<Awaited<ReturnType<typeof getOwnerStayRequestByIdForOrg>>>,
-): TimelineEntry[] {
-  const out: TimelineEntry[] = [];
-  out.push({ label: "Request submitted", at: r.createdAt });
-  if (r.approvedAt) out.push({ label: "Approved by admin", at: r.approvedAt });
-  if (r.rejectedAt) out.push({ label: "Rejected by admin", at: r.rejectedAt });
-  if (r.completedAt) out.push({ label: "Stay completed", at: r.completedAt });
-  if (r.financeBridgeStatus !== "pending") {
-    out.push({
-      label: "Finance bridge",
-      detail: r.financeBridgeStatus.replace(/_/g, " "),
-      at: r.createdAt, // we don't store a separate bridge timestamp on the request row
-    });
-  }
-  return out.sort((a, b) => a.at.localeCompare(b.at));
-}
-
-function Field({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-1">{children ?? <span>{value}</span>}</div>
     </div>
   );
 }

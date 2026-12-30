@@ -135,6 +135,9 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/villa-guides/services", destination: "/dashboard/guest-services" },
   { source: "/dashboard/villa-guides/services/finance-bridge", destination: "/dashboard/guest-services/finance-bridge" },
   { source: "/dashboard/villa-guides/services/orders", destination: "/dashboard/guest-services/orders" },
+  { source: "/dashboard/owner-stays/requests", destination: "/dashboard/owner-stays" },
+  { source: "/dashboard/owner-stays/policies/new", destination: "/dashboard/owner-stays/policies" },
+  { source: "/dashboard/owner-stays/equivalence-groups/new", destination: "/dashboard/owner-stays/equivalence-groups" },
   // Stage 10.M.3 — procurement aliased URLs from the operator spec
   { source: "/dashboard/procurement/purchase-orders", destination: "/dashboard/procurement/orders" },
   { source: "/dashboard/procurement/purchase-requests", destination: "/dashboard/procurement/requests" },

@@ -136,7 +136,7 @@ export async function askForStayAction(input: { villaId: string; from: string; t
   }
   await recordAuditEvent({ organizationId: villa.organizationId, actorUserId: auth.appUserId, action: "owner_portal.stay.ask", entityType: "owner_stay_request", entityId: id, after: { ownerId: auth.ownerId, villaId, from, to, guests } });
   await queueOwnerStayNotification(id, "owner_stay.request_received").catch(() => null);
-  await tellTeam(villa.organizationId, id, "asked", `The owner asks for ${villa.code}`, `${stayDay(from)} to ${stayDay(to)}, ${guests} ${guests === 1 ? "person" : "people"}. Open Stay requests to answer.`);
+  await tellTeam(villa.organizationId, id, "asked", `The owner asks for ${villa.code}`, `${stayDay(from)} to ${stayDay(to)}, ${guests} ${guests === 1 ? "person" : "people"}. Open Owner stays to answer.`);
   refresh();
   return { ok: true, id };
 }

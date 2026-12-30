@@ -120,10 +120,9 @@ export const dashboardNav: NavGroup[] = [
     label: "Owner stays",
     items: [
       { href: "/dashboard/owner-stays", label: "Overview", icon: Home },
-      { href: "/dashboard/owner-stays/requests", label: "Requests" },
-      { href: "/dashboard/owner-stays/policies", label: "Policies" },
-      { href: "/dashboard/owner-stays/equivalence-groups", label: "Equivalence groups" },
-      { href: "/dashboard/owner-stays/finance-bridge", label: "Finance bridge" },
+      { href: "/dashboard/owner-stays/policies", label: "Rules" },
+      { href: "/dashboard/owner-stays/equivalence-groups", label: "Similar villas" },
+      { href: "/dashboard/owner-stays/finance-bridge", label: "Charges" },
     ],
   },
   {

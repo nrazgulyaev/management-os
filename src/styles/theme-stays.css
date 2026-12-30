@@ -1,0 +1,53 @@
+/* =============================================================
+   Owners' own stays. Built on theme-work.css, theme-case.css and
+   theme-guides.css (.near, .guide-pages).
+   ============================================================= */
+
+.near.asks > li { flex-basis: 380px; }
+.asks .pic { height: 210px; place-items: end start; padding: 14px; }
+.asks > li:only-child .pic { min-height: 280px; }
+.asks .pic .desk-date { position: static; background: var(--t-paper); }
+.asks .txt { gap: 8px; }
+.asks h3 { font-size: 27px; }
+.asks h3 a:hover { color: var(--t-accent-deep); }
+.asks .pays { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.asks .pays b { font-family: var(--t-display); font-size: 23px; font-weight: 400; color: var(--t-ink); }
+.asks .pays span { color: var(--t-ink-3); }
+.near.asks footer { justify-content: flex-start; gap: 8px; margin-top: auto; padding: 12px 0 10px; }
+.near.asks footer a { text-decoration: none; }
+.near.asks footer a.btn-primary { color: #fff; }
+
+.stays.own-asks > li { grid-template-columns: 78px minmax(0, 1.1fr) minmax(0, 1.2fr) 150px 176px; }
+.stays.own-asks > li:has(> .acts) { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.2fr) 150px 160px 200px; }
+.stays.own-asks > li > *, .stays.swaps > li > *, .stays.follows > li > * { grid-area: auto; }
+.stays.own-asks .sum { font-size: 19px; text-align: right; white-space: nowrap; }
+.stays:is(.own-asks, .swaps) .acts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+
+.stays.swaps > li { grid-template-columns: 78px minmax(0, 1fr) auto; padding: 14px 0; }
+.stays.follows > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); padding: 14px 0; }
+.stays.follows .said { font-size: 15px; color: var(--t-ink-2); }
+.guide-pages .says { margin: 0; padding: 0; list-style: none; }
+.guide-pages .says li { padding: 8px 0; border-top: 1px solid var(--t-line); }
+.guide-pages .says li:first-child { border-top: 0; font-weight: 600; color: var(--t-ink); }
+
+.levels { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.levels > li { flex: 1 1 420px; min-width: 0; padding: 18px 22px 8px; border-radius: 22px; background: var(--t-canvas); }
+.levels > li > h3 { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--t-ink-2); }
+
+.moving > p { margin: 0 0 6px; font-size: 16px; color: var(--t-ink); }
+.moving > p a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.moving + .moving { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--t-line-soft); }
+.wish { margin: 0 0 14px; padding: 16px 20px; border-radius: 6px 20px 20px 20px; background: var(--t-canvas); font-size: 16px; line-height: 1.5; color: var(--t-ink); }
+
+@media (max-width: 1080px) {
+  .stays:is(.own-asks, .follows) > li, .stays.own-asks > li:has(> .acts) { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays:is(.own-asks, .follows) > li > :nth-child(n + 3) { grid-column: 2; justify-content: flex-start; justify-self: start; text-align: left; }
+  .stays.own-asks .sum:empty { display: none; }
+  .stays.own-asks .acts { margin-left: -12px; }
+}
+@media (max-width: 640px) {
+  .stays.swaps > li { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays.swaps > li > .acts { grid-column: 2; justify-content: flex-start; margin-left: -12px; }
+  .asks .txt { padding: 16px 18px 10px; }
+}
+@media (max-width: 1080px) { .stays:is(.own-asks, .follows) .when small { display: block; } }
