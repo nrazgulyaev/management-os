@@ -218,6 +218,10 @@ export interface OwnerCrmRow extends OwnerListItem {
   tier: OwnerTier;
   /** Net payout to owner for the current calendar year, MINOR units. */
   ytdNetMinor: bigint;
+  /** Currency of ytdNetMinor: the one of the latest statement. */
+  currency: string;
+  villaIds: string[];
+  villaCodes: string[];
   riskLevel: RiskLevel;
   riskSignalCount: number;
   portalStatus: PortalStatus;
@@ -241,6 +245,9 @@ export async function listOwnersForCrm(): Promise<WithSource<OwnerCrmRow>[]> {
         ...o,
         tier: deriveTier({ villaCount, projectedArrUsd: 0 }),
         ytdNetMinor: 0n,
+        currency: "IDR",
+        villaIds: [],
+        villaCodes: [],
         riskLevel: "ok" as RiskLevel,
         riskSignalCount: 0,
         portalStatus: "not-invited" as PortalStatus,
@@ -282,8 +289,9 @@ export async function listOwnersForCrm(): Promise<WithSource<OwnerCrmRow>[]> {
       const statements = await listOwnerStatements({ ownerId: o.id }).catch(
         () => [],
       );
+      const currency = statements[0]?.currency ?? "IDR";
       const ytdNetMinor = statements
-        .filter((s) => s.periodStart >= yearStart)
+        .filter((s) => s.periodStart >= yearStart && s.status !== "voided" && s.currency === currency)
         .reduce((acc, s) => acc + s.netPayoutMinor, 0n);
       const lastContact = statements[0]?.issuedAt
         ? statements[0].issuedAt.slice(0, 10)
@@ -299,6 +307,9 @@ export async function listOwnersForCrm(): Promise<WithSource<OwnerCrmRow>[]> {
         ...o,
         tier: deriveTier({ villaCount, projectedArrUsd: 0 }),
         ytdNetMinor,
+        currency,
+        villaIds,
+        villaCodes: [...new Set(allShares.filter((s) => s.ownerId === o.id && s.villaCode).map((s) => s.villaCode as string))],
         riskLevel: risk?.level ?? "ok",
         riskSignalCount: risk?.signals.length ?? 0,
         portalStatus: grantByOwner.get(o.id) ?? "not-invited",
