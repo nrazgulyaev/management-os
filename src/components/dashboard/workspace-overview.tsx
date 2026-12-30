@@ -26,7 +26,8 @@ function ago(iso: string): string {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
-export function AgentActivityCard({ activity }: { activity: AgentActivitySummary }) {
+export async function AgentActivityCard({ activity }: { activity: AgentActivitySummary }) {
+  const opens = await pageOpener();
   const cost = Number(activity.costMinorUsd) / 100;
   return (
     <section className="soft-card">
@@ -35,7 +36,7 @@ export function AgentActivityCard({ activity }: { activity: AgentActivitySummary
           <h2>AI assistants</h2>
           <p>Last 24 hours{cost > 0 ? `, $${cost.toFixed(2)} spent` : ""}</p>
         </div>
-        <Link href="/dashboard/ai">Open</Link>
+        {opens("/dashboard/ai") && <Link href="/dashboard/ai">Open</Link>}
       </div>
       {activity.rows.length === 0 ? (
         <p className="soft-none">Nothing has run in the last 24 hours.</p>
