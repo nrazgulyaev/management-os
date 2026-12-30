@@ -17,8 +17,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { PencilLine, Mail } from "lucide-react";
 import { InsightCard, type OwnerInsight } from "@/components/owners/insight-card";
 import { EditCommissionModal } from "@/components/owners/edit-commission-modal";
 import { InvitePortalModal } from "@/components/owners/invite-portal-modal";
@@ -36,6 +34,8 @@ export interface OwnerActionContext {
   /** Display-only current commission %, derived from the lead share. */
   commissionPct: number;
   canManage: boolean;
+  /** Someone can already open the cabinet: the invitation is no longer the main step. */
+  hasCabinet: boolean;
 }
 
 type InviteOutcome =
@@ -56,28 +56,21 @@ export function OwnerHeaderActions({ ctx }: { ctx: OwnerActionContext }) {
 
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() => setEditOpen(true)}
-        disabled={pending}
-      >
-        <PencilLine className="w-3.5 h-3.5" strokeWidth={1.75} />
-        Edit commission
-      </Button>
-      <Button
-        variant="secondary"
-        size="sm"
+      <button
+        type="button"
+        className={ctx.hasCabinet ? "btn btn-sm" : "btn btn-sm btn-accent"}
         onClick={() => {
           setInviteOutcome(null);
           setInviteOpen(true);
         }}
         disabled={pending || !ctx.ownerEmail}
-        title={ctx.ownerEmail ? undefined : "Add an email before inviting to the portal"}
+        title={ctx.ownerEmail ? undefined : "Add an email first"}
       >
-        <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
-        Invite to portal
-      </Button>
+        {ctx.hasCabinet ? "Invite one more person" : "Invite to the cabinet"}
+      </button>
+      <button type="button" className="btn btn-sm" onClick={() => setEditOpen(true)} disabled={pending}>
+        Change commission
+      </button>
 
       <EditCommissionModal
         open={editOpen}
@@ -133,35 +126,15 @@ export function OwnerHeaderActions({ ctx }: { ctx: OwnerActionContext }) {
       />
 
       {inviteOutcome && (
-        <div
-          role="status"
-          style={{
-            flexBasis: "100%",
-            marginTop: 8,
-            fontSize: 12,
-            padding: "8px 12px",
-            borderRadius: 8,
-            border: "1px solid var(--line-soft)",
-            background: "var(--surface)",
-            color:
-              inviteOutcome.kind === "error" ? "var(--danger)" : "var(--ink-2)",
-          }}
-        >
+        <div role="status" className="act-said" data-tone={inviteOutcome.kind === "error" ? "danger" : undefined}>
           {inviteOutcome.kind === "error" && <span>{inviteOutcome.message}</span>}
           {inviteOutcome.kind === "sent" && (
             <span>Invitation sent to {inviteOutcome.email}.</span>
           )}
           {inviteOutcome.kind === "dry_run" && (
             <>
-              <div>
-                Invite created for {inviteOutcome.email} — the email was not sent (test mode). Share this link:
-              </div>
-              <code
-                className="mono"
-                style={{ fontSize: 11, wordBreak: "break-all", color: "var(--ink-2)" }}
-              >
-                {inviteOutcome.acceptUrl}
-              </code>
+              The invitation for {inviteOutcome.email} is ready, but the email was not sent. Send this link yourself:{" "}
+              <code>{inviteOutcome.acceptUrl}</code>
             </>
           )}
         </div>

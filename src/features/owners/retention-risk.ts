@@ -59,18 +59,18 @@ export function computeRetentionRisk(input: RetentionSignals): RetentionRiskResu
 
   // 1. Payout drift
   if (input.payoutDriftPct <= -20) {
-    signals.push({ kind: "payout_drift", level: "flag", reason: `Payout ${input.payoutDriftPct}% vs 3-mo avg` });
+    signals.push({ kind: "payout_drift", level: "flag", reason: `The last month brought ${Math.abs(input.payoutDriftPct)}% less than the three before it on average` });
   } else if (input.payoutDriftPct <= -10) {
-    signals.push({ kind: "payout_drift", level: "watch", reason: `Payout ${input.payoutDriftPct}% vs 3-mo avg` });
+    signals.push({ kind: "payout_drift", level: "watch", reason: `The last month brought ${Math.abs(input.payoutDriftPct)}% less than the three before it on average` });
   }
 
   // 2. Occupancy regression (excludes Q1)
   const inQ1 = input.monthIndex >= 1 && input.monthIndex <= 3;
   if (!inQ1) {
     if (input.occupancyYoyPct <= -25) {
-      signals.push({ kind: "occupancy_regression", level: "flag", reason: `Occupancy ${input.occupancyYoyPct}% YoY` });
+      signals.push({ kind: "occupancy_regression", level: "flag", reason: `${Math.abs(input.occupancyYoyPct)}% fewer booked nights than a year ago` });
     } else if (input.occupancyYoyPct <= -15) {
-      signals.push({ kind: "occupancy_regression", level: "watch", reason: `Occupancy ${input.occupancyYoyPct}% YoY` });
+      signals.push({ kind: "occupancy_regression", level: "watch", reason: `${Math.abs(input.occupancyYoyPct)}% fewer booked nights than a year ago` });
     }
   }
 
@@ -79,13 +79,13 @@ export function computeRetentionRisk(input: RetentionSignals): RetentionRiskResu
     signals.push({
       kind: "portal_disengagement",
       level: "flag",
-      reason: `${input.daysSincePortalSignIn}d offline + unread anomaly`,
+      reason: `Has not opened the cabinet for ${input.daysSincePortalSignIn} days, and there is something to check in a statement`,
     });
   } else if (input.daysSincePortalSignIn > 30) {
     signals.push({
       kind: "portal_disengagement",
       level: "watch",
-      reason: `${input.daysSincePortalSignIn}d since last sign-in`,
+      reason: `Has not opened the cabinet for ${input.daysSincePortalSignIn} days`,
     });
   }
 
@@ -94,7 +94,7 @@ export function computeRetentionRisk(input: RetentionSignals): RetentionRiskResu
     signals.push({
       kind: "statement_dispute",
       level: "flag",
-      reason: `${input.statementRevisions3mo} statement revisions in 3mo`,
+      reason: `${input.statementRevisions3mo} disputed or corrected statements in three months`,
     });
   }
 
@@ -103,10 +103,24 @@ export function computeRetentionRisk(input: RetentionSignals): RetentionRiskResu
     signals.push({
       kind: "maintenance_escalation",
       level: "watch",
-      reason: `${input.openMaintenanceTickets} tickets open >14d`,
+      reason: `${input.openMaintenanceTickets} repairs open for more than two weeks`,
     });
   }
 
   const level = signals.reduce<RiskLevel>((acc, s) => worse(acc, s.level), "ok");
   return { level, signals };
+}
+
+/**
+ * The latest month against the average of the three before it, in percent.
+ * An owner with two villas has two statements a month, so whole months are
+ * compared: villa against villa would look like a sudden drop.
+ */
+export function monthlyDriftPct(statements: { periodStart: string; netPayoutMinor: bigint }[]): number {
+  const byMonth = new Map<string, number>();
+  for (const s of statements) byMonth.set(s.periodStart, (byMonth.get(s.periodStart) ?? 0) + Number(s.netPayoutMinor));
+  const nets = [...byMonth].sort(([a], [b]) => b.localeCompare(a)).map(([, net]) => net);
+  if (nets.length < 4) return 0;
+  const before = (nets[1]! + nets[2]! + nets[3]!) / 3;
+  return before > 0 ? Math.round(((nets[0]! - before) / before) * 100) : 0;
 }

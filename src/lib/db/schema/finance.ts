@@ -167,6 +167,8 @@ export const expenseLines = pgTable(
     // Migration 0290: a cost shared by the villas of a rental pool (schema/villa-pools.ts).
     // Set exactly when allocation_scope is rental_pool; such a line has no villa_id.
     villaPoolId: uuid("villa_pool_id"),
+    // Migration 0295: the purchase this cost comes from. The FK lives in SQL.
+    purchaseOrderId: uuid("purchase_order_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

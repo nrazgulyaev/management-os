@@ -192,3 +192,4 @@ export * from "./booking-trips";
 export * from "./owner-taxes";
 export * from "./service-charge";
 export * from "./villa-pools";
+export * from "./cleaning";

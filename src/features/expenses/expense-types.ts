@@ -20,6 +20,7 @@ export const EXPENSE_TYPES: Record<string, string> = {
   renovation: "Renovation",
   linen_replacement: "New linen",
   towel_replacement: "New towels",
+  equipment: "Equipment",
   staff_allocation: "Staff",
   security: "Security",
   software: "Software",

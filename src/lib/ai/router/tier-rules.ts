@@ -44,6 +44,8 @@ export const AGENT_TIER_MAP: Record<string, AgentTier> = {
   operations_copilot: 2,
   pricing_assistant: 2,
   photo_analyst: 2,
+  cleaning_photo_check: 2,
+  cleaning_notes: 1,
   ai_memory_aggregator: 2,
   content_publish_scheduler: 2,
   whatsapp_inbound_processor: 2,

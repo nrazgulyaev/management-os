@@ -15,27 +15,24 @@ export function ReceiveLineForm({
   outstanding,
   unit,
   locations,
+  toVillas,
 }: {
   poId: string;
   lineId: string;
   outstanding: number;
   unit: string;
   locations: Option[];
+  /** The line was bought for named villas, so it can go straight there. */
+  toVillas: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [qty, setQty] = useState(String(outstanding));
-  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
+  const [locationId, setLocationId] = useState("");
 
   if (outstanding <= 0) {
     return <StateDot tone="ok">All here</StateDot>;
   }
-  if (locations.length === 0) {
-    return (
-      <small>Add a storage place first.</small>
-    );
-  }
-
   const submit = () => {
     setError(null);
     startTransition(async () => {
@@ -66,6 +63,7 @@ export function ReceiveLineForm({
         aria-label="Where it goes"
         className="select"
       >
+        <option value="">{toVillas ? "To the villas" : "To the store"}</option>
         {locations.map((l) => (
           <option key={l.id} value={l.id}>{l.label}</option>
         ))}

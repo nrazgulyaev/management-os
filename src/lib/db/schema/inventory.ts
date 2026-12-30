@@ -7,6 +7,8 @@ import {
   bigint,
   numeric,
   date,
+  jsonb,
+  smallint,
   index,
   uniqueIndex,
   type AnyPgColumn,
@@ -302,6 +304,11 @@ export const taskMaterialUsage = pgTable(
   ],
 );
 
+/** How many of a line go to which villa. */
+export type VillaSplit = { villaId: string; quantity: number }[];
+/** Who bears the cost of a purchase; "store" = nobody yet, billed when used. */
+export type PurchasePays = "owner" | "shared" | "company" | "store";
+
 export const purchaseRequests = pgTable(
   "purchase_requests",
   {
@@ -322,6 +329,9 @@ export const purchaseRequests = pgTable(
     requiredBy: date("required_by"),
     totalEstimatedMinor: bigint("total_estimated_minor", { mode: "bigint" }),
     currency: text("currency"),
+    pays: text("pays").$type<PurchasePays>(),
+    decidedBy: uuid("decided_by").references(() => appUsers.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -350,6 +360,7 @@ export const purchaseRequestLines = pgTable(
     unit: text("unit").notNull().default("pcs"),
     estimatedUnitCostMinor: bigint("estimated_unit_cost_minor", { mode: "bigint" }),
     currency: text("currency"),
+    villaSplit: jsonb("villa_split").$type<VillaSplit>(),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -380,6 +391,17 @@ export const purchaseOrders = pgTable(
     currency: text("currency"),
     totalMinor: bigint("total_minor", { mode: "bigint" }),
     notes: text("notes"),
+    pays: text("pays").$type<PurchasePays>(),
+    /** What was approved for these lines; ordering for more needs a new yes. */
+    approvedMinor: bigint("approved_minor", { mode: "bigint" }),
+    approvedBy: uuid("approved_by").references(() => appUsers.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    paidOn: date("paid_on"),
+    paidMinor: bigint("paid_minor", { mode: "bigint" }),
+    paidBy: uuid("paid_by").references(() => appUsers.id, { onDelete: "set null" }),
+    payMethod: text("pay_method"),
+    receiptPath: text("receipt_path"),
+    receiptName: text("receipt_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -409,6 +431,7 @@ export const purchaseOrderLines = pgTable(
     unit: text("unit").notNull().default("pcs"),
     unitCostMinor: bigint("unit_cost_minor", { mode: "bigint" }),
     currency: text("currency"),
+    villaSplit: jsonb("villa_split").$type<VillaSplit>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -471,6 +494,40 @@ export const inventoryCountLines = pgTable(
     index("inv_count_lines_org_idx").on(t.organizationId),
   ],
 );
+
+/** What every villa must have (migration 0295). */
+export const villaEquipment = pgTable("villa_equipment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => inventoryItems.id, { onDelete: "cascade" }),
+  per: text("per").$type<"villa" | "bedroom" | "bathroom" | "guest">().notNull(),
+  quantity: numeric("quantity").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("villa_equipment_organization_id_item_id_key").on(t.organizationId, t.itemId)]);
+
+/** What suppliers ask for an item; the newest price of a supplier counts. */
+export const supplierPrices = pgTable("supplier_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => inventoryItems.id, { onDelete: "cascade" }),
+  priceMinor: bigint("price_minor", { mode: "bigint" }).notNull(),
+  currency: text("currency").notNull(),
+  deliveryDays: smallint("delivery_days"),
+  note: text("note"),
+  createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("supplier_prices_item_idx").on(t.organizationId, t.itemId, t.supplierId, t.createdAt)]);
+
+/** Purchases above this sum need a yes from somebody other than the buyer. */
+export const purchaseLimits = pgTable("purchase_limits", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  currency: text("currency").notNull(),
+  updatedBy: uuid("updated_by").references(() => appUsers.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type Supplier = typeof suppliers.$inferSelect;
 export type InventoryLocation = typeof inventoryLocations.$inferSelect;

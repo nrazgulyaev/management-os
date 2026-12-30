@@ -73,12 +73,12 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
   } else if (s.status === "draft" || s.status === "issued") {
     rows.push({ id: "statement_status", label: "Statement approved", status: "blocked", enforced: true,
       detail: s.status === "draft"
-        ? "Still a draft. The lifecycle is draft → issued → approved → paid, so it must be issued, then approved."
+        ? "Still a draft. Issue it first, then approve it."
         : "Issued but not approved yet. It must be approved before it can be marked paid.",
       fix: { label: "Open statement actions", href: stmtHref } });
   } else {
     rows.push({ id: "statement_status", label: "Statement approved", status: "ok", enforced: true,
-      detail: s.status === "paid" ? "Statement is marked paid." : "Approved — it can be marked paid once the money has moved." });
+      detail: s.status === "paid" ? "Statement is marked paid." : "Approved. It can be marked paid once the money has moved." });
   }
 
   // 2. Owner dispute
@@ -104,11 +104,11 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
   const live = lines.filter((l) => l.status !== "cancelled");
   if (lines.length === 0) {
     rows.push({ id: "line_exists", label: "Payout line created", status: "blocked", enforced: false,
-      detail: "No payout line is linked to this statement. Statements do not pay themselves — create a payout line (and batch it) to schedule the transfer.",
+      detail: "No payout is planned for this statement. Create one on the Payouts page to plan the transfer.",
       fix: { label: "Go to payouts", href: PAYOUTS } });
   } else if (live.length === 0) {
     rows.push({ id: "line_exists", label: "Payout line created", status: "blocked", enforced: true,
-      detail: "All linked payout lines are cancelled. Reopen one (cancelled → pending) or create a new line.",
+      detail: "All linked payout lines are cancelled. Reopen one or create a new line.",
       fix: { label: "Go to payouts", href: PAYOUTS } });
   } else {
     rows.push({ id: "line_exists", label: "Payout line created", status: "ok", enforced: false,
@@ -122,10 +122,10 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
         detail: "Pending. A payout line must be approved before it can be marked paid.", fix: { label: "Approve in payouts", href: PAYOUTS } });
     } else if (l.status === "failed") {
       rows.push({ id: `line_${l.id}_status`, label: `${tag} not failed`, status: "blocked", enforced: true,
-        detail: "The transfer failed. Fix the cause, then re-approve (failed → approved) or reopen it.", fix: { label: "Fix in payouts", href: PAYOUTS } });
+        detail: "The transfer failed. Fix the cause, then approve it again or reopen it.", fix: { label: "Fix in payouts", href: PAYOUTS } });
     } else if (l.status === "approved") {
       rows.push({ id: `line_${l.id}_status`, label: `${tag} approved`, status: "ok", enforced: true,
-        detail: "Approved — ready to mark paid once the transfer is made." });
+        detail: "Approved, ready to mark paid once the transfer is made." });
     } else {
       rows.push({ id: `line_${l.id}_status`, label: `${tag} paid`, status: "ok", enforced: true, detail: "Paid." });
     }
@@ -141,16 +141,16 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
           rows.push({ id: `line_${l.id}_batch`, label: `${tag} batch`, status: "check", enforced: false, detail: "Batch could not be loaded." });
         } else if (b.status === "cancelled") {
           rows.push({ id: `line_${l.id}_batch`, label: `Batch ${b.code} active`, status: "blocked", enforced: true,
-            detail: "The batch is cancelled (terminal). Move the line to another batch or create a new one.", fix: { label: "Go to payouts", href: PAYOUTS } });
+            detail: "The batch is cancelled. Move the line to another batch or create a new one.", fix: { label: "Go to payouts", href: PAYOUTS } });
         } else if (b.status === "draft") {
           rows.push({ id: `line_${l.id}_batch`, label: `Batch ${b.code} approved`, status: "blocked", enforced: true,
-            detail: "The batch is still a draft. The batch lifecycle is draft → approved → paid.", fix: { label: "Approve the batch", href: PAYOUTS } });
+            detail: "The batch is still a draft and has to be approved first.", fix: { label: "Approve the batch", href: PAYOUTS } });
         } else if (b.status === "approved" && b.pendingLineCount > 0) {
           rows.push({ id: `line_${l.id}_batch`, label: `Batch ${b.code} can be paid`, status: "blocked", enforced: true,
             detail: `${b.pendingLineCount} line(s) in the batch are still pending approval; a batch cannot be marked paid until they are approved or cancelled.`, fix: { label: "Review batch lines", href: PAYOUTS } });
         } else {
           rows.push({ id: `line_${l.id}_batch`, label: `Batch ${b.code} approved`, status: "ok", enforced: true,
-            detail: b.status === "paid" ? "Batch is paid." : "Batch approved — mark it paid after the transfer." });
+            detail: b.status === "paid" ? "Batch is paid." : "Batch approved, mark it paid after the transfer." });
         }
         if (b && b.currency !== l.currency) {
           rows.push({ id: `line_${l.id}_batchccy`, label: `${tag} currency matches batch`, status: "blocked", enforced: true,
@@ -161,7 +161,7 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
       // Currency vs statement (not enforced)
       if (l.currency !== s.currency) {
         rows.push({ id: `line_${l.id}_stmtccy`, label: `${tag} currency matches statement`, status: "check", enforced: false,
-          detail: `Line is ${l.currency}, statement is ${s.currency}. The app does not convert or block this — confirm the amount is intended.`, fix: { label: "Review statement", href: stmtHref } });
+          detail: `Line is ${l.currency}, statement is ${s.currency}. The app does not convert or block this, so check that the amount is right.`, fix: { label: "Review statement", href: stmtHref } });
       }
 
       // Payout method (not enforced)
@@ -204,10 +204,10 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
   let headline: string;
   if (s.status === "voided") {
     verdict = "voided";
-    headline = "This statement is voided — it will not be paid.";
+    headline = "This statement is cancelled: it will not be paid.";
   } else if (blocked === 0 && s.status === "paid" && allLinesPaid) {
     verdict = "paid";
-    headline = "Paid — the statement and its payout lines are all settled.";
+    headline = "Paid: the statement and its payout lines are all settled.";
   } else if (blocked > 0) {
     verdict = "blocked";
     headline = `${blocked} thing${blocked === 1 ? " is" : "s are"} holding this up.`;
@@ -216,7 +216,7 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
     headline = "Nothing is blocking it in the app, but a few items need a human check.";
   } else {
     verdict = "ready";
-    headline = "No blockers — it is ready to be marked paid once the transfer is made.";
+    headline = "Nothing is in the way. It is ready to be marked paid once the transfer is made.";
   }
   return { verdict, headline, rows };
 }

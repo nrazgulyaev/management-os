@@ -7,6 +7,8 @@ import { listJobOrganizationIds } from "@/features/jobs/per-org";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { applyCleaningPlan } from "./cleaning-plan";
+import { catchUpReports } from "./cleaning-report";
+import { lateLaundry } from "./linen";
 import { collectTurnoverSlaFlags } from "./turnover-sla-queries";
 import { slaDedupeKey, type TurnoverSlaFlag } from "./turnover-sla-pure";
 
@@ -61,6 +63,12 @@ export async function runTurnoverSlaJob(_handle: JobRunHandle): Promise<JobOutco
         for (const day of [today, addDaysIso(today, 1)]) given += (await applyCleaningPlan(org, day)).given;
       } catch (err) {
         console.error(`[turnover-sla] cleaning plan of org ${org} failed:`, err);
+      }
+      try {
+        await catchUpReports(org);
+        await lateLaundry(org);
+      } catch (err) {
+        console.error(`[turnover-sla] cleaners' reports of org ${org} failed:`, err);
       }
       const r = await notifyTurnoverSlaForOrg(org);
       flagged += r.flagged;

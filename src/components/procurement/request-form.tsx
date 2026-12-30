@@ -98,7 +98,7 @@ export function PurchaseRequestForm({
         </Field>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Estimated total (minor)"><input type="number" min={0} name="totalEstimatedMinor" className={inputCls} /></Field>
-          <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} placeholder="USD" /></Field>
+          <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} defaultValue="IDR" /></Field>
         </div>
         <Field label="Description"><textarea name="description" rows={4} className={textareaCls} /></Field>
       </FormShell>
