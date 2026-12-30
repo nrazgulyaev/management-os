@@ -53,6 +53,7 @@ export const expenseLineSchema = z.object({
   ownerChargeable: formBool(true),
   /** Who carries the cost. When given, it decides the scope and who is charged. */
   bearer: z.enum(BEARER_KEYS).optional(),
+  poolId: optionalUuid,
   notes: optionalString,
   status: z.enum(["draft", "posted", "voided", "reversed"]).default("posted"),
 });

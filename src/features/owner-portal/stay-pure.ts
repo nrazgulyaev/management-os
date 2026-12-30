@@ -23,6 +23,8 @@ export interface CalendarVilla {
   used: Record<string, number>;
   /** The company may move a guest to a similar villa for the owner. */
   canMoveGuests: boolean;
+  /** The rental pool of the villa today; null when it earns on its own. */
+  pool: { name: string; others: number } | null;
 }
 
 /** How far ahead an owner can look and ask. */

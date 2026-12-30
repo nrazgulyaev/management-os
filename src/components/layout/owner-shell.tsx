@@ -13,6 +13,7 @@ const SECTIONS: PortalSection[] = [
     label: "Money",
     items: [
       { href: "/owner/statements", label: "Statements" },
+      { href: "/owner/service-charge", label: "Service charge" },
       { href: "/owner/revenue", label: "Revenue" },
       { href: "/owner/balance", label: "Balance" },
     ],

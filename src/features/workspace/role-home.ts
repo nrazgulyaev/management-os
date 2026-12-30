@@ -1,3 +1,5 @@
+import { FIELD_ONLY_ROLES } from "@/features/auth/permission-matrix";
+
 /** What each Management OS role sees first on /dashboard. Pure. */
 
 export type DeskSectionId =
@@ -54,12 +56,6 @@ const HOMES: [role: string, home: RoleHome][] = [
     sections: ["cleaning", "arrivals", "departures"],
     actions: [{ href: "/dashboard/operations/turnovers", label: "Turnover board", permission: "housekeeping.read" }, NEW_TASK],
   }],
-  ["security", {
-    photo: "villa-pool-2",
-    lead: "Who should come in and who should leave today.",
-    sections: ["arrivals", "departures"],
-    actions: [{ href: "/dashboard/security/events", label: "Security events", permission: "security.read" }],
-  }],
   ["finance_manager", {
     photo: "project-aerial",
     lead: "Money that needs a person, then the portfolio.",
@@ -97,7 +93,7 @@ const HOMES: [role: string, home: RoleHome][] = [
 ];
 
 /** Work on the phone, in the field app. */
-const FIELD_ROLES = ["housekeeper", "technician"];
+const FIELD_ROLES = [...FIELD_ONLY_ROLES, "technician"] as string[];
 
 /**
  * `"field"` for a person who only does tasks on site, null for the portfolio

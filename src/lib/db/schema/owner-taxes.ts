@@ -23,6 +23,9 @@ export const ownerTaxTerms = pgTable(
     npwpEncrypted: text("npwp_encrypted"),
     npwpLast4: text("npwp_last4"),
     taxPaidBy: text("tax_paid_by").$type<"owner" | "company">(),
+    /** Migration 0290: the owner confirmed in writing that they pay the tax themselves, and where that is kept. */
+    selfPayConfirmedOn: date("self_pay_confirmed_on"),
+    selfPayProof: text("self_pay_proof"),
     notes: text("notes"),
     confirmedByName: text("confirmed_by_name"),
     confirmedOn: date("confirmed_on"),

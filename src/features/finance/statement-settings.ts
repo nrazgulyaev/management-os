@@ -58,11 +58,13 @@ export interface StatementSettings {
   // MGMT (0183): how the management fee is computed.
   //   'off'     → suppress the fee.
   //   'ledger'  → read posted management-fee lines (today's behavior).
-  //   'formula' → mgmtPct % of gross.
+  //   'formula' → mgmtPct % of mgmtBase.
   mgmtMode: StatementMode;
   /** Percentage 0–100 used when mgmtMode === 'formula'. */
   mgmtPct: number;
   mgmtLabel: string;
+  /** What mgmtPct is taken from: all income, or income after platform fees, tax and guest costs. */
+  mgmtBase: "gross" | "net";
   /** 'ledger' = posted revenue_lines (today); 'bookings' = derive from bookings. */
   revenueSource: string;
   /** 3-letter ISO currency the statement is denominated in. */
@@ -77,8 +79,7 @@ export interface StatementSettings {
 }
 
 /**
- * The DEFAULTS (mig 0202) — identical to the monthly cron's "reproduce-cron"
- * config (statement-generator.ts reproduceCronStatementSettings): revenue from
+ * The DEFAULTS (mig 0202) of every statement, the monthly run included: revenue from
  * BOOKINGS, tax 11% / reserve 3% / management fee (the owner's commission, else
  * 20%) as FORMULAS of gross. Used both as the form fallback and as the
  * generator's behavior when an org has NO settings row, so the manual "Generate
@@ -99,6 +100,7 @@ export const STATEMENT_SETTINGS_DEFAULTS: StatementSettings = {
   mgmtMode: "formula",
   mgmtPct: 20,
   mgmtLabel: "Management fee",
+  mgmtBase: "gross",
   revenueSource: "bookings",
   statementCurrency: "IDR",
   customDeductions: [],
@@ -142,6 +144,7 @@ function rowToSettings(
     mgmtMode: normalizeMode(row.mgmtMode),
     mgmtPct: Number(row.mgmtPct),
     mgmtLabel: row.mgmtLabel,
+    mgmtBase: row.mgmtBase,
     revenueSource: normalizeRevenueSource(row.revenueSource),
     statementCurrency: row.statementCurrency,
   };

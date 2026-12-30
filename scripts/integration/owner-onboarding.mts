@@ -123,8 +123,12 @@ check("another company cannot approve", !ok(await act(() => staff.approveOwnerSt
 loginAs(A);
 const approved = await act(() => staff.approveOwnerStayRequestAction(null, fd({ id: requestId, decision: "approved" })));
 check("the manager approves", ok(approved), text(approved));
+const pool = await one(sql`insert into villa_pools (organization_id, project_id, name) values (${A.orgId}, ${pa}, 'Two bedrooms') returning id`);
+for (const v of [va, vb]) await sql`insert into villa_pool_members (organization_id, pool_id, villa_id, from_date) values (${A.orgId}, ${pool}, ${v}, '2026-01-01')`;
 const seen = (await cal.getStayCalendar(ann.ownerId)).villas[0];
 check("the calendar shows the stay once and the guest", seen.ranges.filter((r) => r.kind === "mine").length === 1 && seen.ranges.some((r) => r.kind === "guest"), JSON.stringify(seen.ranges));
+check("the calendar names the villa's pool", seen.pool?.name === "Two bedrooms" && seen.pool.others === 1, JSON.stringify(seen.pool));
+check("a villa of another company is in no pool", (await cal.getStayCalendar(eve.ownerId)).villas[0].pool === null);
 check("the calendar knows the agreed free nights", seen.freeNights === 5);
 check("a neighbour's calendar shows none of it", (await cal.getStayCalendar(ben.ownerId)).villas.every((v) => v.ranges.length === 0));
 loginAs(ann);

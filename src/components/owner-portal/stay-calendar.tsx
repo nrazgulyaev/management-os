@@ -101,7 +101,7 @@ function Schedule({ month, today, villas, villaId, onVilla }: { month: string; t
         <div key={v.id} className="own-row" data-on={v.id === villaId || undefined}>
           <button type="button" aria-pressed={v.id === villaId} onClick={() => onVilla(v.id)}>
             <b>{v.name ?? v.code}</b>
-            {v.name && <small>{v.code}</small>}
+            {(v.name || v.pool) && <small>{[v.name && v.code, v.pool && `pool ${v.pool.name}`].filter(Boolean).join(", ")}</small>}
           </button>
           <ol style={grid}>
             {v.ranges.map((r) => {
@@ -186,6 +186,11 @@ function Side({ villa, month, from, to, problem, asked, onClear, onAsked }: { vi
   return (
     <aside className="stay-side">
       <p className="k">{villa.name ? `${villa.name}, ${villa.code}` : villa.code}</p>
+      {villa.pool && !from && !asked && (
+        <p>
+          In the pool {villa.pool.name}: {villa.pool.others > 0 ? `income is shared equally with ${villa.pool.others} other ${villa.pool.others === 1 ? "villa" : "villas"}.` : "it is the only villa there so far."}
+        </p>
+      )}
       {from && to ? (
         <h2>
           {stayDay(from)} to {stayDay(to)}

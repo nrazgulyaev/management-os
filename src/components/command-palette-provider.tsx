@@ -11,10 +11,16 @@
  */
 
 import * as React from "react";
-import { CommandPalette } from "./command-palette";
+import dynamic from "next/dynamic";
+
+/** Loaded when first opened: it brings the search index and the whole page tree,
+ *  and used to ask the server for the role's sections on every page load. */
+const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette), { ssr: false });
 
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
+  const [used, setUsed] = React.useState(false);
+  if (open && !used) setUsed(true);
 
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -43,7 +49,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   return (
     <>
       {children}
-      <CommandPalette open={open} onOpenChange={setOpen} />
+      {used && <CommandPalette open={open} onOpenChange={setOpen} />}
     </>
   );
 }

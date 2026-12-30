@@ -164,6 +164,9 @@ export const expenseLines = pgTable(
     // the key that keeps the same sheet row from being entered twice.
     expenseSheetId: uuid("expense_sheet_id"),
     importKey: text("import_key"),
+    // Migration 0290: a cost shared by the villas of a rental pool (schema/villa-pools.ts).
+    // Set exactly when allocation_scope is rental_pool; such a line has no villa_id.
+    villaPoolId: uuid("villa_pool_id"),
     // Migration 0295: the purchase this cost comes from. The FK lives in SQL.
     purchaseOrderId: uuid("purchase_order_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
@@ -351,6 +354,8 @@ export const orgStatementSettings = pgTable(
     mgmtMode: text("mgmt_mode").notNull().default("formula"),
     mgmtPct: numeric("mgmt_pct", { precision: 6, scale: 3 }).notNull().default("20.000"),
     mgmtLabel: text("mgmt_label").notNull().default("Management fee"),
+    /** 0290: gross = all income; net = see feeBaseMinor in villa-pools/pure.ts. */
+    mgmtBase: text("mgmt_base").$type<"gross" | "net">().notNull().default("gross"),
     /** 'ledger' | 'bookings' — where gross revenue comes from (0183). */
     revenueSource: text("revenue_source").notNull().default("bookings"),
     statementCurrency: text("statement_currency").notNull().default("IDR"),

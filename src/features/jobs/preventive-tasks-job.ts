@@ -12,10 +12,12 @@ import {
 } from "@/lib/db/schema";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
-import { computeNextDueOn, todayYmd } from "@/features/operations/scheduling";
+import { computeNextDueOn } from "@/features/operations/scheduling";
 import { templateItemRequiresPhoto } from "@/features/operations/checklists";
 import { buildTaskCode } from "@/features/operations/codes";
 import { nextDailyCounter } from "@/features/operations/services";
+import { commonAreaTask, startCommonAreas } from "@/features/villa-care/common-areas";
+import { baliDate } from "@/lib/stay-dates";
 import type { JobOutcome, JobRunHandle } from "./runner";
 
 /**
@@ -35,7 +37,9 @@ export async function runPreventiveTasksJob(handle: JobRunHandle): Promise<JobOu
     };
   }
 
-  const today = todayYmd();
+  // The job runs at 05:00 in Bali, when the server's own date is still yesterday.
+  const today = baliDate();
+  await startCommonAreas(db, today).catch((e: unknown) => handle.event("error", `Common areas were not started: ${e instanceof Error ? e.message : "unknown error"}`));
   const due = await db
     .select()
     .from(preventiveSchedules)
@@ -84,6 +88,19 @@ export async function runPreventiveTasksJob(handle: JobRunHandle): Promise<JobOu
         organizationId = v?.organizationId ?? null;
       }
 
+      const next = computeNextDueOn({
+        frequency: s.frequency as Parameters<typeof computeNextDueOn>[0]["frequency"],
+        intervalDays: s.intervalDays,
+        from: today,
+      });
+      const common = await commonAreaTask(db, s, organizationId, today);
+      if (common === "moved") {
+        await db.update(preventiveSchedules).set({ lastGeneratedOn: today, nextDueOn: next }).where(eq(preventiveSchedules.id, s.id));
+        skipped++;
+        continue;
+      }
+      const assignedTo = common?.assignedTo ?? s.assignedTo;
+
       const [task] = await db
         .insert(operationTasks)
         .values({
@@ -96,9 +113,10 @@ export async function runPreventiveTasksJob(handle: JobRunHandle): Promise<JobOu
           taskTypeId: s.taskTypeId,
           villaId: s.villaId,
           projectId: s.projectId,
-          assignedTo: s.assignedTo,
+          ...common,
+          assignedTo,
           scheduledFor: today,
-          status: s.assignedTo ? "scheduled" : "open",
+          status: assignedTo ? "scheduled" : "open",
         })
         .returning({ id: operationTasks.id });
 
@@ -136,11 +154,6 @@ export async function runPreventiveTasksJob(handle: JobRunHandle): Promise<JobOu
         }
       }
 
-      const next = computeNextDueOn({
-        frequency: s.frequency as Parameters<typeof computeNextDueOn>[0]["frequency"],
-        intervalDays: s.intervalDays,
-        from: today,
-      });
       await db
         .update(preventiveSchedules)
         .set({ lastGeneratedOn: today, nextDueOn: next })

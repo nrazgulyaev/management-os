@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import type { AgentActivitySummary } from "@/features/dashboard/dashboard-cabinet-queries";
 import { humanize } from "@/lib/display";
+import { pageOpener } from "@/features/keystone/section-gate";
 
 /** Lower half of the overview (/dashboard). Presentational: data comes in from the page. */
 
@@ -25,7 +26,8 @@ function ago(iso: string): string {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
-export function AgentActivityCard({ activity }: { activity: AgentActivitySummary }) {
+export async function AgentActivityCard({ activity }: { activity: AgentActivitySummary }) {
+  const opens = await pageOpener();
   const cost = Number(activity.costMinorUsd) / 100;
   return (
     <section className="soft-card">
@@ -34,7 +36,7 @@ export function AgentActivityCard({ activity }: { activity: AgentActivitySummary
           <h2>AI assistants</h2>
           <p>Last 24 hours{cost > 0 ? `, $${cost.toFixed(2)} spent` : ""}</p>
         </div>
-        <Link href="/dashboard/ai">Open</Link>
+        {opens("/dashboard/ai") && <Link href="/dashboard/ai">Open</Link>}
       </div>
       {activity.rows.length === 0 ? (
         <p className="soft-none">Nothing has run in the last 24 hours.</p>
@@ -68,12 +70,13 @@ const QUICK_ACTIONS: { icon: LucideIcon; label: string; href: string }[] = [
   { icon: UserSearch, label: "Find a guest", href: "/dashboard/guests" },
 ];
 
-export function QuickActions() {
+export async function QuickActions() {
+  const opens = await pageOpener();
   return (
     <section className="act-band" style={{ "--band": "url(/os/bands/villa-pool.webp)" } as React.CSSProperties}>
       <h2>Quick <em>actions</em></h2>
       <div className="act-grid">
-        {QUICK_ACTIONS.map(({ icon: Icon, label, href }) => (
+        {QUICK_ACTIONS.filter((a) => opens(a.href)).map(({ icon: Icon, label, href }) => (
           <Link key={label} href={href}>
             <Icon width={21} height={21} strokeWidth={1.6} aria-hidden />
             <span>{label}</span>
@@ -95,7 +98,8 @@ export interface CabinetMapCounts {
   ownerStayRequestsPending: number;
 }
 
-export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
+export async function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
+  const opens = await pageOpener();
   const groups: { title: string; items: { icon: LucideIcon; name: string; href: string; note: string; value?: string | number; attn?: boolean }[] }[] = [
     {
       title: "Bookings",
@@ -140,10 +144,13 @@ export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
       ],
     },
   ];
+  const open = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => opens(i.href)) }))
+    .filter((g) => g.items.length > 0);
   return (
     <section className="soft-card cab-dir">
       <div className="soft-head"><h2>Every <em>cabinet</em></h2></div>
-      {groups.map((g) => (
+      {open.map((g) => (
         <div key={g.title} className="row">
           <h3>{g.title}</h3>
           <ul>

@@ -4,7 +4,7 @@ import { MGMT_DASHBOARD_NAV, type DashboardNavGroup } from "@/config/navigation/
 import { focusSections } from "@/config/navigation/role-sections";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getCabinetAccess } from "@/features/keystone/access";
-import { cabinetForNavHref } from "@/features/keystone/matrix";
+import { accessKeyFor } from "@/config/navigation/page-access";
 import { MobileNav } from "./mobile-nav";
 import { NavRail } from "./nav-rail";
 import { SectionTabs } from "./section-tabs";
@@ -25,8 +25,8 @@ const visibleNav = cache(async (): Promise<{ groups: DashboardNavGroup[]; focus:
   const groups = MGMT_DASHBOARD_NAV.map((g) => ({
     ...g,
     items: g.items.filter((item) => {
-      const cabinet = cabinetForNavHref(item.href);
-      return cabinet === null || canSee(cabinet);
+      const key = accessKeyFor(item.href);
+      return key === null || canSee(key);
     }),
   })).filter((g) => g.items.length > 0);
   return { groups, focus: focus && [...focus] };

@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMenuPath } from "@/components/navigation/page-arrival";
+import { openingPage } from "@/components/navigation/pending-page";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { DashboardIcon } from "./icons";
@@ -19,7 +21,8 @@ export function MobileNav({
   focus?: string[] | null;
 }) {
   const [open, setOpen] = React.useState(false);
-  const active = activeNavHref(groups, usePathname() ?? "", homeHref);
+  const pathname = usePathname() ?? "";
+  const active = activeNavHref(groups, useMenuPath(), homeHref);
   const activeTitle = groups.find((g) => g.items.some((i) => i.href === active))?.title ?? null;
   const tabs = (focus ? groups.filter((g) => focus.includes(g.title)) : groups).slice(0, 4);
 
@@ -63,7 +66,10 @@ export function MobileNav({
                     key={i.href}
                     href={i.href}
                     className={i.href === active ? "on" : undefined}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (i.href !== pathname) openingPage(i.href);
+                      setOpen(false);
+                    }}
                   >
                     {i.label}
                   </Link>

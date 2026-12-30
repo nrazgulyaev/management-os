@@ -25,20 +25,22 @@ export interface StaffRoleOption {
   adminOnly?: boolean;
 }
 
+/** The first seven make up a small villa company; the rest are for bigger teams. */
 export const MGMT_STAFF_ROLES: readonly StaffRoleOption[] = [
-  { key: "company_admin", label: "Company administrator", description: "Full access to everything in your company, including adding staff.", internalRole: "super_admin", cabinetRole: "admin", adminOnly: true },
+  { key: "company_admin", label: "Company administrator", description: "The head of the company: sees and changes everything, approves payouts, adds staff.", internalRole: "super_admin", cabinetRole: "admin", adminOnly: true },
+  { key: "operations_manager", label: "General manager", description: "Runs the villas: bookings, tasks, repairs, purchases, suppliers and platforms. Sees salaries, does not change them.", internalRole: "operations_manager", cabinetRole: null },
+  { key: "accountant", label: "Accountant", description: "Expenses, taxes, salaries and purchases. Prepares owner statements; the administrator approves them.", internalRole: "accountant", cabinetRole: null },
+  { key: "concierge", label: "Concierge / reception", description: "Check-in, check-out, guest requests, services and messages.", internalRole: "concierge", cabinetRole: null },
+  { key: "housekeeper", label: "Cleaner", description: "Phone app only: today's villas, checklists, photos.", internalRole: "housekeeper", cabinetRole: null },
+  { key: "groundskeeper", label: "Gardener and pools", description: "Phone app only: pools, gardens and common areas.", internalRole: "groundskeeper", cabinetRole: null },
+  { key: "security", label: "Guard", description: "Phone app only: who arrives and leaves today, reporting problems.", internalRole: "security", cabinetRole: null },
   { key: "director", label: "Director", description: "Sees the whole business: finance, operations, owners, reports.", internalRole: "director", cabinetRole: null },
-  { key: "operations_manager", label: "Operations manager", description: "Runs daily operations across all villas.", internalRole: "operations_manager", cabinetRole: null },
   { key: "property_manager", label: "Villa manager", description: "Manages assigned villas: guests, tasks, readiness, owners.", internalRole: "property_manager", cabinetRole: null },
   { key: "booking_manager", label: "Reservations manager", description: "Bookings, calendars and channels (Airbnb, Booking.com…).", internalRole: "booking_manager", cabinetRole: null },
   { key: "revenue_manager", label: "Revenue manager", description: "Rates, pricing and revenue reports.", internalRole: "revenue_manager", cabinetRole: null },
-  { key: "concierge", label: "Reception / guest relations", description: "Check-in, check-out, guest requests and messages.", internalRole: "concierge", cabinetRole: null },
   { key: "housekeeping_supervisor", label: "Housekeeping supervisor", description: "Plans and checks cleaning and turnovers.", internalRole: "housekeeping_supervisor", cabinetRole: null },
-  { key: "housekeeper", label: "Housekeeper", description: "Cleaning tasks in the field app.", internalRole: "housekeeper", cabinetRole: null },
-  { key: "technician", label: "Technician", description: "Maintenance and repair tasks in the field app.", internalRole: "technician", cabinetRole: null },
-  { key: "security", label: "Security", description: "Security tasks and incidents.", internalRole: "security", cabinetRole: null },
+  { key: "technician", label: "Technician", description: "Maintenance and repair tasks, equipment and meters.", internalRole: "technician", cabinetRole: null },
   { key: "finance_manager", label: "Finance manager", description: "Owner statements, payouts, expenses.", internalRole: "finance_manager", cabinetRole: null },
-  { key: "accountant", label: "Accountant", description: "Bookkeeping and tax reports.", internalRole: "accountant", cabinetRole: null },
   { key: "procurement_manager", label: "Procurement", description: "Purchasing and inventory.", internalRole: "procurement_manager", cabinetRole: null },
   { key: "sales_manager", label: "Sales manager", description: "Direct bookings and guest sales.", internalRole: "sales_manager", cabinetRole: null },
 ];

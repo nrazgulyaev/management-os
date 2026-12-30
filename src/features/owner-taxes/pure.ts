@@ -25,11 +25,14 @@ export interface OwnerTerms {
   hasNpwp: boolean | null;
   npwpLast4: string | null;
   taxPaidBy: keyof typeof TAX_PAYERS | null;
+  /** The owner's written word that they pay the tax themselves, and where it is kept. */
+  selfPayConfirmedOn: string | null;
+  selfPayProof: string | null;
   notes: string | null;
   confirmedByName: string | null;
   confirmedOn: string | null;
 }
-export const NO_TERMS: OwnerTerms = { origin: null, taxResident: null, holding: null, companyName: null, hasNpwp: null, npwpLast4: null, taxPaidBy: null, notes: null, confirmedByName: null, confirmedOn: null };
+export const NO_TERMS: OwnerTerms = { origin: null, taxResident: null, holding: null, companyName: null, hasNpwp: null, npwpLast4: null, taxPaidBy: null, selfPayConfirmedOn: null, selfPayProof: null, notes: null, confirmedByName: null, confirmedOn: null };
 
 /** What still has to be asked of the owner, in the order of the form. */
 export function missingTerms(t: OwnerTerms): string[] {
@@ -41,6 +44,7 @@ export function missingTerms(t: OwnerTerms): string[] {
   if (t.hasNpwp === null) out.push("NPWP");
   else if (t.hasNpwp && !t.npwpLast4) out.push("NPWP number");
   if (!t.taxPaidBy) out.push("who pays the tax");
+  else if (t.taxPaidBy === "owner" && !t.selfPayConfirmedOn) out.push("a written confirmation that they pay the tax");
   return out;
 }
 
@@ -55,7 +59,8 @@ export function readNpwp(raw: string): string | null {
  * law it comes from, never a rate to apply: nothing here changes a figure.
  */
 export function adviserQuestions(t: OwnerTerms): string[] {
-  const out = ["Is daily rent of this villa an accommodation service or a lease of a building? The final tax on leases (PP 34/2017) leaves out accommodation services."];
+  const out = ["Is daily rent of this villa an accommodation service or a lease of a building? The final tax on leases (PP 34/2017) leaves out accommodation services.",
+    "Does our contract make us the tenant of the villa or only its manager? An Indonesian company that rents it must hold the lease tax back itself (PP 34/2017, Article 3), even when the owner would rather pay it."];
   const abroad = t.holding === "company_abroad" || (t.origin === "foreign" && t.holding !== "local_company" && t.holding !== "foreign_owned_company" && t.taxResident !== true);
   if (abroad) out.push("What do we hold back from an owner who is not a tax resident of Indonesia (Article 26), and does a tax treaty lower it?");
   if (t.origin === "foreign" && t.holding === "personal") out.push("Does the owner's right to the villa allow renting it out in their own name?");

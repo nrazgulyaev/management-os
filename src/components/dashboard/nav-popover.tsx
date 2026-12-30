@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { useMenuPath } from "@/components/navigation/page-arrival";
 
 /** Small menu of links. Closes on Escape, on a click outside and on navigation. */
 export function NavPopover({
@@ -19,7 +19,7 @@ export function NavPopover({
   const ref = React.useRef<HTMLDivElement>(null);
   const button = React.useRef<HTMLButtonElement>(null);
   const id = React.useId();
-  const pathname = usePathname();
+  const pathname = useMenuPath();
 
   React.useEffect(() => setOpen(false), [pathname]);
 

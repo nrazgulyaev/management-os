@@ -10,6 +10,7 @@ import { occupiedRanges, villaNights, type OccupancyReason } from "@/features/av
 import { calculateAllowanceUsage, getApplicableOwnerStayPolicy } from "@/features/owner-stays/services";
 import { getOwnerOrgId } from "@/features/owner-portal/owner-context";
 import { maskedGuestLabel } from "@/features/owner-portal/guest-privacy";
+import { listVillaPools } from "@/features/villa-pools/queries";
 import { baliDate } from "@/lib/stay-dates";
 import { addDays, horizon, type CalendarRange, type CalendarVilla } from "./stay-pure";
 
@@ -45,7 +46,7 @@ export async function getStayCalendar(ownerId: string): Promise<{ today: string;
     .orderBy(villas.unitCode);
   if (homes.length === 0) return { today, villas: [] };
   const ids = homes.map((v) => v.id);
-  const [facts, names, asked, mine] = await Promise.all([
+  const [facts, names, asked, mine, pools] = await Promise.all([
     loadOccupancyFacts(db, ids, from, to),
     db
       .select({ id: bookings.id, code: bookings.bookingCode, guest: guests.fullName })
@@ -60,7 +61,9 @@ export async function getStayCalendar(ownerId: string): Promise<{ today: string;
       .select({ id: ownerStayRequests.id })
       .from(ownerStayRequests)
       .where(and(eq(ownerStayRequests.ownerId, ownerId), gte(ownerStayRequests.requestedEnd, from), notInArray(ownerStayRequests.status, WAITING))),
+    listVillaPools(organizationId, ids, today),
   ]);
+  const poolOf = new Map(pools.map((p) => [p.villaId, { name: p.poolName, others: p.villas - 1 }]));
   const guest = new Map(names.map((b) => [b.id, maskedGuestLabel(b.guest, b.code)]));
   const own = new Set(mine.map((r) => r.id));
   const year = Number(today.slice(0, 4));
@@ -96,6 +99,7 @@ export async function getStayCalendar(ownerId: string): Promise<{ today: string;
         freeNights: policy ? policy.freeNightsPerYear : null,
         used: { [year]: used[0], [year + 1]: used[1], [year + 2]: used[2] },
         canMoveGuests: Boolean(policy?.allowDisplacingGuestBookings && policy.relocationAllowed),
+        pool: poolOf.get(v.id) ?? null,
       };
     }),
   );

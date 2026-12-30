@@ -36,6 +36,9 @@ export function FieldShell({
   children,
   profile,
   demoMode = false,
+  stock = true,
+  linen = true,
+  office = true,
   lang,
 }: {
   children: React.ReactNode;
@@ -43,6 +46,11 @@ export function FieldShell({
   /** True only in the no-DB demo mode. Signed-in staff never see the
    *  "Demo" walkthrough tab. */
   demoMode?: boolean;
+  /** May the person see what is in stock, and open the back office? */
+  stock?: boolean;
+  /** Does the person count linen? */
+  linen?: boolean;
+  office?: boolean;
   lang: FieldLang;
 }) {
   const t = fieldWords(lang);
@@ -50,7 +58,7 @@ export function FieldShell({
   const pathname = usePathname();
   const navItems = demoMode
     ? fieldNav
-    : fieldNav.filter((item) => item.href !== "/field/tasks/demo");
+    : fieldNav.filter((item) => item.href !== "/field/tasks/demo" && (stock || item.href !== "/field/inventory") && (linen || item.href !== "/field/linen"));
   return (
     <div data-product="management" data-surface="field" lang={lang} className="field min-h-screen flex flex-col">
       <ServiceWorkerRegister />
@@ -64,6 +72,7 @@ export function FieldShell({
               initials={profile.initials}
               name={profile.name}
               email={profile.email}
+              office={office}
             />
           </div>
         </div>
