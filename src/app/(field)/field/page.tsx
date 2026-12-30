@@ -14,6 +14,8 @@ import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { isDbConfigured } from "@/lib/env";
 import type { WithSource } from "@/features/types";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
+import { GateList } from "@/components/field/gate-list";
+import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { baliGreeting } from "@/lib/greeting";
 
@@ -241,6 +243,7 @@ function isOpenStatus(s: string) {
 
 export default async function FieldHome() {
   const live = isDbConfigured();
+  const guard = live && (await getCurrentUserContext()).roles.includes("security");
   const lang = await readFieldLang();
   const t = fieldWords(lang);
   const liveTasks = live ? await listTasksForCurrentStaff() : [];
@@ -277,11 +280,13 @@ export default async function FieldHome() {
           <h1>{firstName ? `${greeting}, ${firstName}` : t.tasksToday}</h1>
           <p>{fieldDay(today, lang)}</p>
         </div>
-        <span className="fl-count" aria-label={`${finished.length} / ${line.length + finished.length} ${t.done}`}>
+        {!(guard && tasks.length === 0) && <span className="fl-count" aria-label={`${finished.length} / ${line.length + finished.length} ${t.done}`}>
           <b>{finished.length}</b>/{line.length + finished.length}
           <small>{t.done}</small>
-        </span>
+        </span>}
       </header>
+
+      {guard && <GateList lang={lang} />}
 
       {lead ? (
         <article className="fl-lead" style={bg(lead.villaId ? photos[lead.villaId] : undefined)}>
@@ -291,14 +296,14 @@ export default async function FieldHome() {
             <span>{isNew(lead) ? t.isNew : t.now}</span>
           </div>
           <h2>{lead.villaCode ?? fieldPhrase(lang, lead.title)}</h2>
-          {lead.villaCode && <p>{fieldPhrase(lang, lead.title)}</p>}
+          {(lead.villaCode || lead.projectName) && <p>{lead.villaCode ? fieldPhrase(lang, lead.title) : lead.projectName}</p>}
           <Hours task={lead} />
           {villa(lead.villaId) && <VillaVisit villa={villa(lead.villaId)!} lang={lang} />}
           <Link href={hrefOf(lead)} className="fl-big">
             {lead.status === "in_progress" ? t.goOn : t.open}
           </Link>
         </article>
-      ) : (
+      ) : guard ? null : (
         <p className="fl-empty">{finished.length > 0 ? t.allDone : t.noTasks}</p>
       )}
 
@@ -327,7 +332,7 @@ export default async function FieldHome() {
           <div className="fl-list">{finished.map(card)}</div>
         </section>
       )}
-      <Link href="/dashboard/operations/damage-reports/new" className="fl-report">
+      <Link href="/field/report" className="fl-report">
         <TriangleAlert aria-hidden />
         {t.report}
       </Link>
@@ -359,7 +364,7 @@ function NextCard({ task, fresh, lang, photo, today }: { task: Task; fresh: bool
       </span>
       <span className="txt">
         <b>{task.villaCode ?? fieldPhrase(lang, task.title)}</b>
-        {task.villaCode && <small>{fieldPhrase(lang, task.title)}</small>}
+        {(task.villaCode || task.projectName) && <small>{task.villaCode ? fieldPhrase(lang, task.title) : task.projectName}</small>}
       </span>
       {!done && (
         <span className="at">

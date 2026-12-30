@@ -15,8 +15,8 @@ export const SHEET_FIELDS = {
 } as const;
 export type SheetField = keyof typeof SHEET_FIELDS;
 
-/** `skip` leaves the row out; the other two need a complex to belong to. */
-export type NoVilla = "skip" | `shared:${string}` | `company:${string}`;
+/** `skip` leaves the row out; the others name the complex or the rental pool it belongs to. */
+export type NoVilla = "skip" | `pool:${string}` | `shared:${string}` | `company:${string}`;
 
 export type SheetFieldColumns = Partial<Record<SheetField, number>>;
 
@@ -176,6 +176,7 @@ export function readType(category: string, description: string): string {
 function readBearer(text: string): Bearer | null {
   const t = plain(text);
   if (!t) return null;
+  if (/rental pool|^pool$|пул/.test(t)) return "pool";
   if (/shared|bersama|all owners|общ/.test(t)) return "shared";
   if (/owner|pemilik|собственник|владел/.test(t)) return "owner";
   return /company|management|perusahaan|manajemen|\bwe\b|\bus\b|компани|(^| )мы( |$)/.test(t) ? "company" : null;
@@ -216,6 +217,7 @@ export interface SheetLine {
   type: string;
   villaId: string | null;
   projectId: string;
+  villaPoolId: string | null;
   bearer: Bearer;
   /** The row as written. Equal rows get a counter, so two real equal costs both count. */
   identity: string;
@@ -231,7 +233,13 @@ export interface SheetPlan {
   unknownVillas: string[];
 }
 
-export function planSheet(table: string[][], s: SheetSettings, villas: SheetVilla[], projectIds: string[]): SheetPlan {
+export interface SheetPools {
+  list: { id: string; projectId: string }[];
+  /** The pool a villa was in on a day. */
+  of: (villaId: string, day: string) => string | null;
+}
+
+export function planSheet(table: string[][], s: SheetSettings, villas: SheetVilla[], projectIds: string[], pools: SheetPools = { list: [], of: () => null }): SheetPlan {
   const plan: SheetPlan = { lines: [], problems: [], skipped: 0, unknownVillas: [] };
   const at = findHeader(table);
   const seen = new Map<string, number>();
@@ -265,11 +273,16 @@ export function planSheet(table: string[][], s: SheetSettings, villas: SheetVill
     }
     let bearer = readBearer(cell(row, "bearer")) ?? s.bearer;
     let projectId = villa?.projectId ?? null;
+    let villaPoolId: string | null = null;
     if (!villa) {
       if (s.noVilla === "skip") return void plan.skipped++;
-      const [who, project] = s.noVilla.split(":") as [Bearer, string];
-      projectId = projectIds.includes(project) ? project : null;
+      const [who, place] = s.noVilla.split(":") as [Bearer, string];
+      projectId = who === "pool" ? (pools.list.find((p) => p.id === place)?.projectId ?? null) : projectIds.includes(place) ? place : null;
+      if (who === "pool" && projectId) villaPoolId = place;
       bearer = who;
+    } else if (bearer === "pool") {
+      villaPoolId = pools.of(villa.id, date);
+      if (!villaPoolId) return void problem(`${villa.code} was not in a rental pool on that day`);
     }
     if (!projectId) return void problem("Choose the complex for rows without a villa");
 
@@ -279,8 +292,8 @@ export function planSheet(table: string[][], s: SheetSettings, villas: SheetVill
     seen.set(written, n);
     const type = readType(raw.type, raw.description);
     plan.lines.push({
-      rowNo, date, amountMinor, currency, type, projectId, bearer,
-      villaId: bearer === "shared" ? null : (villa?.id ?? null),
+      rowNo, date, amountMinor, currency, type, projectId, villaPoolId, bearer,
+      villaId: bearer === "shared" || bearer === "pool" ? null : (villa?.id ?? null),
       description: (raw.description || raw.type || "Expense").slice(0, 280),
       identity: n === 1 ? written : `${written}|${n}`,
     });

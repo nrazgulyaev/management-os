@@ -2,6 +2,8 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { FigureStrip, StateDot, WorkCard, type Tone } from "@/components/dashboard/work-page";
 import { humanize } from "@/lib/display";
+import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { getCabinetAccess } from "@/features/keystone/access";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getBootstrapState } from "@/features/auth/bootstrap";
 import {
@@ -89,6 +91,7 @@ const GROUPS: { title: string; links: { href: string; label: string; hint: strin
 ];
 
 export default async function SettingsPage() {
+  if (!(await getCabinetAccess()).canSee("users")) return <CabinetGate cabinet="Settings" />;
   const ctx = await getCurrentUserContext();
   const bootstrap = isDbConfigured()
     ? await getBootstrapState()

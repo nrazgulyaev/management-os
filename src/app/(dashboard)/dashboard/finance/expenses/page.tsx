@@ -8,6 +8,7 @@ import { VoidLineButton } from "@/components/finance/void-line-button";
 import { requireOrgId } from "@/features/auth/require-org";
 import { analyseExpenses } from "@/features/expenses/analysis-pure";
 import { BEARERS, expenseTypeName, type Bearer } from "@/features/expenses/expense-types";
+import { listPools } from "@/features/villa-pools/queries";
 import { listExpenses, sheetProjects, sheetVillas } from "@/features/expenses/queries";
 import { addMonths, monthName, readMonth } from "@/features/finance/month-pure";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 const PATH = "/dashboard/finance/expenses";
 const SHOWN = 25;
 /** Colours of the split bar are named after the parts of a statement. */
-const BEARER_PART: Record<Bearer, string> = { owner: "net", shared: "fee", company: "management_fee" };
+const BEARER_PART: Record<Bearer, string> = { owner: "net", pool: "expense", shared: "fee", company: "management_fee" };
 
 type Search = Partial<Record<"month" | "currency" | "kind" | "villa" | "all", string>>;
 
@@ -30,10 +31,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const thisMonth = today.slice(0, 7);
   const month = readMonth(sp.month, thisMonth);
   const organizationId = await requireOrgId();
-  const [rows, villas, projects] = await Promise.all([
+  const [rows, villas, projects, pools] = await Promise.all([
     listExpenses(organizationId, `${addMonths(month, -5)}-01`, `${addMonths(month, 1)}-01`),
     sheetVillas(organizationId),
     sheetProjects(organizationId),
+    listPools(organizationId),
   ]);
   const ofMonth = rows.filter((r) => r.date.startsWith(month));
 
@@ -75,6 +77,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       today={today}
       villas={villas.map((v) => ({ id: v.id, label: [v.code, v.name].filter(Boolean).join(" · ") }))}
       projects={projects.map((p) => ({ id: p.id, label: p.name }))}
+      pools={pools.map((p) => ({ id: p.id, label: `${p.name}, ${p.projectName}` }))}
     />
   );
 
@@ -210,7 +213,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                   <div className="who">
                     <b>{r.description}</b>
                     <small>
-                      {[expenseTypeName(r.type), r.villaCode ?? r.projectName, r.fromSheet ? "from a sheet" : r.fromPayroll ? "from payroll" : null].filter(Boolean).join(" · ")}
+                      {[expenseTypeName(r.type), r.villaCode ?? r.poolName ?? r.projectName, r.fromSheet ? "from a sheet" : r.fromPayroll ? "from payroll" : null].filter(Boolean).join(" · ")}
                     </small>
                   </div>
                   <span className="said">{BEARERS[r.bearer]}</span>

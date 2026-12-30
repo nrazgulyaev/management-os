@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useMenuPath } from "@/components/navigation/page-arrival";
+import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { NavPopover } from "./nav-popover";
 import { activeNavHref } from "./sidebar-nav-math";
@@ -10,7 +11,8 @@ import { activeNavHref } from "./sidebar-nav-math";
 /** Pages of the open section. Daily ones are tabs, the others sit in "More";
  *  when one of those is open it takes a tab so the person sees where they are. */
 export function SectionTabs({ groups, homeHref }: { groups: DashboardNavGroup[]; homeHref: string }) {
-  const active = activeNavHref(groups, usePathname() ?? "", homeHref);
+  const active = activeNavHref(groups, useMenuPath(), homeHref);
+  const ready = useHoverPrefetch();
   const ref = React.useRef<HTMLDivElement>(null);
   const group = groups.find((g) => g.items.some((i) => i.href === active));
 
@@ -29,6 +31,7 @@ export function SectionTabs({ groups, homeHref }: { groups: DashboardNavGroup[];
           <Link
             key={i.href}
             href={i.href}
+            {...ready(i.href)}
             className={i.href === active ? "on" : undefined}
             aria-current={i.href === active ? "page" : undefined}
           >
@@ -39,7 +42,7 @@ export function SectionTabs({ groups, homeHref }: { groups: DashboardNavGroup[];
       {rest.length > 0 && (
         <NavPopover label="More" buttonClassName="more">
           {rest.map((i) => (
-            <Link key={i.href} href={i.href}>
+            <Link key={i.href} href={i.href} {...ready(i.href)}>
               {i.label}
             </Link>
           ))}

@@ -89,11 +89,11 @@ test("blank rows of a file stay when asked, so row numbers match", async () => {
 });
 
 test("who pays survives being stored", () => {
-  for (const b of BEARER_KEYS) assert.equal(bearerOf(bearerColumns(b).costBearer, bearerColumns(b).ownerChargeable), b);
+  for (const b of BEARER_KEYS) assert.equal(bearerOf(bearerColumns(b).costBearer, bearerColumns(b).ownerChargeable, b === "pool"), b);
 });
 
 test("expenses are compared with the three months before, one currency at a time", () => {
-  const row = (date: string, type: string, amount: bigint, currency = "IDR"): ExpenseRow => ({ id: date + type, date, type, description: "", amountMinor: amount, currency, villaId: null, villaCode: "V-01", projectName: null, bearer: "owner", fromSheet: false, fromPayroll: false });
+  const row = (date: string, type: string, amount: bigint, currency = "IDR"): ExpenseRow => ({ id: date + type, date, type, description: "", amountMinor: amount, currency, villaId: null, villaCode: "V-01", projectName: null, poolName: null, bearer: "owner", fromSheet: false, fromPayroll: false });
   const a = analyseExpenses([row("2026-09-02", "water", 100n), row("2026-10-02", "water", 100n), row("2026-11-02", "water", 150n), row("2026-11-03", "pool", 50n), row("2026-11-03", "pool", 9999n, "USD")], "2026-11", "IDR");
   assert.equal(a.totalMinor, 200n);
   assert.equal(a.usualMinor, 100n);

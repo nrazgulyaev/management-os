@@ -11,6 +11,7 @@ import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { QuickAdd } from "@/components/dashboard/quick-add";
 import { AppMain } from "@/components/layout/app-main";
+import { pageOpener } from "@/features/keystone/section-gate";
 import { humaniseRole } from "@/lib/role-display";
 
 /** What the Add button offers, with the permission each form asks for. */
@@ -18,7 +19,7 @@ const QUICK_ADD = [
   { href: "/dashboard/bookings/new", label: "Booking", permission: "bookings.write" },
   { href: "/dashboard/operations/tasks/new", label: "Task", permission: "operations.write" },
   { href: "/dashboard/guests/new", label: "Guest", permission: "guests.write" },
-  { href: "/dashboard/finance/expenses/new", label: "Expense", permission: "finance.write" },
+  { href: "/dashboard/finance/expenses/new", label: "Expense", permission: "finance.record_expense" },
   { href: "/dashboard/procurement/requests/new", label: "Purchase request", permission: "procurement.write" },
   { href: "/dashboard/villas/new", label: "Villa", permission: "villas.write" },
   { href: "/dashboard/owners/new", label: "Owner", permission: "owners.write" },
@@ -84,6 +85,8 @@ export async function DashboardShell({
     }
   }
 
+  const opens = await pageOpener();
+
   return (
     <div
       data-product="management"
@@ -100,6 +103,7 @@ export async function DashboardShell({
           userName={userName}
           userRole={userRole}
           userInitials={userInitials}
+          settingsHref={opens("/dashboard/settings") ? undefined : "/dashboard/settings/account-security"}
           actions={
             <>
               <QuickAdd items={quickAdd} />

@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { FieldShell } from "@/components/layout/field-shell";
 import { readFieldLang } from "@/features/field/lang";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { isFieldOnly } from "@/features/auth/permission-matrix";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { enforceProductAccess } from "@/features/auth/products-access";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
 import { ServiceTemporarilyUnavailable } from "@/components/system/service-temporarily-unavailable";
@@ -49,9 +50,15 @@ export default async function FieldLayout({
   let name: string | null = null;
   let email: string | null = null;
   let demoMode = false;
+  let stock = true;
+  let linen = true;
+  let office = true;
   try {
     const ctx = await getCurrentUserContext();
     demoMode = ctx.mode === "demo";
+    stock = hasPermission(ctx, "inventory.read");
+    linen = hasPermission(ctx, "housekeeping.write");
+    office = !isFieldOnly(ctx);
     // Demo / unconfigured-DB mode stays open so the platform is browsable.
     if (ctx.mode !== "demo") {
       if (!ctx.appUser) {
@@ -76,7 +83,7 @@ export default async function FieldLayout({
   }
   const profile = { initials: initialsFrom(name, email), name, email };
   return (
-    <FieldShell profile={profile} demoMode={demoMode} lang={await readFieldLang()}>
+    <FieldShell profile={profile} demoMode={demoMode} stock={stock} linen={linen} office={office} lang={await readFieldLang()}>
       {children}
     </FieldShell>
   );

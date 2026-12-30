@@ -7,6 +7,7 @@ import {
 import { getLiveDashboardCounts } from "@/features/dashboard/live-counts";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { isFieldOnly } from "@/features/auth/permission-matrix";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ function idrM(minor: bigint): string {
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
-  if (ctx.mode !== "demo" && !ctx.isInternal) return new NextResponse("Forbidden", { status: 403 });
+  if ((ctx.mode !== "demo" && !ctx.isInternal) || isFieldOnly(ctx)) return new NextResponse("Forbidden", { status: 403 });
   const money = hasPermission(ctx, "finance.read");
   const [live, metrics, schedule, opsHealth] = await Promise.all([
     getLiveDashboardCounts().catch(() => null),

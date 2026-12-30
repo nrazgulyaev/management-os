@@ -19,10 +19,13 @@ export function FieldProfileMenu({
   initials,
   name,
   email,
+  office = true,
 }: {
   initials: string;
   name: string | null;
   email: string | null;
+  /** Phone roles have no back office to go to. */
+  office?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -69,12 +72,14 @@ export function FieldProfileMenu({
             </div>
           )}
           <div className="pt-1">
-            <Link
-              href="/dashboard/operations/tasks"
-              className="flex items-center min-h-[44px] w-full px-3 rounded-sm text-sm text-ink-secondary hover:bg-muted hover:text-ink transition-colors"
-            >
-              Full Management OS
-            </Link>
+            {office && (
+              <Link
+                href="/dashboard/operations/tasks"
+                className="flex items-center min-h-[44px] w-full px-3 rounded-sm text-sm text-ink-secondary hover:bg-muted hover:text-ink transition-colors"
+              >
+                Full Management OS
+              </Link>
+            )}
             <SignOutButton
               variant="item"
               label="Sign out"

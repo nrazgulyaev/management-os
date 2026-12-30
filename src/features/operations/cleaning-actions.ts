@@ -236,7 +236,7 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
   const [task] = await db
-    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, villaId: operationTasks.villaId, projectId: operationTasks.projectId, villa: villas.unitCode })
+    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, category: operationTasks.category, title: operationTasks.title, villaId: operationTasks.villaId, projectId: operationTasks.projectId, villa: villas.unitCode })
     .from(operationTasks)
     .leftJoin(villas, eq(villas.id, operationTasks.villaId))
     .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId)))
@@ -269,7 +269,9 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
     .returning({ id: cleaningNotes.id });
   const next = followUpOfReason(parsed.data.reason, where ? where.slice(0, -2) : null);
   if (next) await makeFollowUps(organizationId, { id: note.id, body: said, villa_id: task.villaId, project_id: task.projectId, author: me?.fullName ?? null }, [next]);
-  await tellManagers({ organizationId, taskId: task.id, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? "problem found while cleaning" : "cleaning has stopped"}`, body: `${me?.fullName ?? "The cleaner"}. ${where}${said}` });
+  const cleaning = task.category === "housekeeping";
+  const work = cleaning ? "cleaning" : task.title;
+  await tellManagers({ organizationId, taskId: task.id, href: cleaning ? undefined : `/dashboard/operations/tasks/${task.id}`, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? `problem found during ${work}` : `${work} has stopped`}`, body: `${me?.fullName ?? "Staff"}. ${where}${said}` });
   refresh();
   return { ok: true, message: "Sent." };
 }

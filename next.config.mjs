@@ -192,7 +192,16 @@ const nextConfig = {
   // HF-16 — gzip/brotli on Node responses.
   compress: true,
 
+  // `next/link` is our wrapper: no empty prefetches, instant answer to a click.
+  webpack(config) {
+    config.resolve.alias["next/link$"] = path.join(__dirname, "src/components/navigation/app-link.tsx");
+    return config;
+  },
+
   experimental: {
+    // How long the browser may show a page it loaded on hover (default is 5
+    // minutes, too long for bookings and money).
+    staleTimes: { static: 30 },
     // Two production builds in a row were killed for memory on Vercel's 16 GB
     // machine (2026-12-22). The build needs between 4 and 5 GB of JS heap, so the
     // build script caps it at 6 GB: 8 GB let garbage pile up on top of the
@@ -251,6 +260,10 @@ const nextConfig = {
     "unpdf",
     "mammoth",
     "gpt-tokenizer",
+    // 6 of the 9 MB of server code behind every page were three copies of
+    // Sentry (server, actions, SSR). Loaded from node_modules it is one copy
+    // per process, and a page's first request has 6 MB less to read.
+    "@sentry/nextjs",
   ],
 
   // Font files have content-hashed names, so browsers may keep them forever.

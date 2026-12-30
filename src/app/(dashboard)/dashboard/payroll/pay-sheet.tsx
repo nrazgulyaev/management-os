@@ -1,3 +1,4 @@
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import type { AmountKey, Slip } from "@/features/payroll/month-pure";
 import { sheetStamp, sheetTotal, type Sheet } from "@/features/payroll/sheet";
 import type { ThrReason } from "@/features/payroll/thr-pure";
@@ -41,8 +42,9 @@ function about(slip: Slip, sheet: Sheet): string {
   return [m.role, ...parts].filter(Boolean).join(", ");
 }
 
-/** Everyone in one list; a person opens into amounts that can be typed over. */
-export function PaySheet({ sheet, post, title, aside }: { sheet: Sheet; post: string; title: string; aside?: React.ReactNode }) {
+/** Everyone in one list; a person opens into amounts, which those who run payroll can type over. */
+export async function PaySheet({ sheet, post, title, aside }: { sheet: Sheet; post: string; title: string; aside?: React.ReactNode }) {
+  const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const ref: SheetRefProps = sheet.kind === "thr" ? { kind: "thr", holiday: sheet.holiday! } : { kind: "salary", month: sheet.key };
   const currency = sheet.slips[0]?.member.currency ?? "IDR";
   const posted = sheet.run !== null;
@@ -69,7 +71,7 @@ export function PaySheet({ sheet, post, title, aside }: { sheet: Sheet; post: st
                   <small>{s.costMinor === s.netMinor ? "takes home" : `takes home, costs ${money(s.costMinor, s.member.currency)}`}</small>
                 </span>
               </summary>
-              <PayEditor key={`${stamp}${s.note}${s.edited}`} sheet={ref} staffId={s.member.id} rows={rowsOf(s, sheet)} note={s.note ?? ""} changed={s.edited.length > 0 || Boolean(s.note)} thr={sheet.kind === "thr"} />
+              <PayEditor key={`${stamp}${s.note}${s.edited}`} sheet={ref} staffId={s.member.id} rows={rowsOf(s, sheet)} note={s.note ?? ""} changed={s.edited.length > 0 || Boolean(s.note)} thr={sheet.kind === "thr"} readOnly={!edits} />
             </details>
           </li>
         ))}
@@ -81,7 +83,7 @@ export function PaySheet({ sheet, post, title, aside }: { sheet: Sheet; post: st
             <b>{money(sheetTotal(sheet.slips, currency), currency)}</b>
             <small>goes to Expenses and to owner statements</small>
           </div>
-          <PostSheet sheet={ref} stamp={stamp} label={post} />
+          {edits && <PostSheet sheet={ref} stamp={stamp} label={post} />}
         </div>
       )}
     </WorkCard>

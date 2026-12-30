@@ -28,7 +28,7 @@ const SHOWN = 100;
 const NEEDED: SheetField[] = ["date", "amount"];
 const sheetUrl = (s: { sheetId: string; gid: string }) => `https://docs.google.com/spreadsheets/d/${s.sheetId}/edit#gid=${s.gid}`;
 
-export function SheetImport({ villas, projects, saved }: { villas: { id: string; label: string }[]; projects: { id: string; name: string }[]; saved: Saved[] }) {
+export function SheetImport({ villas, projects, pools, saved }: { pools: { id: string; name: string; projectName: string }[]; villas: { id: string; label: string }[]; projects: { id: string; name: string }[]; saved: Saved[] }) {
   const router = useRouter();
   const [link, setLink] = React.useState("");
   const [opened, setOpened] = React.useState<Opened | null>(null);
@@ -216,7 +216,7 @@ export function SheetImport({ villas, projects, saved }: { villas: { id: string;
           )}
           <Row label={settings.columns.bearer === undefined ? "Who pays" : "Who pays, if empty"}>
             <select value={settings.bearer} onChange={(e) => set({ bearer: e.target.value as Bearer })}>
-              {BEARER_KEYS.map((b) => (
+              {BEARER_KEYS.filter((b) => b !== "pool" || pools.length > 0).map((b) => (
                 <option key={b} value={b}>
                   {BEARERS[b]}
                 </option>
@@ -226,6 +226,11 @@ export function SheetImport({ villas, projects, saved }: { villas: { id: string;
           <Row label="Rows without a villa">
             <select value={settings.noVilla} onChange={(e) => set({ noVilla: e.target.value as NoVilla })}>
               <option value="skip">Leave out</option>
+              {pools.map((p) => (
+                <option key={p.id} value={`pool:${p.id}`}>
+                  {p.projectName}, {p.name}: the pool shares
+                </option>
+              ))}
               {projects.flatMap((p) => [
                 <option key={`c${p.id}`} value={`company:${p.id}`}>
                   {projects.length > 1 ? `${p.name}: our company pays` : "Our company pays"}

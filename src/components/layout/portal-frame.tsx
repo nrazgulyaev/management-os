@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { PageArrival, useMenuPath } from "@/components/navigation/page-arrival";
+import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
 import { ProfileMenu, type ProfileLink } from "./profile-menu";
 import { activePortalNav, type PortalSection } from "./portal-frame-math";
 
@@ -35,7 +36,8 @@ export function PortalFrame({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const pathname = usePathname() ?? "";
+  const pathname = useMenuPath();
+  const ready = useHoverPrefetch();
   const active = activePortalNav(sections, pathname);
   const tabs = active ? active.section.items.filter((i) => !i.hidden) : [];
 
@@ -49,7 +51,7 @@ export function PortalFrame({
             {sections.map((s) => {
               const on = s === active?.section;
               return (
-                <Link key={s.items[0].href} href={s.items[0].href} className={on ? "on" : undefined} aria-current={on ? "true" : undefined}>
+                <Link key={s.items[0].href} href={s.items[0].href} {...ready(s.items[0].href)} className={on ? "on" : undefined} aria-current={on ? "true" : undefined}>
                   {s.label}
                 </Link>
               );
@@ -64,14 +66,14 @@ export function PortalFrame({
             {tabs.map((t) => {
               const on = t === active?.item;
               return (
-                <Link key={t.href} href={t.href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+                <Link key={t.href} href={t.href} {...ready(t.href)} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
                   {t.label}
                 </Link>
               );
             })}
           </nav>
         )}
-        {children}
+        <PageArrival>{children}</PageArrival>
       </main>
       {footer}
     </div>

@@ -1,3 +1,4 @@
+import { pageOpener } from "@/features/keystone/section-gate";
 import { humanize, showDate } from "@/lib/display";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -637,7 +638,8 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
   );
 }
 
-function Figure({ label, value, note, href }: { label: string; value: string; note: string; href?: string }) {
+async function Figure({ label, value, note, href: to }: { label: string; value: string; note: string; href?: string }) {
+  const href = to && (await pageOpener())(to) ? to : undefined;
   const body = (
     <>
       <span className="k">{label}{href && <ArrowUpRight width={16} height={16} aria-hidden />}</span>

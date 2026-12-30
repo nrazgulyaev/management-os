@@ -49,6 +49,7 @@ const ROLE_KEYS = [
   "housekeeping_supervisor",
   "housekeeper",
   "technician",
+  "groundskeeper",
   "procurement_manager",
   "security",
   "sales_manager",

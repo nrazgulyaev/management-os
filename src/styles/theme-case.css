@@ -218,6 +218,7 @@
 .quiet-acts :is(.btn, .ui-btn):hover { background: var(--t-canvas); color: var(--t-accent-deep); }
 
 .stays.people > li { grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1.1fr) 146px 150px; }
+.stays.people > li:where(:not(:has(.quiet-acts))) { grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1.3fr) auto; }
 .stays .face { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--t-second); font-size: 16px; font-weight: 600; letter-spacing: 0.02em; color: #fff; }
 .stays > li[data-past] .face { background: var(--t-line); color: var(--t-ink-3); }
 .stays > li[data-past] .who b { color: var(--t-ink-3); }

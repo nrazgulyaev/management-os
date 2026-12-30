@@ -1,5 +1,7 @@
 "use server";
 
+import { baliDate } from "@/lib/stay-dates";
+import { commonAreaTask } from "@/features/villa-care/common-areas";
 import { filledFields } from "@/lib/forms/form-values-pure";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
@@ -998,7 +1000,7 @@ export async function generateDuePreventiveTasksAction(): Promise<
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
-  const today = todayYmd();
+  const today = baliDate();
 
   // TENANCY: preventive_schedules has no organization_id; its only org anchor
   // is villaId / projectId. Scope the due-schedule read to the caller's org
@@ -1039,6 +1041,18 @@ export async function generateDuePreventiveTasksAction(): Promise<
     const counter = await nextDailyCounter("OPS");
     const taskCode = buildTaskCode(counter);
 
+    const next = computeNextDueOn({
+      frequency: s.frequency as Parameters<typeof computeNextDueOn>[0]["frequency"],
+      intervalDays: s.intervalDays,
+      from: today,
+    });
+    const common = await commonAreaTask(db, s, organizationId, today);
+    if (common === "moved") {
+      await db.update(preventiveSchedules).set({ lastGeneratedOn: today, nextDueOn: next }).where(eq(preventiveSchedules.id, s.id));
+      continue;
+    }
+    const assignedTo = common?.assignedTo ?? s.assignedTo;
+
     const [task] = await db
       .insert(operationTasks)
       .values({
@@ -1051,21 +1065,16 @@ export async function generateDuePreventiveTasksAction(): Promise<
         taskTypeId: s.taskTypeId,
         villaId: s.villaId,
         projectId: s.projectId,
-        assignedTo: s.assignedTo,
+        ...common,
+        assignedTo,
         scheduledFor: today,
-        status: s.assignedTo ? "scheduled" : "open",
+        status: assignedTo ? "scheduled" : "open",
       })
       .returning({ id: operationTasks.id });
 
     if (s.checklistTemplateId) {
       await instantiateChecklistFromTemplate(task.id, s.checklistTemplateId);
     }
-
-    const next = computeNextDueOn({
-      frequency: s.frequency as Parameters<typeof computeNextDueOn>[0]["frequency"],
-      intervalDays: s.intervalDays,
-      from: today,
-    });
 
     await db
       .update(preventiveSchedules)
