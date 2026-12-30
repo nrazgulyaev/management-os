@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db/client";
@@ -12,6 +13,7 @@ import { orgSubscriptions } from "@/lib/db/schema/subscriptions";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { type ProductSlug } from "@/lib/products";
+import { PLATFORM_HOME, isLiveHost, linkOrigin, platformOrigin, requestHost } from "@/lib/platform-hosts";
 import {
   computeTrialEndsAt,
   TRIAL_DURATION_DAYS_DEFAULT,
@@ -31,7 +33,7 @@ import { recordAuditEvent } from "@/features/audit/services";
  *   (trial_started_at = now, trial_ends_at = now + 14 days).
  * - Creates app_users row + assigns super_admin role via the
  *   `assign_user_role` SECURITY DEFINER helper (Stage 9.0 pattern).
- * - Signs the user in (sets the session cookie).
+ * - Opens the new workspace on its platform address, signed in.
  * - Sends a welcome email via the no-op `sendEmail` stub
  *   (Stage 10.G; Stage 10.L wires Resend).
  * - Records a `signup_completed` security event.
@@ -299,39 +301,39 @@ export async function signupAction(
     /* an audit write must never fail a completed signup */
   });
 
+  // Bundle customers start in Management OS; each system has its own address.
+  const home = products.includes("mgmt") ? "management" : "development";
+
   // 6) Welcome email (no-op until 10.L wires Resend).
   await sendEmail(emailLower, welcomeEmailTemplate, {
     recipientName: data.organizationName,
     organizationName: data.organizationName,
-    dashboardUrl: `https://arconique.com${landingPathFor(products)}`,
+    dashboardUrl: `${linkOrigin(home)}${PLATFORM_HOME[home]}`,
     trialEndsOn: trialEndsAt.toISOString().slice(0, 10),
   });
 
-  // 7) Sign the user in so the session cookie is set and the user lands
-  //    straight in their workspace — no second login after signup. The
-  //    cookie is written origin-aware by getSupabaseServer (Domain
-  //    `.arconique.com` in production), so it's valid across the
-  //    management / development / subscription subdomains.
-  //
-  //    The previous version ignored the sign-in result: on any failure it
-  //    still redirected to the dashboard sessionless, and the dashboard
-  //    guard then bounced the user to /login — the "log in again after
-  //    signup" symptom. We now gate the workspace redirect on a live
-  //    session and, on failure (Supabase unconfigured, network/Supabase
-  //    error), fall back to /login?onboarded=1 — an already-handled route
-  //    that shows a "workspace ready, sign in" notice. The account is
-  //    fully provisioned at this point, so the user just signs in once.
-  const supabase = await getSupabaseServer();
-  let signedIn = false;
-  if (supabase) {
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: emailLower,
-      password: data.password,
-    });
-    signedIn = !signInError;
+  // 7) Open the workspace on its own address. The session belongs to the
+  //    platform, not to the website the form is on, so on live addresses a
+  //    one-time link carries the new account over and signs it in there. If
+  //    anything fails the account still exists: the sign-in page of the
+  //    platform says "workspace ready, sign in".
+  const landingPath = landingPathFor(products);
+  const onWebsite = isLiveHost(requestHost(await headers()));
+  let openUrl: string | null = null;
+  if (onWebsite) {
+    const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: emailLower });
+    const token = link?.properties?.hashed_token;
+    if (token) {
+      const query = new URLSearchParams({ token_hash: token, type: "magiclink", next: landingPath });
+      openUrl = `${platformOrigin(home)}/auth/confirm?${query}`;
+    }
+  } else {
+    const supabase = await getSupabaseServer();
+    const signIn = await supabase?.auth.signInWithPassword({ email: emailLower, password: data.password });
+    if (signIn && !signIn.error) openUrl = landingPath;
   }
-  if (!signedIn) {
-    redirect("/login?onboarded=1");
+  if (!openUrl) {
+    redirect(`${onWebsite ? platformOrigin(home) : ""}/login?onboarded=1`);
   }
 
   // 8) Record the signup security event — only on the success path, so a
@@ -348,11 +350,8 @@ export async function signupAction(
     },
   });
 
-  // Live session — land in the products-aware workspace (both/mgmt →
-  // /dashboard, dev-only → /development-os). redirect() signals via a
-  // thrown NEXT_REDIRECT, so it must stay at top level, never inside a
-  // try/catch that would swallow it.
-  const landingPath = landingPathFor(products);
+  // redirect() signals via a thrown NEXT_REDIRECT, so it must stay at top
+  // level, never inside a try/catch that would swallow it.
   revalidatePath(landingPath);
-  redirect(landingPath);
+  redirect(openUrl);
 }

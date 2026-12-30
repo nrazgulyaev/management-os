@@ -1,3 +1,5 @@
+import { billingPlatform, billingReturnPaths } from "@/lib/billing/return-paths-pure";
+import { linkOrigin } from "@/lib/platform-hosts";
 import "server-only";
 
 import { and, asc, eq, gte, isNull, lt, lte, or, inArray, sql } from "drizzle-orm";
@@ -56,6 +58,7 @@ export async function runTrialExpiryReminderJob(
     .select({
       id: organizations.id,
       name: organizations.name,
+      products: organizations.productsEnabled,
       trialEndsAt: organizations.trialEndsAt,
       lastReminderAt: organizations.lastTrialReminderAt,
     })
@@ -148,9 +151,6 @@ export async function runTrialExpiryReminderJob(
     }
   }
 
-  const baseUrl =
-    process.env.APP_BASE_URL?.replace(/\/$/, "") ?? "https://arconique.com";
-
   let sent = 0;
   let skipped = 0;
   let failed = 0;
@@ -168,7 +168,9 @@ export async function runTrialExpiryReminderJob(
     const daysRemaining = Math.ceil(
       (endsAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
     );
-    const upgradeUrl = `${baseUrl}/dashboard/billing/upgrade?from=trial-reminder`;
+    // Development-only companies have no access to Management OS.
+    const scope = org.products?.includes("mgmt") || !org.products?.includes("dev") ? "mgmt" : "dev";
+    const upgradeUrl = `${linkOrigin(billingPlatform(scope))}${billingReturnPaths(scope).upgrade}?from=trial-reminder`;
 
     let attemptedAtLeastOne = false;
     let allFailed = true;

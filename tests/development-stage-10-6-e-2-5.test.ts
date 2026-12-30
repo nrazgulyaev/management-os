@@ -173,7 +173,7 @@ test("10.6.E.2.5.3 — impersonation cookie name + TTL constants", () => {
 
 test("10.6.E.2.5.3 — startImpersonation sets httpOnly + sameSite=lax cookie", () => {
   const src = read(ACTIONS);
-  const body = src.match(/export async function startImpersonationAction[\s\S]{0,2500}/);
+  const body = src.match(/export async function startImpersonationAction[\s\S]{0,3400}/);
   assert.ok(body);
   assert.match(body[0], /httpOnly: true/);
   assert.match(body[0], /sameSite: "lax"/);

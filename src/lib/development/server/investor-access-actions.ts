@@ -11,7 +11,7 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "./email";
-import { authEmailLinkOrigin } from "@/lib/auth/email-link-origin";
+import { linkOrigin } from "@/lib/platform-hosts";
 // Generic one-time "set your password" link (/auth/confirm → /reset-password).
 import { buildBuyerInviteLink as buildSetPasswordLink } from "@/lib/buyer-portal/invite-pure";
 import { REPORTING_LANGUAGES } from "@/lib/development/constants/investor-constants";
@@ -53,8 +53,7 @@ import { REPORTING_LANGUAGES } from "@/lib/development/constants/investor-consta
 const RATE_LIMIT_PER_HOUR = 5;
 /** Audit templates that count toward the per-staff hourly limit. */
 const RATE_LIMITED_TEMPLATES = ["grant_access_audit", "signin_link_audit"] as const;
-const PORTAL_BASE_URL =
-  process.env.NEXT_PUBLIC_INVESTOR_PORTAL_URL ?? "https://app.arconique.com/investor-portal";
+const PORTAL_BASE_URL = `${linkOrigin("development")}/investor-portal`;
 
 const grantSchema = z.object({
   investorId: z.string().uuid(),
@@ -388,7 +387,7 @@ async function mintSetPasswordLink(email: string): Promise<string | null> {
   const generated = await admin.auth.admin.generateLink({ type: "recovery", email });
   const hashedToken = generated.data?.properties?.hashed_token;
   if (!hashedToken) return null;
-  return buildSetPasswordLink(await authEmailLinkOrigin(), hashedToken);
+  return buildSetPasswordLink(linkOrigin("development"), hashedToken);
 }
 
 const signInLinkSchema = z.object({ investorId: z.string().uuid() });

@@ -1,5 +1,6 @@
 "use server";
 
+import { landingAfterMfa } from "@/features/auth/landing";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -150,7 +151,7 @@ export async function verifyMfaChallengeAction(
   // layout gate stops bouncing the user to /login/mfa, then send them into
   // the app. redirect() throws a control-flow signal; nothing after it runs.
   await clearMfaPendingMarker();
-  redirect("/dashboard");
+  redirect(await landingAfterMfa());
 }
 
 export async function redeemRecoveryCodeAction(
@@ -207,7 +208,7 @@ export async function redeemRecoveryCodeAction(
   // clear the `mfa_pending` marker and enter the app. redirect() throws a
   // control-flow signal, so nothing after it runs.
   await clearMfaPendingMarker();
-  redirect("/dashboard");
+  redirect(await landingAfterMfa());
 }
 
 export async function disableMfaAction(

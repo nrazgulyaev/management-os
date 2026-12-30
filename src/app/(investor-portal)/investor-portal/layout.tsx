@@ -12,7 +12,7 @@ import { OrgBrandingScope } from "@/components/branding/org-branding";
  * Impersonation-only mode (no app_users_investors grants seeded).
  *   1. Not signed in → /login?next=/investor-portal
  *   2. Signed in + super_admin + impersonation cookie → proceed
- *   3. Anything else → /dashboard
+ *   3. Anything else → /no-product-access
  */
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function InvestorPortalLayout({
   const user = await getCurrentAppUser().catch(() => null);
   if (!user) redirect("/login?next=/investor-portal");
   const ctx = await getCurrentInvestorContext().catch(() => null);
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   // The investor portal belongs to Development OS companies.
   await enforcePortalProduct("investor");
   const initials = ctx.investorName

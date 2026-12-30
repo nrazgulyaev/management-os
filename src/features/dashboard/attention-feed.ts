@@ -23,7 +23,6 @@ import { listBookingConflicts } from "@/features/integrations/calendar-sync/serv
  *                    populated by the PR 3 scan cron)
  *   - owner_stay     owner-stay requests awaiting an operator decision
  *   - channel_conflict  unresolved calendar/booking conflicts (integrations)
- *   - capital_call   unpaid (issued/partial) capital calls (dev CFO)
  *
  * Fan-out is fault-isolated: a failing/empty source yields [] and never
  * breaks the feed. Each source is org-scoped via requireOrgId() (the DB role
@@ -37,8 +36,7 @@ export type AttentionSource =
   | "statement"
   | "sla_breach"
   | "owner_stay"
-  | "channel_conflict"
-  | "capital_call";
+  | "channel_conflict";
 
 export type AttentionSeverity = "critical" | "high" | "medium";
 
@@ -213,50 +211,6 @@ async function channelConflictItems(): Promise<AttentionItem[]> {
     }));
 }
 
-/** Unpaid (issued / partial) capital calls. */
-async function capitalCallItems(organizationId: string): Promise<AttentionItem[]> {
-  const db = getDb();
-  if (!db) return [];
-  const rows = rowsOf<{
-    id: string;
-    ref: string;
-    status: string;
-    due_at: string;
-    total_usd: string;
-    project_name: string | null;
-  }>(
-    await db.execute(sql`
-      SELECT c.id::text       AS id,
-             c.ref            AS ref,
-             c.status         AS status,
-             c.due_at::text   AS due_at,
-             c.total_usd::text AS total_usd,
-             p.name           AS project_name
-        FROM capital_calls c
-        LEFT JOIN projects p ON p.id = c.project_id
-       WHERE c.status IN ('issued', 'partial')
-         AND c.organization_id = ${organizationId}::uuid
-       ORDER BY c.due_at ASC
-       LIMIT 10
-    `),
-  );
-  const now = Date.now();
-  return rows.map((r) => {
-    const overdue = new Date(r.due_at).getTime() < now;
-    const usd = Math.round(Number(r.total_usd || "0")).toLocaleString();
-    const due = r.due_at.slice(0, 10);
-    return {
-      key: `capital_call:${r.id}`,
-      source: "capital_call" as const,
-      severity: overdue ? ("high" as const) : ("medium" as const),
-      title: `Capital call ${r.ref} ${r.status === "partial" ? "partly paid" : "unpaid"}`,
-      detail: `${(r.project_name ?? "Project").replace(/^\[DEMO\d?\] /, "")} · $${usd} · due ${due}${overdue ? " (overdue)" : ""}`,
-      href: `/development-os/cfo/capital-calls/${r.id}`,
-      occurredAt: r.due_at,
-    };
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Aggregator
 // ---------------------------------------------------------------------------
@@ -313,7 +267,7 @@ export async function getAttentionFeed(limit = 12): Promise<AttentionFeed> {
   // throws), so a slow/timed-out source degrades to [] rather than
   // stalling the whole feed.
   //
-  // PERF (Phase 4): the four direct-DB sources (all org-scoped via the
+  // PERF (Phase 4): the three direct-DB sources (all org-scoped via the
   // passed orgId, all AttentionItem[] = plain strings, NO bigint) are
   // cached together per-org for 60s. The channel-conflict source is kept
   // OUTSIDE the cache because listBookingConflicts() resolves the org from
@@ -321,7 +275,7 @@ export async function getAttentionFeed(limit = 12): Promise<AttentionFeed> {
   const cachedDbGroups = await unstable_cache(
     async (): Promise<AttentionItem[][]> =>
       mapPool(
-        [statementItems, slaBreachItems, ownerStayItems, capitalCallItems],
+        [statementItems, slaBreachItems, ownerStayItems],
         3,
         (src) => safeSource(() => src(orgId)),
       ),

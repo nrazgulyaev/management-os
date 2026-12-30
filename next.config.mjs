@@ -209,6 +209,11 @@ const nextConfig = {
     // compiler's native memory. If it fails with "JavaScript heap out of
     // memory", the app has outgrown the cap.
     webpackMemoryOptimizations: true,
+    // Server, edge and browser code are compiled in separate processes, so the
+    // memory of one is freed before the next starts. Next turns this off when a
+    // `webpack` function exists (ours above, or the Sentry plugin's); then all
+    // three share one heap and the build dies at the cap.
+    webpackBuildWorker: true,
     // HF-8 — Receipt OCR ships the receipt image inline (base64 in
     // FormData) to extractReceipt(). Default Next.js 15 Server Action
     // body limit is 1 MB; modern phone JPEGs are 2–5 MB and were

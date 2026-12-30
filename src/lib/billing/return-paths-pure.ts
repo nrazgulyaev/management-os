@@ -16,3 +16,7 @@ const RETURN_PATHS: Record<BillingScope, { upgrade: string; portal: string }> = 
 export const billingScope = (value: unknown): BillingScope => (value === "dev" ? "dev" : "mgmt");
 
 export const billingReturnPaths = (value: unknown) => RETURN_PATHS[billingScope(value)];
+
+/** Platform whose address the paths above open on. */
+export const billingPlatform = (value: unknown): "management" | "development" =>
+  billingScope(value) === "dev" ? "development" : "management";

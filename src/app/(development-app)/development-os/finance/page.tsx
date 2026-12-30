@@ -332,14 +332,6 @@ export default async function FinancePage() {
           <EmptyState
             title="No transactions yet"
             description="Record the first payment with the button above."
-            action={
-              <Link
-                href="/dashboard/jobs"
-                className="btn btn-secondary btn-sm"
-              >
-                View jobs
-              </Link>
-            }
           />
         ) : (
           <table className="data">

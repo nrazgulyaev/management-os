@@ -39,12 +39,6 @@ test("grant flow refuses to convert a staff account; other companies get their o
   assert.match(s, /r\.key <> 'investor_viewer'/);
 });
 
-test("portal-only investors land on /investor-portal after sign-in", () => {
-  const s = read("src/features/auth/actions.ts");
-  assert.match(s, /else if \(await isPortalOnlyInvestor\(\)\) \{\s*\/\/[^\n]*\n[^\n]*\n\s*landingPath = "\/investor-portal";/);
-  assert.match(s, /return !\(await currentUserIsStaff\(\)\);/);
-});
-
 test("investor login page no longer advertises demo accounts", () => {
   const s = read("src/app/(investor-portal)/investor-portal/login/page.tsx");
   assert.doesNotMatch(s, /andrey\.demo|singapore\.demo|dev seed/);

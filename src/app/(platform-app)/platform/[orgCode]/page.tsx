@@ -229,13 +229,6 @@ export default async function OrgDetailPage({
               <ExternalLink className="w-3.5 h-3.5 ml-auto" strokeWidth={1.75} />
             </Link>
             <Link
-              href="/dashboard/settings/integrations"
-              className="inline-flex items-center gap-2 text-sm text-ink hover:text-accent"
-            >
-              <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
-              Integrations command center
-            </Link>
-            <Link
               href={`/platform/audit?org=${org.organizationCode}`}
               className="inline-flex items-center gap-2 text-sm text-ink hover:text-accent"
             >

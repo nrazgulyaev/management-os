@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { safeNextPath } from "@/features/auth/session-gate-pure";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { passwordRecoveryRedirectUrl } from "@/lib/auth/email-link-origin";
-import { getCurrentAppUser } from "./current-user";
-import { resolveLandingPageForUserId } from "@/lib/development/server/roles/landing-resolver";
+import { currentPlatform, openLanding, resolveLanding } from "./landing";
+import { wrongPlatformMessage, type LandingDecision } from "./landing-pure";
+import { PLATFORM_HOME, RECOVERY_PLATFORM_COOKIE, ROOT_DOMAIN } from "@/lib/platform-hosts";
 import {
   getProductsEnabledForCurrentUser,
   landingPathFor,
@@ -26,38 +27,9 @@ export type AuthResult =
 const credSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
-  /**
-   * Sprint 2 — optional product hint stamped by the login page when the
-   * request arrives on a product subdomain. Bounds the post-login
-   * redirect to a path that's reachable on that subdomain.
-   */
-  product: z
-    .enum(["management", "development", "subscription", "platform"])
-    .optional(),
   /** SEC-1 — where to return after sign-in (validated by safeNextPath). */
   next: z.string().max(2048).optional(),
 });
-
-/**
- * Sprint 2 — preferred landing path per product subdomain. Returned
- * when the login form carries a product hint, overriding the
- * Stage-10.H products_enabled lookup. Each path is within that
- * subdomain's allowedPrefixes (see src/middleware.ts), so the
- * post-login redirect never bounces off the subdomain gate.
- *
- * Platform is special: the (platform-app) layout enforces super_admin
- * on /platform, so we send everyone there and let the layout reject
- * non-platform users (it will redirect them to /no-product-access).
- */
-const PRODUCT_LANDING: Record<
-  "management" | "development" | "subscription" | "platform",
-  string
-> = {
-  management: "/dashboard",
-  development: "/development-os",
-  subscription: "/pricing",
-  platform: "/platform",
-};
 
 /**
  * LOGIN-THROTTLE-1 — best-effort resolve the app_user id for a sign-in
@@ -166,6 +138,21 @@ export async function signInAction(
     appUserId: await resolveAppUserIdByEmail(parsed.data.email),
   });
 
+  // Each address opens one platform only. An account of another platform is
+  // signed out again and told where to go. A failed lookup lets the person in;
+  // the layouts check access again.
+  const platform = await currentPlatform();
+  let landing: LandingDecision = { kind: "unknown" };
+  try {
+    landing = await resolveLanding(platform);
+  } catch (err) {
+    console.error("[sign-in] landing lookup failed", err);
+  }
+  if (platform && landing.kind === "elsewhere") {
+    await supabase.auth.signOut({ scope: "local" });
+    return { ok: false, error: wrongPlatformMessage(platform, landing.homes) };
+  }
+
   // MFA-ENFORCE-1 — if this user has a VERIFIED MFA factor, gate app
   // access behind a second-factor challenge. We resolve the app_users
   // row for the just-authenticated session, check getMfaStatus, and —
@@ -219,45 +206,19 @@ export async function signInAction(
     // infrastructure error in the MFA path.
   }
 
-  // Sprint 2 — when the user signed in on a product subdomain, prefer
-  // that product's canonical landing. Otherwise fall back to the
-  // Stage-10.H products_enabled-driven landing (single-product orgs go
-  // to their product, dual-product orgs to /dashboard, zero-product
-  // orgs to /no-product-access).
-  let landingPath: string;
+  // SEC-1 — the auth wall sends visitors to /login?next=<path>; return them
+  // there (same-origin paths only). Portal accounts go back only to their own
+  // portal, everyone else to the home of this platform.
   const nextPath = safeNextPath(parsed.data.next);
-  if (nextPath) {
-    // SEC-1 — the auth wall sends visitors to /login?next=<path>; return
-    // them there (same-origin paths only). The destination layout still
-    // enforces product access, so this cannot widen anyone's reach.
-    landingPath = nextPath;
-  } else if (await isPortalOnlyInvestor()) {
-    // PROD-3 — investors are not staff; /dashboard would only bounce them
-    // to /no-product-access. Send them to their portal.
-    landingPath = "/investor-portal";
-  } else if (await isPortalOnlyBuyer()) {
-    // Buyers are not staff either: send them to the Buyer Portal.
-    landingPath = "/buyer-portal/dashboard";
-  } else if (parsed.data.product) {
-    landingPath = PRODUCT_LANDING[parsed.data.product];
-  } else {
-    landingPath = "/dashboard";
+  let landingPath = nextPath ?? (platform ? PLATFORM_HOME[platform] : "/dashboard");
+  if (landing.kind === "here") {
+    landingPath = await openLanding(landing.home, nextPath);
+    if (landing.home.kind === "buyer") await stampBuyerPortalLogin();
+  } else if (!nextPath && !platform) {
     try {
-      const products = await getProductsEnabledForCurrentUser();
-      landingPath = landingPathFor(products);
+      landingPath = landingPathFor(await getProductsEnabledForCurrentUser());
     } catch {
-      // Lookup failure shouldn't block sign-in — fall back to /dashboard
-      // and let the layout-level enforceProductAccess() guard sort it out.
-    }
-  }
-
-  if (landingPath === "/development-os") {
-    // Development OS staff start in the cabinet of their role.
-    try {
-      const me = await getCurrentAppUser();
-      if (me) landingPath = await resolveLandingPageForUserId(me.id, landingPath);
-    } catch {
-      // Keep the command center.
+      // Keep /dashboard; the layout guard sorts it out.
     }
   }
 
@@ -268,7 +229,8 @@ export async function signInAction(
 export async function signOutAction(): Promise<void> {
   const supabase = await getSupabaseServer();
   if (supabase) {
-    await supabase.auth.signOut();
+    // Only this address: other platforms keep their own session.
+    await supabase.auth.signOut({ scope: "local" });
   }
   revalidatePath("/");
   redirect("/login");
@@ -280,9 +242,6 @@ export async function signOutAction(): Promise<void> {
 
 const forgotSchema = z.object({ email: z.string().email() });
 
-/** Resolve the public origin of the current request so the recovery
- *  email links back to the same host the user is signing in from
- *  (works across the management/development/subscription subdomains). */
 /**
  * Forgot-password step 1 — email the user a recovery link.
  *
@@ -313,6 +272,20 @@ export async function requestPasswordResetAction(
   // PKCE `code` (default Supabase template) and the `token_hash` OTP
   // (cross-device template — see that route's header for the email-template
   // snippet) before forwarding to `next`.
+  //
+  // The link opens the shared app address; remember which platform asked, so
+  // the middleware can hand it back (see RECOVERY_PLATFORM_COOKIE).
+  const platform = await currentPlatform();
+  if (platform && process.env.VERCEL_ENV === "production") {
+    (await cookies()).set(RECOVERY_PLATFORM_COOKIE, platform, {
+      domain: `.${ROOT_DOMAIN}`,
+      path: "/",
+      maxAge: 60 * 60,
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+    });
+  }
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: await passwordRecoveryRedirectUrl(),
   });
@@ -393,53 +366,24 @@ export async function updatePasswordAction(
   redirect("/login?reset=1");
 }
 
-/**
- * Signed-in user resolves to a buyer with portal access and holds no staff
- * role. Also stamps the buyer's first/last portal login (best-effort).
- */
-async function isPortalOnlyBuyer(): Promise<boolean> {
+/** Stamp the buyer's first/last portal login. Never blocks sign-in. */
+async function stampBuyerPortalLogin(): Promise<void> {
   try {
     const { getBuyerSession } = await import("@/lib/buyer-portal/session");
     const buyer = await getBuyerSession();
-    if (!buyer) return false;
-    const { currentUserIsStaff } = await import("@/features/auth/products-access");
-    if (await currentUserIsStaff()) return false;
-    try {
-      const { getDb } = await import("@/lib/db/client");
-      const { buyers } = await import("@/lib/db/schema/buyers");
-      const { and, eq, sql } = await import("drizzle-orm");
-      const db = getDb();
-      if (db) {
-        await db
-          .update(buyers)
-          .set({
-            portalLastLoginAt: new Date(),
-            portalFirstLoginAt: sql`coalesce(${buyers.portalFirstLoginAt}, now())`,
-          })
-          .where(
-            and(
-              eq(buyers.id, buyer.buyerId),
-              eq(buyers.organizationId, buyer.organizationId),
-            ),
-          );
-      }
-    } catch {
-      // Login stamps are informational; never block sign-in on them.
-    }
-    return true;
+    const { getDb } = await import("@/lib/db/client");
+    const { buyers } = await import("@/lib/db/schema/buyers");
+    const { and, eq, sql } = await import("drizzle-orm");
+    const db = getDb();
+    if (!db || !buyer) return;
+    await db
+      .update(buyers)
+      .set({
+        portalLastLoginAt: new Date(),
+        portalFirstLoginAt: sql`coalesce(${buyers.portalFirstLoginAt}, now())`,
+      })
+      .where(and(eq(buyers.id, buyer.buyerId), eq(buyers.organizationId, buyer.organizationId)));
   } catch {
-    return false;
-  }
-}
-
-/** PROD-3 — signed-in user resolves to an investor and holds no staff role. */
-async function isPortalOnlyInvestor(): Promise<boolean> {
-  try {
-    const { getInvestorSession } = await import("@/lib/investor-portal/session");
-    if (!(await getInvestorSession())) return false;
-    const { currentUserIsStaff } = await import("@/features/auth/products-access");
-    return !(await currentUserIsStaff());
-  } catch {
-    return false;
+    // Login stamps are informational.
   }
 }

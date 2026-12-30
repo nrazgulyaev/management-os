@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import { CommandPaletteProvider } from "@/components/command-palette-provider";
 import { AskHost } from "@/components/ui/ask";
+import { isPlatformKey, platformForHost, platformOrigin, type PlatformKey, requestHost } from "@/lib/platform-hosts";
 import "@/styles/fonts.css";
 import "./globals.css";
 
@@ -20,33 +21,55 @@ const PRELOAD_FONTS: Record<string, string[]> = {
   subscription: ["inter-tight-normal-103fc5fac08dcb15", FRAUNCES, INSTRUMENT],
 };
 
-export const metadata: Metadata = {
-  title: {
-    default: "Arconique Management OS",
-    template: "%s · Arconique Management OS",
-  },
-  description:
-    "An investor-grade operating system for premium Bali villa portfolios. Transparent owner statements, operations, and AI-assisted hospitality.",
-  metadataBase: new URL("https://management.arconique.com"),
-  openGraph: {
-    title: "Arconique Management OS",
+/** Browser-tab titles: each address names only its own system. */
+const SITE: Record<PlatformKey, { name: string; suffix: string; description: string }> = {
+  management: {
+    name: "Arconique Management OS",
+    suffix: "Arconique Management OS",
     description:
-      "Investor-grade villa management for premium Bali portfolios — transparent statements, calm operations, permission-aware AI.",
-    url: "https://management.arconique.com",
-    siteName: "Arconique Management OS",
-    locale: "en_US",
-    type: "website",
+      "An investor-grade operating system for premium Bali villa portfolios. Transparent owner statements, operations, and AI-assisted hospitality.",
   },
-  icons: {
-    icon: "/favicon.ico",
+  development: {
+    // Most page titles there already end with "Development OS".
+    name: "Arconique Development OS",
+    suffix: "Arconique",
+    description: "Projects, budgets, procurement, sales and investor reporting for property developers.",
   },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Arconique",
+  platform: {
+    name: "Arconique Subscription",
+    suffix: "Arconique Subscription",
+    description: "Customer companies, plans and billing. Arconique team only.",
+  },
+  subscription: {
+    name: "Arconique",
+    suffix: "Arconique",
+    description: "Software for property development and villa management.",
   },
 };
+
+/** Installable app of each system that has one. */
+const MANIFEST: Partial<Record<PlatformKey, string>> = {
+  management: "/manifest.json",
+  development: "/manifest-development.json",
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const stamped = h.get("x-product");
+  const platform =
+    platformForHost(requestHost(h)) ?? (isPlatformKey(stamped) ? stamped : "management");
+  const { name, suffix, description } = SITE[platform];
+  const url = platformOrigin(platform);
+  return {
+    title: { default: name, template: `%s · ${suffix}` },
+    description,
+    metadataBase: new URL(url),
+    openGraph: { title: name, description, url, siteName: name, locale: "en_US", type: "website" },
+    icons: { icon: "/favicon.ico" },
+    manifest: MANIFEST[platform],
+    appleWebApp: { capable: true, statusBarStyle: "default", title: name },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

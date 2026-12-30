@@ -8,7 +8,8 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { aiExecute } from "@/lib/ai/execute";
-import { env, isAiConfigured, isAiDryRun } from "@/lib/env";
+import { isAiConfigured, isAiDryRun } from "@/lib/env";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import {
@@ -290,7 +291,7 @@ export async function sendUpdateAction(input: unknown): Promise<Result<{ summary
   if (!claimed[0]) return { ok: false, error: "The update changed or was already sent." };
 
   const summary: SendSummary = { recipients: recipients.length, emailSent: 0, emailDryRun: 0, emailFailed: 0, noEmail: 0 };
-  const base = (env.server.APP_BASE_URL ?? "https://development.arconique.com").replace(/\/+$/, "");
+  const base = linkOrigin("development");
   const link = `${base}/investor-portal/updates/${u.id}`;
   const linkLine: Record<UpdateLang, string> = {
     en: "Read the full update in your investor portal:",

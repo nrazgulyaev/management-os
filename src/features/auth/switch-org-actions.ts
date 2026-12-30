@@ -8,6 +8,7 @@
  */
 
 import { anyMembershipMfaPending, getMyMemberships, setActiveOrgCookie } from "./active-membership";
+import { currentPlatform, currentPlatformHome } from "./landing";
 import { getProductsEnabledForOrg } from "./products-access";
 import { landingPathFor } from "./products-access-pure";
 
@@ -29,6 +30,7 @@ export async function switchOrganizationAction(organizationId: string): Promise<
   }
   await setActiveOrgCookie(organizationId);
 
-  const products = await getProductsEnabledForOrg(organizationId);
-  return { ok: true, href: landingPathFor(products) };
+  // Stay in the system of this address; one address for both (localhost) picks by product.
+  if (await currentPlatform()) return { ok: true, href: await currentPlatformHome() };
+  return { ok: true, href: landingPathFor(await getProductsEnabledForOrg(organizationId)) };
 }

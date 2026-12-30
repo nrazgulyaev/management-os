@@ -87,11 +87,8 @@ export default async function AiAgentSettingsPage() {
           </WorkCard>
         );
       })}
-      {/* Another subdomain in production, so plain links: a prefetch would fail there. */}
       <p className="set-side">
-        Also part of the assistants: <a href="/development-os/settings/whatsapp">the WhatsApp number they write from</a> and{" "}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- cross-subdomain target */}
-        <a href="/development-os/ai-agents/memory">what they remember</a>. Both open in Development OS.
+        Also part of the assistants: <Link href="/dashboard/settings/whatsapp">the WhatsApp number they write from</Link>.
       </p>
     </div>
   );

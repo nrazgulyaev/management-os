@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { PLATFORM_HOSTS } from "@/lib/platform-hosts";
 
 /** Crawl the marketing pages only; keep every app surface out of indexes. */
 export default function robots(): MetadataRoute.Robots {
-  const host = process.env.NEXT_PUBLIC_OS_HOST || "subscription.arconique.com";
+  const host = PLATFORM_HOSTS.subscription;
   return {
     rules: {
       userAgent: "*",

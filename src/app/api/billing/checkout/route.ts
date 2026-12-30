@@ -45,7 +45,8 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
 import { StripeClient } from "@/lib/payment-processors/providers/stripe/client";
 import { env } from "@/lib/env";
-import { billingReturnPaths } from "@/lib/billing/return-paths-pure";
+import { platformOrigin } from "@/lib/platform-hosts";
+import { billingPlatform, billingReturnPaths } from "@/lib/billing/return-paths-pure";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -184,8 +185,9 @@ export async function POST(
     .then((rows) => rows[0]);
 
   const baseUrl =
-    env.server.APP_BASE_URL?.replace(/\/$/, "") ??
-    new URL(request.url).origin;
+    process.env.VERCEL_ENV === "production"
+      ? platformOrigin(billingPlatform(parsed.data.scope))
+      : env.server.APP_BASE_URL?.replace(/\/$/, "") ?? new URL(request.url).origin;
   // Back to the plan page the customer started from (server-side allow-list).
   const { upgrade } = billingReturnPaths(parsed.data.scope);
   const successUrl = `${baseUrl}${upgrade}?checkout=success&session_id={CHECKOUT_SESSION_ID}`;

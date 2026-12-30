@@ -1,7 +1,7 @@
 {
-  "name": "Arconique",
+  "name": "Arconique Management OS",
   "short_name": "Arconique",
-  "description": "Property operations + development OS — bookings, owner statements, BOQ, procurement, field tasks.",
+  "description": "Bookings, owner statements and field tasks for villa management.",
   "start_url": "/dashboard",
   "display": "standalone",
   "orientation": "any",
@@ -57,18 +57,6 @@
       "short_name": "Field",
       "url": "/field",
       "description": "Field-app task list — housekeeping + maintenance + inspection"
-    },
-    {
-      "name": "Site Supervisor",
-      "short_name": "Site",
-      "url": "/development-os/cabinets/site-supervisor",
-      "description": "Site reports + photo upload"
-    },
-    {
-      "name": "Quick Photo",
-      "short_name": "Photo",
-      "url": "/development-os/operations/site-reports/quick-photo",
-      "description": "Take photo immediately"
     },
     {
       "name": "Front office today",

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Shared Sign-out control. Posts to /auth/sign-out (clears the Supabase
- * session cookie origin-aware for .arconique.com and redirects to /login). Mountable in every product shell. `icon` = round icon button (top
+ * Shared Sign-out control. Posts to /auth/sign-out (ends the
+ * session on this address only and opens its /login). Mountable in every product shell. `icon` = round icon button (top
  * bars); `item` = full-width labelled row (sidebars / menus).
  */
 

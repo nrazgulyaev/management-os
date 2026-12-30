@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
+import { PLATFORM_HOSTS } from "@/lib/platform-hosts";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
 /**
  * os.arconique.com marketing sitemap. Lists only the public marketing
- * pages on the canonical marketing host (NEXT_PUBLIC_OS_HOST once the
- * os.arconique.com DNS exists; subscription.arconique.com until then).
+ * pages.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const host = process.env.NEXT_PUBLIC_OS_HOST || "subscription.arconique.com";
+  const host = PLATFORM_HOSTS.subscription;
   const paths = [
     OS_ROUTES.home,
     OS_ROUTES.management,

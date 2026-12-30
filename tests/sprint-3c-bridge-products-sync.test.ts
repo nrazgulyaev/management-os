@@ -161,11 +161,9 @@ test("sprint-3c — helper compares sets for idempotency before UPDATE", () => {
 
 test("sprint-3c — enforceProductAccess redirect stamps from + reason query params", () => {
   const src = read(PRODUCTS_ACCESS);
-  // The alternative-product redirect includes `?from=<product>&reason=<…>`.
-  assert.match(
-    src,
-    /PRODUCT_HOME\[alt\]\}\?from=\$\{product\}&reason=\$\{decision\.reason/,
-  );
+  assert.match(src, /\/no-product-access\?from=\$\{product\}&reason=\$\{decision\.reason/);
+  // Never the other product: they are separate systems.
+  assert.doesNotMatch(src, /PRODUCT_HOME/);
   // The no-product-access redirect at least carries `from`.
   assert.match(src, /\/no-product-access\?from=\$\{product\}/);
 });

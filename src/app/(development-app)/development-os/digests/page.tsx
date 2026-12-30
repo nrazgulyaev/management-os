@@ -63,11 +63,7 @@ export default async function DigestsListPage() {
         {digests.length === 0 ? (
           <EmptyState
             title="No digests yet"
-            description="Run the monthly digest job from Jobs to generate the first draft."
-
-          action={
-            <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">View jobs</Link>
-          }
+            description="The first draft appears on the 1st of the month."
         />
         ) : (
           <table className="data">

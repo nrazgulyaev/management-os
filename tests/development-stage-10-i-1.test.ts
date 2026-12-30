@@ -91,7 +91,7 @@ test("10.I.1 — public layout (anonymous access) wraps header + footer", () => 
 test("10.I.1 — public header surfaces Sign in CTA + Apply CTA + marketingNav", () => {
   const src = read(PUBLIC_HEADER);
   // Sign in link goes to /login (Supabase auth flow).
-  assert.match(src, /href="\/login"/);
+  assert.match(src, /href=\{subscriptionUrl\("\/login"\)\}/);
   // Apply / Get started CTA exists (current copy is "Apply"; flips to
   // "Get started free" → /signup in 10.I.5).
   assert.match(src, /Apply|Get started/);

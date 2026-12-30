@@ -16,8 +16,8 @@ allow-listed path tree:
 | ----------------------------------- | --------------------------------- |
 | `management.arconique.com`          | Management OS (route group `(dashboard)/*`, plus `(owner)`, `(field)`, `(guest)`) |
 | `development.arconique.com`         | Development OS (`(development-app)/*`, plus `(investor-portal)`, `(buyer-portal)`, `(vendor)`) |
-| `subscription.arconique.com`        | Public sales surface (`/pricing`, `/signup`, marketing pages). Content lands in Sprint 3. |
-| `platform.arconique.com`            | Platform Admin OS (`(platform-app)/platform/*`, super_admin-gated) |
+| `subscription.arconique.com`        | Subscription console (`(platform-app)/platform/*`, Arconique operators only) |
+| `os.arconique.com`                  | Public website. Full list and rules: `docs/PLATFORM-ADDRESSES.md` |
 | `arconique.com` (apex)              | Served by the separate `capital/` Vercel project (institutional-investor site). |
 | `<tenant>.arconique.com`            | Per-tenant routing (Stage 7.E, preserved). Header `x-tenant-slug` is stamped. |
 
@@ -105,7 +105,7 @@ Look for `307` status on redirect rows and the `x-product` (or
 ## Why `admin.arconique.com` no longer redirects
 
 Sprint 2 removed `admin` from the reserved-subdomains set. The
-platform-admin role moved to `platform.arconique.com`. Result: a tenant
+platform-admin role moved to `subscription.arconique.com`. Result: a tenant
 named "admin" would now resolve as a regular per-tenant slug
 (`x-tenant-slug: admin`), same as any other.
 
@@ -115,6 +115,6 @@ named "admin" would now resolve as a regular per-tenant slug
 - `src/components/product-landing/product-landing.tsx` — per-product apex
 - `src/app/(public)/page.tsx` — header-driven short-circuit
 - `src/app/(auth)/login/page.tsx` + `form.tsx` — product-aware login
-- `src/features/auth/actions.ts` — `PRODUCT_LANDING` post-login table
+- `src/features/auth/landing.ts` — where an account opens after sign-in
 - `tests/sprint-2-product-subdomain-routing.test.ts` — routing acceptance
 - `tests/sprint-2-product-landing-and-login.test.ts` — landing/login acceptance

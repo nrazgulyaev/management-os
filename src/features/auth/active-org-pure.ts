@@ -3,7 +3,8 @@
  * membership (app_users row) for a login.
  */
 
-export const ACTIVE_ORG_COOKIE = "arc_active_org";
+/** Kept per address, like the session. (`arc_active_org` was shared by all addresses.) */
+export const ACTIVE_ORG_COOKIE = "arc_company";
 
 export interface MembershipRow {
   id: string;

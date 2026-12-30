@@ -219,11 +219,6 @@ export default async function CashflowForecastPage({
         <EmptyState
           title="No forecasts yet"
           description="Press Generate forecast to create the first one."
-          action={
-            <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">
-              View jobs
-            </Link>
-          }
         />
       ) : (
         <Card padding="default">

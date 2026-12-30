@@ -79,7 +79,7 @@ test("enforcement wiring: staff apps + portals redirect locked orgs; super admin
   assert.match(src, /if \(orgId\) await enforceBillingAccess\(orgId\)/);
   assert.match(src, /redirect\("\/billing-locked"\)/);
   const mw = read("src/middleware.ts");
-  assert.ok((mw.match(/"\/billing-locked"/g) ?? []).length >= 3, "lock page reachable on every subdomain");
+  assert.ok((mw.match(/"\/billing-locked"/g) ?? []).length >= 2, "lock page reachable on both products");
 });
 
 test("record payment is super-admin only and audit-logged", () => {

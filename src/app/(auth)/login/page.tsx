@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
 import { safeNextPath } from "@/features/auth/session-gate-pure";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { AuthShell, AuthHead } from "@/components/auth/auth-shell";
-import { resolveAuthPlatform, resolveTokenProduct } from "@/components/auth/auth-copy";
-import { subscriptionUrl } from "@/lib/marketing/cross-product-links";
+import { resolveLoginPlatform, resolveTokenProduct } from "@/components/auth/auth-copy";
+import { developmentUrl, managementUrl, subscriptionUrl } from "@/lib/marketing/cross-product-links";
 import { LoginForm } from "./form";
 
 export const metadata = { title: "Sign in" };
@@ -26,10 +26,14 @@ export default async function LoginPage({
   const supabaseReady = isSupabaseAuthConfigured();
   const h = await headers();
   const product = h.get("x-product") ?? "";
-  const plat = resolveAuthPlatform(product);
-  const tokenProduct = resolveTokenProduct(plat.dataProduct);
-
   const sp = await searchParams;
+  const next = safeNextPath(sp.next);
+  const plat = resolveLoginPlatform(product, next);
+  const tokenProduct = resolveTokenProduct(plat.dataProduct);
+  // The website has no accounts of its own: it points to the two systems. The
+  // form stays only for the Claude connector, which signs in where it started.
+  const chooseSystem = product === "subscription" && !next?.startsWith("/auth/claude-connect");
+
   const notice =
     sp.reset === "1"
       ? "Your password has been updated. Sign in with your new password."
@@ -64,12 +68,21 @@ export default async function LoginPage({
         </div>
       ) : null}
 
-      <LoginForm
-        supabaseReady={supabaseReady}
-        product={product}
-        next={safeNextPath(sp.next) ?? undefined}
-        sso={plat.sso}
-      />
+      {chooseSystem ? (
+        <div className="auth-stack auth-stack-tight">
+          <a href={managementUrl("/login")} className="btn btn-ink btn-lg auth-submit">
+            Management OS <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
+          </a>
+          <a href={developmentUrl("/login")} className="btn btn-ink btn-lg auth-submit">
+            Development OS <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
+          </a>
+          <p className="field-help leading-relaxed">
+            Villa owners sign in to Management OS. Investors and buyers sign in to Development OS.
+          </p>
+        </div>
+      ) : (
+        <LoginForm supabaseReady={supabaseReady} next={next ?? undefined} sso={plat.sso} />
+      )}
 
       <div className="auth-foot-row">
         {plat.signup ? (

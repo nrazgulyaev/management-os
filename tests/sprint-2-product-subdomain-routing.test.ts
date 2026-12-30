@@ -98,8 +98,8 @@ test("sprint-2 — detectProductSubdomain matches each of 4 products on .arconiq
   const { detectProductSubdomain } = await import("../src/middleware");
   assert.equal(detectProductSubdomain("management.arconique.com"), "management");
   assert.equal(detectProductSubdomain("development.arconique.com"), "development");
-  assert.equal(detectProductSubdomain("subscription.arconique.com"), "subscription");
-  assert.equal(detectProductSubdomain("platform.arconique.com"), "platform");
+  assert.equal(detectProductSubdomain("os.arconique.com"), "subscription");
+  assert.equal(detectProductSubdomain("subscription.arconique.com"), "platform");
 });
 
 test("sprint-2 — detectProductSubdomain matches on *.localhost (dev pattern)", async () => {
@@ -138,11 +138,9 @@ test("sprint-2 — management subdomain allows /dashboard/* but not /development
   assert.equal(isPathAllowedOnProduct("management", "/stay/abc"), true);
   assert.equal(isPathAllowedOnProduct("management", "/login"), true);
   assert.equal(isPathAllowedOnProduct("management", "/development-os"), false);
-  // PLATFORM-ROUTING-HOTFIX-2 — /platform must be allowed on every
-  // product subdomain; the host is no longer the security boundary,
-  // (platform-app)/layout.tsx's super_admin check is.
-  assert.equal(isPathAllowedOnProduct("management", "/platform"), true);
-  assert.equal(isPathAllowedOnProduct("management", "/platform/agents"), true);
+  // The console has its own address.
+  assert.equal(isPathAllowedOnProduct("management", "/platform"), false);
+  assert.equal(isPathAllowedOnProduct("management", "/platform/agents"), false);
   assert.equal(isPathAllowedOnProduct("management", "/pricing"), false);
 });
 
@@ -157,18 +155,9 @@ test("sprint-2 — development subdomain allows /development-os/* but not /dashb
   assert.equal(isPathAllowedOnProduct("development", "/buyer-portal"), true);
   assert.equal(isPathAllowedOnProduct("development", "/vendor/service/abc"), true);
   assert.equal(isPathAllowedOnProduct("development", "/dashboard"), false);
-  // PLATFORM-ROUTING-HOTFIX-2 — see management test above.
-  assert.equal(isPathAllowedOnProduct("development", "/platform"), true);
-  assert.equal(isPathAllowedOnProduct("development", "/platform/agents"), true);
+  assert.equal(isPathAllowedOnProduct("development", "/platform"), false);
+  assert.equal(isPathAllowedOnProduct("development", "/platform/agents"), false);
 });
-
-// PLATFORM-ROUTING-FIX (2026-05-19) — `platform` subdomain removed. The
-// /platform/* tree now serves on whichever subdomain the super_admin
-// signs in on; the (platform-app)/layout.tsx role gate IS the
-// security boundary. Vercel doesn't have DNS for platform.arconique.com,
-// and the cross-product canonicalisation sweep was redirecting every
-// /platform/* request there → "Deployment not found". No test for a
-// `platform` subdomain now — the case can't be constructed.
 
 test("sprint-2 — subscription subdomain allows sales paths but not product apps", async () => {
   const { isPathAllowedOnProduct } = await import("../src/middleware");
@@ -180,9 +169,8 @@ test("sprint-2 — subscription subdomain allows sales paths but not product app
   assert.equal(isPathAllowedOnProduct("subscription", "/contact"), true);
   assert.equal(isPathAllowedOnProduct("subscription", "/dashboard"), false);
   assert.equal(isPathAllowedOnProduct("subscription", "/development-os"), false);
-  // PLATFORM-ROUTING-HOTFIX-2 — see management test above.
-  assert.equal(isPathAllowedOnProduct("subscription", "/platform"), true);
-  assert.equal(isPathAllowedOnProduct("subscription", "/platform/agents"), true);
+  assert.equal(isPathAllowedOnProduct("subscription", "/platform"), false);
+  assert.equal(isPathAllowedOnProduct("subscription", "/platform/agents"), false);
 });
 
 test("sprint-2 — prefix matching respects path boundaries (no /developmentXYZ false match)", async () => {

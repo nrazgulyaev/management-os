@@ -142,7 +142,7 @@ test("10.K.2 — old inline custom-card markup replaced (no ChevronRight + TaskS
 test("10.K.4 — manifest name + start_url no longer dev-os-only", () => {
   const src = read(MANIFEST);
   const parsed = JSON.parse(src);
-  assert.equal(parsed.name, "Arconique");
+  assert.equal(parsed.name, "Arconique Management OS");
   assert.equal(
     parsed.start_url,
     "/dashboard",
@@ -161,7 +161,7 @@ test("10.K.4 — manifest declares the /field shortcut for the field PWA", () =>
 });
 
 test("10.K.4 — manifest preserves Site Supervisor + Quick Photo shortcuts (dev-os)", () => {
-  const src = read(MANIFEST);
+  const src = read("public/manifest-development.json");
   const parsed = JSON.parse(src);
   const urls = parsed.shortcuts.map((s: { url: string }) => s.url);
   assert.ok(urls.includes("/development-os/cabinets/site-supervisor"));

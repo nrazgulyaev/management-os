@@ -135,19 +135,6 @@ export default async function AiAgentDetailPage({ params }: { params: Promise<{ 
               </div>
             </dl>
           </WorkCard>
-          {(run || agentKey === "inbox" || agentKey === "memory") && (
-            <WorkCard title="Its work">
-              <p className="case-none">
-                {run ? "Start it by hand and read what it wrote." : agentKey === "inbox" ? "Read the drafts and approve or reject them." : "See the facts it has saved."}
-              </p>
-              <div className="set-go">
-                {/* Another subdomain in production, so a plain link: a prefetch would fail there. */}
-                <a href={`/development-os/ai-agents/${run ? run.slug : agentKey}`} className="btn btn-secondary">
-                  Open in Development OS
-                </a>
-              </div>
-            </WorkCard>
-          )}
         </aside>
       </div>
     </div>

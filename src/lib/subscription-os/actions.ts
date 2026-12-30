@@ -29,7 +29,7 @@
 "use server";
 
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -45,7 +45,8 @@ import {
   createImpersonationSession,
   IMPERSONATION_TTL_SECONDS,
 } from "@/features/impersonation/session";
-import { IMPERSONATION_COOKIE } from "@/features/impersonation/token-pure";
+import { IMPERSONATION_COOKIE, IMPERSONATION_ENTER_PATH } from "@/features/impersonation/token-pure";
+import { PLATFORM_HOME, isLiveHost, urlOnPlatform, requestHost } from "@/lib/platform-hosts";
 import {
   transitionSubscription,
   recordLifecycleEvent,
@@ -353,7 +354,7 @@ export async function cancelSubscriptionAction(
 
 export async function startImpersonationAction(
   organizationCode: string,
-): Promise<ActionResult> {
+): Promise<ActionResult & { openUrl?: string }> {
   // P0 security — impersonation is OFF by default. Gate BEFORE the
   // auth check so the path is fully dark (no audit row, no cookie)
   // unless an operator deliberately sets PLATFORM_IMPERSONATION_ENABLED=1.
@@ -383,6 +384,7 @@ export async function startImpersonationAction(
       .select({
         id: organizations.id,
         code: organizations.organizationCode,
+        products: organizations.productsEnabled,
       })
       .from(organizations)
       .where(eq(organizations.organizationCode, organizationCode))
@@ -398,8 +400,21 @@ export async function startImpersonationAction(
       secret,
     });
 
+    // On live addresses the customer's pages open on the customer's own
+    // platform, where this operator has a separate session. The signed token
+    // is carried over; it works only for this operator's account.
+    const host = requestHost(await headers());
+    const platform = org.products?.includes("mgmt") || !org.products?.includes("dev") ? "management" : "development";
+    const openUrl = urlOnPlatform(
+      platform,
+      isLiveHost(host)
+        ? `${IMPERSONATION_ENTER_PATH}?t=${encodeURIComponent(started.token)}`
+        : PLATFORM_HOME[platform],
+      host,
+    );
+
     const jar = await cookies();
-    jar.set(IMPERSONATION_COOKIE, started.token, {
+    if (!isLiveHost(host)) jar.set(IMPERSONATION_COOKIE, started.token, {
       maxAge: IMPERSONATION_TTL_SECONDS,
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -423,7 +438,7 @@ export async function startImpersonationAction(
     });
 
     revalidatePath("/platform/audit");
-    return { ok: true };
+    return { ok: true, openUrl };
   } catch (e) {
     return {
       ok: false,

@@ -21,6 +21,7 @@
 import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb, rowsOf } from "@/lib/db/client";
@@ -37,6 +38,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { env } from "@/lib/env";
+import { linkOrigin, platformForHost, requestHost } from "@/lib/platform-hosts";
 import {
   ASSIGNABLE_INTERNAL_ROLES,
   internalRoleLabel,
@@ -55,9 +57,11 @@ function newToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-function inviteUrl(token: string): string {
-  const base = env.server.APP_BASE_URL ?? "http://localhost:3000";
-  return `${base.replace(/\/$/, "")}/accept-invitation/${encodeURIComponent(token)}`;
+/** Owners join Management OS; staff join the system the invitation is sent from. */
+async function inviteUrl(token: string, roleKey: string | null): Promise<string> {
+  const here = platformForHost(requestHost(await headers()));
+  const platform = roleKey !== "owner" && here === "development" ? "development" : "management";
+  return `${linkOrigin(platform)}/accept-invitation/${encodeURIComponent(token)}`;
 }
 
 const VALID_ROLES = [
@@ -236,10 +240,10 @@ export async function inviteTeamMemberAction(
   }
 
   // Queue the email through the existing dry-run-aware helper.
-  const url = inviteUrl(token);
+  const url = await inviteUrl(token, data.roleKey);
   const bodyText =
     `Hi,\n\n` +
-    `You've been invited to join ${org.name} on Arconique Management OS as ${data.roleKey.replace(/_/g, " ")}.\n\n` +
+    `You've been invited to join ${org.name} on Arconique as ${data.roleKey.replace(/_/g, " ")}.\n\n` +
     `Accept the invitation here:\n${url}\n\n` +
     `This link expires in ${INVITE_EXPIRY_DAYS} days. If you didn't expect this invitation you can ignore this email.\n\n` +
     `— Arconique`;
@@ -520,7 +524,7 @@ export async function resendInvitationAction(
     .limit(1)
     .then((rows) => rows[0]);
   const orgName = orgRow?.name ?? "your team";
-  const url = inviteUrl(inv.token);
+  const url = await inviteUrl(inv.token, inv.roleKey);
   // Owner-portal invitations are external; staff invitations stay as they were.
   const brand = inv.roleKey === "owner" ? await getRecipientBrand(me.organizationId, inv.email) : null;
   const joinName = brand?.isCustom ? brand.displayName : `${orgName} on Arconique`;
@@ -1231,7 +1235,7 @@ export async function inviteOwnerToPortalAction(
     };
   }
 
-  const url = inviteUrl(token);
+  const url = await inviteUrl(token, "owner");
   const brand = await getRecipientBrand(orgId, email);
   const portalName = brand.isCustom ? `${brand.displayName} owner portal` : `${orgRow.name} owner portal`;
   const via = brand.isCustom ? "" : " on Arconique";
@@ -1299,5 +1303,5 @@ export async function ownerInviteLinkAction(ownerId: string): Promise<{ ok: true
     .orderBy(desc(teamInvitations.expiresAt))
     .limit(1);
   if (!row || row.expiresAt < new Date()) return { ok: false, error: "The invitation has expired. Take it back under Manage access and invite again." };
-  return { ok: true, acceptUrl: inviteUrl(row.token), email: row.email };
+  return { ok: true, acceptUrl: await inviteUrl(row.token, "owner"), email: row.email };
 }

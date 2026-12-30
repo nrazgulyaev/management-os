@@ -45,16 +45,8 @@ export default function NewDigestPage() {
         <h2 className="section-title">Scheduled generation</h2>
         <Card padding="default">
           <p className="text-sm leading-relaxed">
-            A monthly digest is also generated automatically by the{" "}
-            <code className="bg-muted/40 px-1 rounded">
-              dev_os_executive_digest_monthly
-            </code>{" "}
-            (<code>0 6 1 * *</code>, 1st of each month 06:00 UTC). Run it
-            manually from{" "}
-            <Link href="/dashboard/jobs" className="underline">
-              Jobs
-            </Link>
-            . Running it again in the same month does not create a copy.
+            A monthly digest is also generated automatically on the 1st of each
+            month, 06:00 UTC. Generating again in the same month does not create a copy.
           </p>
         </Card>
       </div>

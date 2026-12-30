@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ConstructionPage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   const rows = await getConstructionProgress(ctx.investorId).catch(() => []);
 
   return (

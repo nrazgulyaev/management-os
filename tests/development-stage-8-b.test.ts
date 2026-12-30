@@ -5,7 +5,7 @@
  *   8.B.1 — runAgentAction server action + 7 agent kickoff prompts
  *   8.B.1 — <RunAgentButton> client component
  *   8.B.1 — 7 agent pages wire <RunAgentButton agentKey="..." />
- *   8.B.2 — /ai-agents/inbox empty state has Pick-agent + View-runs CTAs
+ *   8.B.2 — /ai-agents/inbox empty state has the Pick-agent CTA
  *   8.B.3 — /ai-agents/memory empty state has Pick-agent + Configure-job CTAs
  */
 
@@ -105,16 +105,14 @@ test("8.B.1: every agent page imports + renders <RunAgentButton>", () => {
 // 8.B.2 — inbox empty-state CTAs
 // ===========================================================================
 
-test("8.B.2: /ai-agents/inbox empty state offers Pick-agent + View-runs CTAs", () => {
+test("8.B.2: /ai-agents/inbox empty state offers the Pick-agent CTA", () => {
   const src = read(
     "src/app/(development-app)/development-os/ai-agents/inbox/page.tsx",
   );
   // EmptyState carries an `action` prop (no longer the bare text-only variant).
   assert.match(src, /action=\{/);
   assert.match(src, /Pick an agent to run/);
-  assert.match(src, /View past runs/);
   assert.match(src, /\/development-os\/ai-agents\b/);
-  assert.match(src, /\/dashboard\/ai\/runs/);
 });
 
 // ===========================================================================

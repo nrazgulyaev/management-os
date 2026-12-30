@@ -52,11 +52,13 @@ function base64UrlDecodeToString(input: string): string {
  */
 export function extractAccessToken(
   cookies: ReadonlyArray<{ name: string; value: string }>,
+  /** Session cookie of this address; any Supabase session cookie when omitted. */
+  expected?: string,
 ): string | null {
   const groups = new Map<string, Array<{ idx: number; value: string }>>();
   for (const c of cookies) {
     const m = SESSION_COOKIE.exec(c.name);
-    if (!m) continue;
+    if (!m || (expected && m[1] !== expected)) continue;
     const list = groups.get(m[1]) ?? [];
     list.push({ idx: m[2] === undefined ? -1 : Number(m[2]), value: c.value });
     groups.set(m[1], list);

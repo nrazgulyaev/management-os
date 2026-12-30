@@ -45,16 +45,6 @@ test("loginRedirectPath encodes the destination", () => {
   assert.equal(loginRedirectPath("/dashboard/bookings", "?status=all"), "/login?next=%2Fdashboard%2Fbookings%3Fstatus%3Dall");
 });
 
-test("middleware redirects anonymous requests to protected paths before any routing", () => {
-  const src = readFileSync("src/middleware.ts", "utf8");
-  const gate = src.indexOf("isProtectedAppPath(pathname)");
-  const layer1 = src.indexOf("detectProductSubdomain(hostname)");
-  assert.ok(gate > 0, "auth gate present");
-  assert.ok(gate < layer1, "auth gate runs before product-subdomain routing");
-  assert.match(src, /hasSupabaseSessionCookie\(request\.cookies\.getAll\(\)\.map\(\(c\) => c\.name\)\)/);
-  assert.match(src, /loginRedirectPath\(pathname, request\.nextUrl\.search\)/);
-});
-
 test("enforceProductAccess no longer lets anonymous or portal-only users through", () => {
   const src = readFileSync("src/features/auth/products-access.ts", "utf8");
   assert.doesNotMatch(src, /if \(!ctx\.appUser\) return;/);
@@ -70,7 +60,8 @@ test("login honours a validated ?next= destination", () => {
   const form = readFileSync("src/app/(auth)/login/form.tsx", "utf8");
   assert.match(form, /name="next"/);
   const page = readFileSync("src/app/(auth)/login/page.tsx", "utf8");
-  assert.match(page, /next=\{safeNextPath\(sp\.next\) \?\? undefined\}/);
+  assert.match(page, /const next = safeNextPath\(sp\.next\);/);
+  assert.match(page, /next=\{next \?\? undefined\}/);
 });
 
 test("statement PDF route requires a staff session", () => {

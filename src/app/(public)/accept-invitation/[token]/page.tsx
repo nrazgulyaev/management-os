@@ -20,6 +20,7 @@ import { staffRoleLabel } from "@/features/team/product-staff-roles";
 import Link from "next/link";
 import { and, eq, gt } from "drizzle-orm";
 import { Logo } from "@/components/brand/logo";
+import { subscriptionUrl } from "@/lib/marketing/cross-product-links";
 import { getDb } from "@/lib/db/client";
 import { teamInvitations } from "@/lib/db/schema/team-invitations";
 import { AcceptForm } from "./accept-form";
@@ -102,13 +103,13 @@ export default async function AcceptInvitationPage({
                 />
                 <p className="mt-6 text-[13px] text-ink-3">
                   By accepting you agree to our{" "}
-                  <Link href="/legal/terms" className="underline">
+                  <a href={subscriptionUrl("/legal/terms")} className="underline">
                     Terms
-                  </Link>{" "}
+                  </a>{" "}
                   and{" "}
-                  <Link href="/legal/privacy" className="underline">
+                  <a href={subscriptionUrl("/legal/privacy")} className="underline">
                     Privacy Policy
-                  </Link>
+                  </a>
                   .
                 </p>
               </>
