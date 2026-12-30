@@ -13,7 +13,9 @@ test("server, edge and client SDKs are initialised through Next instrumentation"
   const inst = read("src/instrumentation.ts");
   assert.match(inst, /import\("\.\/sentry\.server\.config"\)/);
   assert.match(inst, /import\("\.\/sentry\.edge\.config"\)/);
-  assert.match(inst, /export const onRequestError = Sentry\.captureRequestError/);
+  // Errors go to Sentry; only the signed keep-warm sweep is left out.
+  assert.match(inst, /export const onRequestError: typeof Sentry\.captureRequestError =/);
+  assert.match(inst, /if \(isWarmUpRequest\([^\n]+\) return;\n  Sentry\.captureRequestError\(error, request, context\);/);
   assert.match(read("src/instrumentation-client.ts"), /Sentry\.init\(/);
   assert.ok(existsSync("src/app/global-error.tsx"));
 });

@@ -174,7 +174,7 @@ export default async function AdminOwnerBookingDetail({
             value={s.directBookingHoldId}
             href={
               s.directBookingHoldId
-                ? `/dashboard/direct-bookings/holds/${s.directBookingHoldId}`
+                ? `/dashboard/direct-bookings/${s.directBookingHoldId}`
                 : null
             }
           />

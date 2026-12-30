@@ -99,7 +99,7 @@ function assertMountsComponent(
 
 test("P3.6 · direct-bookings/holds: detail carries CancelHoldButton", () => {
   assertDetailWorkflow(
-    "src/app/(dashboard)/dashboard/direct-bookings/holds/[id]/page.tsx",
+    "src/app/(dashboard)/dashboard/direct-bookings/[holdId]/page.tsx",
     ["CancelHoldButton"],
     "direct-bookings/holds",
   );

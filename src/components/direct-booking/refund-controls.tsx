@@ -76,7 +76,7 @@ export function RefundButton({
     <>
       <button
         type="button"
-        className="btn btn-secondary btn-sm min-h-[44px]"
+        className="btn btn-secondary"
         onClick={() => {
           setAmount(minorToDecimal(BigInt(maxMinor)));
           setError(null);
@@ -120,10 +120,10 @@ export function RefundButton({
             </div>
           </ModalBody>
           <ModalFooter>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)} disabled={busy}>
+            <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)} disabled={busy}>
               Close
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? "Sending…" : providerReturns ? "Return through the provider" : "Record a refund to send"}
             </button>
           </ModalFooter>
@@ -141,7 +141,7 @@ export function RefundNextStep({ refundId, status }: { refundId: string; status:
   if (status === "sending") {
     return (
       <div className="flex flex-col gap-1">
-        <button type="button" className="btn btn-secondary btn-sm min-h-[44px] self-start" disabled={busy} onClick={() => run(() => askRefundAgainAction({ refundId }))}>
+        <button type="button" className="btn btn-secondary self-start" disabled={busy} onClick={() => run(() => askRefundAgainAction({ refundId }))}>
           {busy ? "Asking…" : "Ask again"}
         </button>
         {problem(error)}
@@ -154,7 +154,7 @@ export function RefundNextStep({ refundId, status }: { refundId: string; status:
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="btn btn-primary btn-sm min-h-[44px]"
+          className="btn btn-primary"
           onClick={() => {
             setError(null);
             setOpen(true);
@@ -162,7 +162,7 @@ export function RefundNextStep({ refundId, status }: { refundId: string; status:
         >
           I sent the money
         </button>
-        <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" disabled={busy} onClick={() => run(() => withdrawRefundAction({ refundId }))}>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => run(() => withdrawRefundAction({ refundId }))}>
           Withdraw
         </button>
       </div>
@@ -186,10 +186,10 @@ export function RefundNextStep({ refundId, status }: { refundId: string; status:
             </div>
           </ModalBody>
           <ModalFooter>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)} disabled={busy}>
+            <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)} disabled={busy}>
               Close
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? "Saving…" : "Record as returned"}
             </button>
           </ModalFooter>

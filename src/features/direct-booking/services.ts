@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import type { DbExecutor } from "@/features/availability/occupancy";
 import {
@@ -603,4 +603,44 @@ export async function findHoldsToExpire(
       ),
     )
     .limit(limit);
+}
+
+export interface StayOfHold {
+  villaId: string;
+  villa: string;
+  code: string | null;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  /** Empty while the guest has not left a name. */
+  guest: string | null;
+  requestId: string | null;
+}
+
+/** Whose stay a payment, a talk or an income line is about: villa, dates and guest by hold. */
+export async function staysOfHolds(organizationId: string, holdIds: (string | null)[]): Promise<Map<string, StayOfHold>> {
+  const db = getDb();
+  const ids = [...new Set(holdIds.filter((id): id is string => !!id))];
+  if (!db || ids.length === 0) return new Map();
+  const rows = await db
+    .select({ hold: directBookingHolds, name: villas.name, code: villas.unitCode, first: directBookingRequests.guestFirstName, last: directBookingRequests.guestLastName, requestId: directBookingRequests.id })
+    .from(directBookingHolds)
+    .leftJoin(villas, eq(villas.id, directBookingHolds.villaId))
+    .leftJoin(directBookingRequests, and(eq(directBookingRequests.holdId, directBookingHolds.id), eq(directBookingRequests.organizationId, organizationId)))
+    .where(and(eq(directBookingHolds.organizationId, organizationId), inArray(directBookingHolds.id, ids)));
+  return new Map(
+    rows.map((r) => [
+      r.hold.id,
+      {
+        villaId: r.hold.villaId,
+        villa: r.name ?? r.code ?? "Villa",
+        code: r.code,
+        checkIn: r.hold.checkIn,
+        checkOut: r.hold.checkOut,
+        nights: r.hold.nights,
+        guest: r.first ? [r.first, r.last].filter(Boolean).join(" ") : null,
+        requestId: r.requestId,
+      },
+    ]),
+  );
 }

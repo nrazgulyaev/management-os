@@ -1,211 +1,153 @@
-import { showDate } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import {
-  getDirectBookingMetrics,
-  listDirectBookingHolds,
-} from "@/features/direct-booking/services";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { requireOrgId } from "@/features/auth/require-org";
 import { getDepositMetrics } from "@/features/direct-booking/deposits";
 import { getReconciliationMetrics } from "@/features/direct-booking/finance-reconciliation";
-import { adminHoldStatusLabel } from "@/features/direct-booking/hold-pure";
-import { requireOrgId } from "@/features/auth/require-org";
+import { getDirectBookingMetrics, listDirectBookingHolds, listDirectBookingRequests } from "@/features/direct-booking/services";
+import { requestSaid, sum } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { trace } from "@/lib/observability/perf";
+import { stayMoment } from "@/lib/stay-dates";
+import { HOME, StayRow, stayWhen } from "./_rows";
 
 export const metadata = { title: "Direct bookings" };
 export const dynamic = "force-dynamic";
 
-const PAGE = "/dashboard/direct-bookings";
-
-function money(minor: bigint, currency: string | null): string {
-  const whole = minor / 100n;
-  const frac = (minor < 0n ? -minor : minor) % 100n;
-  return `${currency ?? ""} ${whole}.${String(frac).padStart(2, "0")}`.trim();
-}
+const PAGE = HOME;
+const WAITS = ["submitted", "under_review", "approved"];
 
 export default async function DirectBookingsHub() {
   const organizationId = await requireOrgId();
-  const [m, dep, recon, holds] = await Promise.all([
-    trace(PAGE, "getDirectBookingMetrics", () =>
-      getDirectBookingMetrics(organizationId),
-    ),
+  const [m, dep, recon, holds, requests] = await Promise.all([
+    trace(PAGE, "getDirectBookingMetrics", () => getDirectBookingMetrics(organizationId)),
     trace(PAGE, "getDepositMetrics", () => getDepositMetrics(organizationId)),
-    trace(PAGE, "getReconciliationMetrics", () =>
-      getReconciliationMetrics(organizationId),
-    ),
-    trace(PAGE, "listDirectBookingHolds", () =>
-      listDirectBookingHolds(organizationId, { status: "active", limit: 12 }),
-    ),
+    trace(PAGE, "getReconciliationMetrics", () => getReconciliationMetrics(organizationId)),
+    trace(PAGE, "listDirectBookingHolds", () => listDirectBookingHolds(organizationId, { status: "active", limit: 60 })),
+    trace(PAGE, "listDirectBookingRequests", () => listDirectBookingRequests(organizationId, { limit: 100 })),
   ]);
+  const waiting = requests.filter((r) => WAITS.includes(r.request.status));
+  // A hold with a request is shown once, as the request.
+  const asked = new Set(requests.map((r) => r.request.holdId));
+  const loose = holds.filter((h) => !asked.has(h.hold.id));
+  const photos = await getVillaHeroUrls([...new Set([...waiting.map((r) => r.request.villaId), ...loose.map((h) => h.hold.villaId)])]).catch((): Record<string, string> => ({}));
+  const nothing = requests.length === 0 && holds.length === 0 && dep.collected.length === 0;
 
-  const confirmedPct = Math.round(m.conversionRate * 100);
+  const links = [
+    { href: `${HOME}/deposits`, label: "Payments" },
+    { href: `${HOME}/messages`, label: "Messages" },
+    { href: `${HOME}/holds`, label: "All held dates" },
+    { href: `${HOME}/requests`, label: "All requests" },
+    { href: `${HOME}/guest-status`, label: "What guests see" },
+    { href: `${HOME}/reconciliation`, label: "Income in statements" },
+  ];
 
   return (
-    <>
-      <SectionHeading
-        eyebrow="Direct bookings · commission-free pipeline"
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
         title="Direct bookings"
-        subtitle="Inbound enquiries become holds, deposits, and confirmed stays — every step reconciled against the channel calendar."
+        lead="Guests who book with you, not through a platform. No commission."
         actions={
           <>
-            <Link href="/dashboard/direct-bookings/site" className="btn btn-secondary btn-sm">
+            <Link href={`${HOME}/site`} className="btn btn-secondary">
               Booking site
             </Link>
-            <Link
-              href="/dashboard/direct-bookings/reconciliation"
-              className="btn btn-secondary btn-sm"
-            >
-              Reconcile
-            </Link>
-            <Link
-              href="/dashboard/direct-bookings/holds"
-              className="btn btn-secondary btn-sm"
-            >
-              All holds
-            </Link>
-            <Link
-              href="/dashboard/direct-bookings/new"
-              className="btn btn-accent btn-sm"
-            >
-              New direct booking
+            <Link href={`${HOME}/new`} className="btn btn-primary">
+              Hold dates for a guest
             </Link>
           </>
         }
       />
-
-      {/* Conversion funnel */}
-      <Card padding="default" className="mb-[18px]">
-        <div className="dist-card-h">
-          <h3>Conversion funnel</h3>
-          <span className="meta">Direct channel</span>
-        </div>
-        <div className="dist-funnel">
-          <div className="dist-step">
-            <div className="l">Active holds</div>
-            <div className="v">{m.activeHolds}</div>
-            <div className="c">{m.expiringSoon} expiring soon</div>
-          </div>
-          <div className="dist-step">
-            <div className="l">Submitted</div>
-            <div className="v">{m.submittedRequests}</div>
-            <div className="c">awaiting review</div>
-          </div>
-          <div className="dist-step hot">
-            <div className="l">Deposit pending</div>
-            <div className="v">{dep.pending}</div>
-            <div className="c">needs nudge</div>
-          </div>
-          <div className="dist-step">
-            <div className="l">Conversion</div>
-            <div className="v">{confirmedPct}%</div>
-            <div className="c">hold → booked</div>
-          </div>
-        </div>
-      </Card>
-
-      <DbStatusNotice />
-
-      <div className="dist-2col mt-[18px]">
-        {/* Active holds */}
-        <Card padding="none" overflowHidden>
-          <div className="dist-card-h px-5 pt-[18px]">
-            <h3>Active holds</h3>
-            <span className="meta">{holds.length} open</span>
-          </div>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Hold</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Dates</th>
-                <th scope="col" className="num">Total</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {holds.length === 0 ? (
-                <TableEmpty colSpan={5}>No active holds. Holds appear here when guests reserve dates
-                    from a public quote — or when an operator places one on a
-                    guest&apos;s behalf.</TableEmpty>
-              ) : (
-                holds.map(({ hold, villaCode }) => {
-                  const lab = adminHoldStatusLabel(
-                    hold.status as Parameters<typeof adminHoldStatusLabel>[0],
-                  );
-                  return (
-                    <tr key={hold.id}>
-                      <td className="mono text-[11px] text-ink-3">
-                        <Link
-                          href={`/dashboard/direct-bookings/${hold.id}`}
-                          className="hover:text-terra"
-                        >
-                          {hold.holdCode}
-                        </Link>
-                      </td>
-                      <td className="mono">{villaCode ?? "—"}</td>
-                      <td className="mono text-[12px]">
-                        {showDate(hold.checkIn)} → {showDate(hold.checkOut)} · {hold.nights}n
-                      </td>
-                      <td className="num mono text-[12px]">
-                        {money(hold.totalMinor, hold.currency)}
-                      </td>
-                      <td>
-                        <Badge tone={lab.tone}>{lab.label}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </Card>
-
-        {/* Reconciliation rail */}
-        <Card padding="default">
-          <div className="dist-card-h">
-            <h3>Reconciliation</h3>
-          </div>
-          <p className="text-[13px] text-ink-3 mb-3.5 mt-0">
-            {recon.unposted} direct bookings await calendar match against OTA
-            feeds — clear before they double-book.
-          </p>
-          <div className="mb-2.5">
-            <Kpi
-              label="Unmatched"
-              value={String(recon.unposted)}
-              sub="vs channel calendar"
-              tone={recon.unposted > 0 ? "warn" : "success"}
-            />
-          </div>
-          <Link
-            href="/dashboard/direct-bookings/reconciliation"
-            className="btn btn-accent w-full justify-center"
-          >
-            Open reconciliation
-          </Link>
-        </Card>
-      </div>
-
-      {/* Related surfaces */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
-        {[
-          { href: "/dashboard/direct-bookings/holds", title: "Holds", detail: "Active / expired / cancelled" },
-          { href: "/dashboard/direct-bookings/requests", title: "Requests", detail: "Submitted / approved / rejected" },
-          { href: "/dashboard/direct-bookings/deposits", title: "Deposits", detail: `${dep.pending} pending · ${dep.failed} failed` },
-          { href: "/dashboard/direct-bookings/reconciliation", title: "Reconciliation", detail: `${recon.unposted} unposted` },
-        ].map((c) => (
-          <Link
-            key={c.href}
-            href={c.href}
-            className="card p-4 block hover:border-line-strong transition-colors"
-          >
-            <div className="text-ink font-medium text-[14px]">{c.title}</div>
-            <div className="text-[12px] text-ink-3 mt-1">{c.detail}</div>
-          </Link>
-        ))}
-      </div>
-    </>
+      {nothing ? (
+        <WorkEmpty
+          photo="villa-courtyard"
+          title="No direct bookings yet"
+          actions={
+            <>
+              <Link href={`${HOME}/new`} className="btn btn-primary">
+                Hold dates for a guest
+              </Link>
+              <Link href={`${HOME}/site`} className="btn btn-secondary">
+                Set up the booking site
+              </Link>
+            </>
+          }
+        >
+          When a guest writes or calls you, hold the dates here. Guests of your own booking site appear by themselves.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Waiting for you", value: waiting.length, sub: waiting.length > 0 ? `${m.submittedRequests} new` : "Every request is answered" }}
+            rest={[
+              { label: "Dates held", value: m.activeHolds, sub: m.expiringSoon > 0 ? `${m.expiringSoon} run out in 5 minutes` : "Closed for others", tone: m.expiringSoon > 0 ? "warn" : undefined },
+              { label: "Not paid yet", value: dep.pending, sub: dep.failed > 0 ? `${dep.failed} failed or ran out` : "Payments open" },
+              { label: "Received", value: <span className="figs-words">{dep.collected[0] ? sum(dep.collected[0].minor, dep.collected[0].currency) : "Nothing yet"}</span>, sub: dep.collected[1] ? `and ${sum(dep.collected[1].minor, dep.collected[1].currency)}` : "From guests" },
+              { label: "Became bookings", value: `${Math.round(m.conversionRate * 100)}%`, sub: "Of all requests" },
+            ]}
+          />
+          {recon.unposted > 0 && (
+            <section className="work-card ask">
+              <p className="case-text">
+                {recon.unposted === 1 ? "One paid booking is" : `${recon.unposted} paid bookings are`} not in the owner&apos;s statement yet.
+              </p>
+              <Link href={`${HOME}/reconciliation`} className="btn btn-secondary">
+                Look at the income
+              </Link>
+            </section>
+          )}
+          <WorkCard title="Requests" count={waiting.length || undefined} note="A guest left a name and waits for an answer or a payment." aside={<Link href={`${HOME}/requests`}>All requests</Link>}>
+            {waiting.length === 0 ? (
+              <p className="case-none">Nobody is waiting.</p>
+            ) : (
+              <ul className="stays repairs direct">
+                {waiting.map(({ request: r, hold, villaName, villaCode }) => (
+                  <StayRow
+                    key={r.id}
+                    photo={photos[r.villaId]}
+                    code={villaCode}
+                    href={`${HOME}/requests/${r.id}`}
+                    title={[r.guestFirstName, r.guestLastName].filter(Boolean).join(" ")}
+                    sub={[villaName ?? villaCode, hold && stayWhen(hold)].filter(Boolean).join(", ")}
+                    main={hold ? sum(hold.totalMinor, hold.currency) : "No price"}
+                    mainSub={`Sent ${stayMoment(r.createdAt)}`}
+                    said={requestSaid(r.status)}
+                  />
+                ))}
+              </ul>
+            )}
+          </WorkCard>
+          {loose.length > 0 && (
+            <WorkCard title="Dates held without a name" count={loose.length} note="The guest chose the dates and has not finished." aside={<Link href={`${HOME}/holds`}>All held dates</Link>}>
+              <ul className="stays repairs direct">
+                {loose.map(({ hold: h, villaName, villaCode }) => (
+                  <StayRow
+                    key={h.id}
+                    photo={photos[h.villaId]}
+                    code={villaCode}
+                    href={`${HOME}/${h.id}`}
+                    title={villaName ?? villaCode ?? "Villa"}
+                    sub={stayWhen(h)}
+                    main={sum(h.totalMinor, h.currency)}
+                    mainSub={h.holdCode}
+                    said={{ label: `Until ${stayMoment(h.expiresAt)}`, tone: "warn" }}
+                  />
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+          <WorkLinks label="More about direct bookings" links={links} />
+        </>
+      )}
+      {nothing && (
+        <WorkLinks
+          label="Sell directly"
+          links={[
+            { href: `${HOME}/coupons`, label: "Coupons" },
+            { href: `${HOME}/offers`, label: "Personal offers" },
+          ]}
+        />
+      )}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -404,6 +404,29 @@ export async function setThreadStatus(
 // -----------------------------------------------------------------------------
 // Admin: list snapshots
 // -----------------------------------------------------------------------------
+
+/** The newest message of each talk, for the list. */
+export async function lastMessages(threadIds: string[]): Promise<Map<string, { from: string; text: string }>> {
+  const db = getDb();
+  if (!db || threadIds.length === 0) return new Map();
+  const organizationId = await requireOrgId();
+  const rows = await db
+    .selectDistinctOn([directBookingGuestMessages.threadId], {
+      threadId: directBookingGuestMessages.threadId,
+      from: directBookingGuestMessages.authorType,
+      text: directBookingGuestMessages.bodyRedacted,
+    })
+    .from(directBookingGuestMessages)
+    .innerJoin(directBookingGuestMessageThreads, eq(directBookingGuestMessageThreads.id, directBookingGuestMessages.threadId))
+    .where(
+      and(
+        inArray(directBookingGuestMessages.threadId, threadIds),
+        holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+      ),
+    )
+    .orderBy(directBookingGuestMessages.threadId, desc(directBookingGuestMessages.createdAt));
+  return new Map(rows.map((r) => [r.threadId, { from: r.from, text: r.text }]));
+}
 
 export interface AdminSnapshotRow {
   id: string;

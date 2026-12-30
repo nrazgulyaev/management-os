@@ -58,6 +58,8 @@ const INDEX_REDIRECTS = [
   // Seasons and single dates live on the plan's own page.
   { source: "/dashboard/bookings/rates/:id/seasons", destination: "/dashboard/bookings/rates/:id", permanent: false },
   { source: "/dashboard/bookings/rates/:id/overrides", destination: "/dashboard/bookings/rates/:id", permanent: false },
+  // One page for held dates.
+  { source: "/dashboard/direct-bookings/holds/:id", destination: "/dashboard/direct-bookings/:id", permanent: false },
   // Payouts are part of the owner's balance now; saved links still work.
   { source: "/owner/distributions", destination: "/owner/balance", permanent: false },
   { source: "/buyer-portal", destination: "/buyer-portal/dashboard", permanent: false },

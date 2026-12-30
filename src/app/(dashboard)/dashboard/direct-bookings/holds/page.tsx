@@ -1,150 +1,77 @@
-import { showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listDirectBookingHolds } from "@/features/direct-booking/services";
-import { adminHoldStatusLabel } from "@/features/direct-booking/hold-pure";
+import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
-import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
+import { listDirectBookingHolds, staysOfHolds } from "@/features/direct-booking/services";
+import { guestsSaid, holdSaid, sum } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayMoment } from "@/lib/stay-dates";
+import { CRUMB, Groups, HOME, LinkBack, StayRow, stayWhen } from "../_rows";
 
-const HOLD_STATUSES = [
-  "active",
-  "converted",
-  "expired",
-  "cancelled",
-  "rejected",
-] as const;
-
-export const metadata = { title: "Direct booking holds" };
+export const metadata = { title: "Held dates" };
 export const dynamic = "force-dynamic";
 
-const LAB_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
-};
+const STATES = ["active", "converted", "expired", "cancelled", "rejected"] as const;
+type State = (typeof STATES)[number];
 
-export default async function DirectBookingHoldsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ status?: string }>;
-}) {
-  const sp = (await searchParams) ?? {};
-  const status = (sp.status as
-    | "active"
-    | "converted"
-    | "expired"
-    | "cancelled"
-    | "rejected"
-    | undefined) || undefined;
+export default async function DirectBookingHoldsPage({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
+  const asked = (await searchParams)?.status;
+  const status = STATES.includes(asked as State) ? (asked as State) : undefined;
   const organizationId = await requireOrgId();
   const rows = await listDirectBookingHolds(organizationId, { status, limit: 200 });
-  const statusPills: FilterPillItem[] = [
-    { value: "", label: "All", href: "/dashboard/direct-bookings/holds" },
-    ...HOLD_STATUSES.map((s) => ({
-      value: s,
-      label: s,
-      href: `/dashboard/direct-bookings/holds?status=${s}`,
-    })),
-  ];
+  const [photos, stays] = await Promise.all([
+    getVillaHeroUrls([...new Set(rows.map((r) => r.hold.villaId))]).catch((): Record<string, string> => ({})),
+    staysOfHolds(organizationId, rows.map((r) => r.hold.id)),
+  ]);
+
+  const line = (states: string[]) =>
+    rows
+      .filter((r) => states.includes(r.hold.status))
+      .map(({ hold: h, villaName, villaCode }) => {
+        const guest = stays.get(h.id)?.guest;
+        return (
+          <StayRow
+            key={h.id}
+            photo={photos[h.villaId]}
+            code={villaCode}
+            href={`${HOME}/${h.id}`}
+            title={villaName ?? villaCode ?? "Villa"}
+            sub={`${stayWhen(h)}, ${guest ?? guestsSaid(h.guestCount)}`}
+            main={sum(h.totalMinor, h.currency)}
+            mainSub={h.status === "active" ? `Until ${stayMoment(h.expiresAt)}` : `Held ${stayMoment(h.createdAt)}`}
+            said={holdSaid(h.status)}
+            past={["expired", "cancelled", "rejected"].includes(h.status)}
+          />
+        );
+      });
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <span>Holds</span>
-          </div>
-          <h1>Direct booking holds</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Each hold is a 15-minute inventory reservation — taken from a public
-            quote, or placed by an operator on behalf of a guest.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/direct-bookings/new"
-            className="btn btn-accent btn-sm"
-          >
-            New direct booking
+    <div className="work">
+      <WorkHead
+        crumb={CRUMB}
+        title="Held dates"
+        lead="The dates are closed for everyone else while a guest decides and pays."
+        actions={
+          <Link href={`${HOME}/new`} className="btn btn-primary">
+            Hold dates for a guest
           </Link>
-        </div>
-      </div>
-
-      <FilterPills items={statusPills} current={status ?? ""} label="Status" />
-
-      <div>
-        <h2 className="section-title">Catalog · {rows.length} holds</h2>
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Dates</th>
-                <th scope="col" className="num">Total</th>
-                <th scope="col">Status</th>
-                <th scope="col">Expires</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-center text-ink-tertiary">
-                    No holds match the filter.
-                  </td>
-                </tr>
-              )}
-              {rows.map(({ hold, villaCode }) => {
-                const lab = adminHoldStatusLabel(
-                  hold.status as Parameters<typeof adminHoldStatusLabel>[0],
-                );
-                return (
-                  <tr key={hold.id}>
-                    <td className="mono text-[12px]">
-                      <Link
-                        href={`/dashboard/direct-bookings/holds/${hold.id}`}
-                        className="text-ink hover:text-terra"
-                      >
-                        {hold.holdCode}
-                      </Link>
-                    </td>
-                    <td className="text-xs">{villaCode ?? "—"}</td>
-                    <td className="text-xs">
-                      {showDate(hold.checkIn)} → {showDate(hold.checkOut)} · {hold.nights}n
-                    </td>
-                    <td className="num mono text-[12px]">
-                      {(hold.totalMinor / 100n).toString()}.
-                      {String(hold.totalMinor % 100n).padStart(2, "0")} {hold.currency}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={LAB_TONE[lab.tone]}>
-                        {lab.label}
-                      </HandoffBadge>
-                    </td>
-                    <td className="mono text-[11px] text-ink-tertiary">
-                      {showMoment(hold.expiresAt)}
-                    </td>
-                    <td className="text-right">
-                      <Link
-                        href={`/dashboard/direct-bookings/${hold.id}`}
-                        className="text-xs text-ink hover:underline underline-offset-4"
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-    </>
+        }
+      />
+      {status && <LinkBack href={`${HOME}/holds`}>Show all held dates</LinkBack>}
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title={status ? "Nothing here" : "No dates were held yet"}>
+          Dates are held when a guest chooses them on your booking site, or when you hold them for a guest.
+        </WorkEmpty>
+      ) : (
+        <WorkCard title="Held dates" count={rows.length} note={rows.length === 200 ? "The newest 200 are shown." : undefined}>
+          <Groups
+            groups={[
+              { title: "Held now", rows: line(["active"]) },
+              { title: "Became bookings", rows: line(["converted"]) },
+              { title: "Released", rows: line(["expired", "cancelled", "rejected"]), folded: !status },
+            ]}
+          />
+        </WorkCard>
+      )}
+    </div>
   );
 }

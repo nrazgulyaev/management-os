@@ -1,142 +1,116 @@
-import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listDirectBookingDeposits } from "@/features/direct-booking/deposits";
-import { requireOrgId } from "@/features/auth/require-org";
-import type { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
-import { ExpireDepositNowButton } from "@/components/direct-booking/reconcile-buttons";
 import { AccessForbidden } from "@/components/auth/access-forbidden";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { ExpireDepositNowButton } from "@/components/direct-booking/reconcile-buttons";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
-import { formatMinor } from "@/features/direct-booking/detail-pure";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDepositMetrics, listDirectBookingDeposits } from "@/features/direct-booking/deposits";
+import { staysOfHolds } from "@/features/direct-booking/services";
 import { ATTENTION_HELP, moneyState, type AttentionReason } from "@/features/direct-booking/stay-money-pure";
+import { dot, sum } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { safeQuery } from "@/lib/development/safe-query";
-import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
-import { showMoment } from "@/lib/display";
+import { stayMoment } from "@/lib/stay-dates";
+import { CRUMB, Groups, HOME, LinkBack, StayRow } from "../_rows";
 
-const DEPOSIT_STATUSES = [
-  "draft",
-  "pending",
-  "requires_action",
-  "paid",
-  "manually_marked_paid",
-  "failed",
-  "expired",
-  "cancelled",
-  "refunded",
-] as const;
-
-export const metadata = { title: "Deposits" };
+export const metadata = { title: "Payments of direct bookings" };
 export const dynamic = "force-dynamic";
 
-export default async function DepositsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ status?: string }>;
-}) {
-  const sp = (await searchParams) ?? {};
-  type DepStatus = Parameters<typeof adminDepositStatusLabel>[0];
-  const status = (sp.status as DepStatus | undefined) || undefined;
+const STATES = ["draft", "pending", "requires_action", "paid", "manually_marked_paid", "failed", "expired", "cancelled", "refunded"] as const;
+type State = (typeof STATES)[number];
+const OPEN = ["draft", "pending", "requires_action"];
+const PAID = ["paid", "manually_marked_paid"];
+
+export default async function DepositsPage({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
+  const asked = (await searchParams)?.status;
+  const status = STATES.includes(asked as State) ? (asked as State) : undefined;
   const ctx = await getCurrentUserContext();
-  if (!hasPermission(ctx, "direct_booking.deposit.read")) {
-    return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
-  }
+  if (!hasPermission(ctx, "direct_booking.deposit.read")) return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
+  const canClose = hasPermission(ctx, "direct_booking.deposit.expire");
   const organizationId = await requireOrgId();
-  const found = await safeQuery("deposits.list", listDirectBookingDeposits({ status, limit: 200, organizationId }), null, 8000);
-  // Payments that wait for a person come first.
-  const rows = [...(found ?? [])].sort((a, b) => Number(!!b.deposit.attention) - Number(!!a.deposit.attention));
-  const statusPills: FilterPillItem[] = [
-    { value: "", label: "All", href: "/dashboard/direct-bookings/deposits" },
-    ...DEPOSIT_STATUSES.map((s) => ({
-      value: s,
-      label: s.replace(/_/g, " "),
-      href: `/dashboard/direct-bookings/deposits?status=${s}`,
-    })),
-  ];
+  const [found, m] = await Promise.all([
+    safeQuery("deposits.list", listDirectBookingDeposits({ status, limit: 200, organizationId }), null, 8000),
+    safeQuery("deposits.sums", getDepositMetrics(organizationId), null, 8000),
+  ]);
+  const rows = found ?? [];
+  const stays = await staysOfHolds(organizationId, rows.map((r) => r.deposit.holdId)).catch(() => new Map() as Awaited<ReturnType<typeof staysOfHolds>>);
+  const photos = await getVillaHeroUrls([...new Set([...stays.values()].map((s) => s.villaId))]).catch((): Record<string, string> => ({}));
+
+  const line = (keep: (d: (typeof rows)[number]["deposit"]) => boolean) =>
+    rows
+      .filter((r) => keep(r.deposit))
+      .map(({ deposit: d, returnedMinor }) => {
+        const s = d.holdId ? stays.get(d.holdId) : undefined;
+        const lab = moneyState({ status: d.status, attention: d.attention, returnedMinor });
+        const open = OPEN.includes(d.status);
+        const late = open && !!d.expiresAt && d.expiresAt.getTime() <= Date.now();
+        return (
+          <StayRow
+            key={d.id}
+            photo={s && photos[s.villaId]}
+            code={s?.code ?? null}
+            href={`${HOME}/deposits/${d.id}`}
+            title={s?.guest ?? s?.villa ?? d.depositCode}
+            sub={d.attention ? ATTENTION_HELP[d.attention as AttentionReason]?.title : [s?.guest && s.villa, d.depositCode].filter(Boolean).join(", ")}
+            main={sum(d.amountMinor, d.currency)}
+            mainSub={
+              returnedMinor > 0n
+                ? `${sum(returnedMinor, d.currency)} returned`
+                : d.paidAt
+                  ? `Paid ${stayMoment(d.paidAt)}`
+                  : open && d.expiresAt
+                    ? `${late ? "Time ran out" : "Pay until"} ${stayMoment(d.expiresAt)}`
+                    : `Opened ${stayMoment(d.createdAt)}`
+            }
+            late={!!d.attention}
+            said={{ label: lab.label, tone: dot(lab.tone) }}
+            past={["expired", "cancelled", "refunded", "failed"].includes(d.status) && !d.attention}
+            menu={open && canClose ? <ExpireDepositNowButton id={d.id} /> : undefined}
+          />
+        );
+      });
+
+  const help = rows.filter((r) => r.deposit.attention).length;
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <span>Deposits</span>
-          </div>
-          <h1>Direct booking deposits</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            What guests paid for direct bookings, online or recorded by the team, and what was returned.
-          </p>
-        </div>
-      </div>
-
-      <FilterPills items={statusPills} current={status ?? ""} label="Status" />
-
-      <div>
-        <h2 className="section-title">{rows.length} payments{rows.length === 200 ? " (the newest 200)" : ""}</h2>
-        <Card padding="none" overflowHidden>
-          <div className="overflow-x-auto">
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Request</th>
-                <th scope="col" className="num">Amount</th>
-                <th scope="col" className="num">Returned</th>
-                <th scope="col">Expires</th>
-                <th scope="col">Status</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-center text-ink-tertiary">
-                    {found === null ? "The list could not be loaded. Reload the page." : status ? "Nothing matches the filter." : "No payments yet."}
-                  </td>
-                </tr>
-              )}
-              {rows.map(({ deposit, requestCode, returnedMinor }) => {
-                const lab = moneyState({ status: deposit.status, attention: deposit.attention, returnedMinor });
-                const isPending =
-                  deposit.status === "pending" ||
-                  deposit.status === "draft" ||
-                  deposit.status === "requires_action";
-                const isExpired =
-                  deposit.expiresAt &&
-                  deposit.expiresAt.getTime() <= Date.now();
-                return (
-                  <tr key={deposit.id}>
-                    <td className="mono text-[12px]">
-                      <Link
-                        href={`/dashboard/direct-bookings/deposits/${deposit.id}`}
-                        className="text-ink hover:text-terra"
-                      >
-                        {deposit.depositCode}
-                      </Link>
-                    </td>
-                    <td className="mono text-[12px]">{requestCode ?? "—"}</td>
-                    <td className="num mono text-[12px]">{formatMinor(deposit.amountMinor, deposit.currency)}</td>
-                    <td className="num mono text-[12px]">{returnedMinor > 0n ? formatMinor(returnedMinor, deposit.currency) : "—"}</td>
-                    <td className="mono text-[11px] text-ink-tertiary">
-                      {showMoment(deposit.expiresAt)}
-                      {isPending && isExpired && (
-                        <HandoffBadge tone="warn">expired</HandoffBadge>
-                      )}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={lab.tone}>{lab.label}</HandoffBadge>
-                      {deposit.attention && (
-                        <div className="text-[12px] text-ink-2">{ATTENTION_HELP[deposit.attention as AttentionReason]?.title}</div>
-                      )}
-                    </td>
-                    <td>
-                      {isPending && <ExpireDepositNowButton id={deposit.id} />}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>
-        </Card>
-      </div>
-    </>
+    <div className="work">
+      <WorkHead crumb={CRUMB} title="Payments" lead="What guests paid for direct bookings, online or marked by the team, and what went back." />
+      {status && <LinkBack href={`${HOME}/deposits`}>Show all payments</LinkBack>}
+      {found === null ? (
+        <p role="alert" className="work-card case-none">
+          The list could not be loaded. Reload the page.
+        </p>
+      ) : rows.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title={status ? "Nothing here" : "No payments yet"}>
+          A payment opens when a guest sends a request, or when you make a payment link on the request.
+        </WorkEmpty>
+      ) : (
+        <>
+          {m && (
+            <FigureStrip
+              lead={{
+                label: "Received",
+                value: <span className="figs-words">{m.collected[0] ? sum(m.collected[0].minor, m.collected[0].currency) : "Nothing yet"}</span>,
+                sub: m.collected.length > 1 ? `and ${m.collected.slice(1).map((c) => sum(c.minor, c.currency)).join(", ")}` : "Without what was returned",
+              }}
+              rest={[
+                { label: "Need a person", value: help, sub: help > 0 ? "Paid, but no booking" : "Nothing to sort out", tone: help > 0 ? "danger" : undefined },
+                { label: "Not paid yet", value: m.pending, sub: "Links are open" },
+                { label: "Paid", value: m.paid + m.manuallyMarkedPaid, sub: `${m.paid} online, ${m.manuallyMarkedPaid} marked by the team` },
+                { label: "Did not go through", value: m.failed, sub: "Failed or ran out of time" },
+              ]}
+            />
+          )}
+          <WorkCard title="Payments" count={rows.length} note={rows.length === 200 ? "The newest 200 are shown." : undefined}>
+            <Groups
+              groups={[
+                { title: "Need a person", rows: line((d) => !!d.attention) },
+                { title: "Not paid yet", rows: line((d) => !d.attention && OPEN.includes(d.status)) },
+                { title: "Paid", rows: line((d) => !d.attention && PAID.includes(d.status)) },
+                { title: "Closed without money", rows: line((d) => !d.attention && !OPEN.includes(d.status) && !PAID.includes(d.status)), folded: !status },
+              ]}
+            />
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }
