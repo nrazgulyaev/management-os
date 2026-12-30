@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/components/ui/ask";
 import { setStatementStatusAction } from "@/features/finance/actions";
 
 /** Lifecycle buttons of a statement; a refusal is shown, never swallowed. */
@@ -17,7 +18,8 @@ export function StatementStatusButtons({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const run = (next: string) => {
+  const run = async (next: string) => {
+    if (next === "voided" && !(await askConfirm("Cancel this statement? It stops counting for the owner. A new one can be created after that.", "Cancel statement", { danger: true }))) return;
     setError(null);
     start(async () => {
       const fd = new FormData();

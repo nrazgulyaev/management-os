@@ -96,7 +96,7 @@ export async function getOwnerChurnView(
   const statements = await listOwnerStatements({ ownerId });
   const recent = statements.slice(0, 8);
   const signals: ChurnSignalEvent[] = recent.map((s, i) => {
-    const prev = recent[i + 1];
+    const prev = statements.slice(i + 1).find((p) => p.villaId === s.villaId && p.status !== "voided");
     const net = Number(s.netPayoutMinor);
     const prevNet = prev ? Number(prev.netPayoutMinor) : null;
     const driftPct =
@@ -109,18 +109,18 @@ export async function getOwnerChurnView(
 
     const bits: string[] = [];
     if (driftPct != null) {
-      bits.push(`payout ${driftPct >= 0 ? "+" : ""}${driftPct}% MoM`);
+      bits.push(driftPct === 0 ? "same as the month before" : `${Math.abs(driftPct)}% ${driftPct > 0 ? "more" : "less"} than the month before`);
     }
     if (s.occupancyRate != null) {
-      bits.push(`occ ${Math.round(s.occupancyRate)}%`);
+      bits.push(`${Math.round(s.occupancyRate <= 1 ? s.occupancyRate * 100 : s.occupancyRate)}% of nights booked`);
     }
-    if (disputed) bits.push(`statement ${s.ownerState}`);
+    if (disputed) bits.push(s.ownerState === "disputed" ? "the owner does not agree" : "replaced by a new one");
 
     return {
       id: s.id,
       when: s.periodStart,
-      label: s.statementCode ?? s.periodLabel,
-      detail: bits.length ? bits.join(" · ") : "no notable change",
+      label: [s.periodLabel, s.villaCode].filter(Boolean).join(", "),
+      detail: bits.length ? bits.join(", ") : "nothing unusual",
       tone,
     };
   });

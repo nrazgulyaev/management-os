@@ -33,11 +33,11 @@ const SIGNAL_WEIGHT: Record<RetentionRiskSignal["kind"], number> = {
 const LEVEL_MULTIPLIER: Record<RiskLevel, number> = { ok: 0, watch: 0.55, flag: 1 };
 
 const SIGNAL_LABEL: Record<RetentionRiskSignal["kind"], string> = {
-  payout_drift: "Payout drift",
-  occupancy_regression: "Occupancy regression",
-  statement_dispute: "Statement disputes",
-  maintenance_escalation: "Maintenance escalation",
-  portal_disengagement: "Portal disengagement",
+  payout_drift: "Income is falling",
+  occupancy_regression: "Fewer nights booked",
+  statement_dispute: "Disagreements about statements",
+  maintenance_escalation: "Repairs take long",
+  portal_disengagement: "Stopped opening the cabinet",
 };
 
 export interface ChurnScoreContribution {
@@ -84,10 +84,10 @@ export function computeChurnScore(risk: RetentionRiskResult): ChurnScoreBreakdow
 
   const summary =
     band === "flag"
-      ? "High churn risk — multiple hard signals. Intervene this week."
+      ? "High risk: several strong signs. Act this week."
       : band === "watch"
-        ? "Elevated churn risk — soft signals worth a proactive touch."
-        : "Low churn risk — no material signals on this owner.";
+        ? "Some risk: worth getting in touch first."
+        : "Low risk: nothing worries us.";
 
   return { score, band, contributions, summary };
 }
@@ -102,9 +102,9 @@ export type InterventionKind =
   | "intervention_started";
 
 export const INTERVENTION_LABEL: Record<InterventionKind, string> = {
-  founder_call: "Schedule founder call",
-  service_comp: "Offer service comp",
-  intervention_started: "Mark intervention started",
+  founder_call: "Call the owner",
+  service_comp: "Free service offered",
+  intervention_started: "We are on it",
 };
 
 export interface SavePlanStep {
@@ -128,26 +128,26 @@ export function buildSavePlan(breakdown: ChurnScoreBreakdown): SavePlanStep[] {
   if (kinds.has("payout_drift") || kinds.has("occupancy_regression")) {
     steps.push({
       intervention: "founder_call",
-      title: "Founder call on the revenue story",
+      title: "Call and explain the income",
       rationale:
-        "Payout/occupancy is trending down — get ahead of it with a personal call before the next statement lands.",
+        "Tell the owner why it fell and what you are doing, before the next statement arrives.",
     });
   }
 
   if (kinds.has("statement_dispute") || kinds.has("maintenance_escalation")) {
     steps.push({
       intervention: "service_comp",
-      title: "Goodwill service comp",
+      title: "Offer something for free",
       rationale:
-        "Disputes or unresolved maintenance erode trust — a comp acknowledges the friction while it is fixed.",
+        "A cleaning or a small repair at your cost shows that you see the problem while it is being fixed.",
     });
   }
 
   if (kinds.has("portal_disengagement")) {
     steps.push({
       intervention: "founder_call",
-      title: "Re-engage a quiet owner",
-      rationale: "Owner has gone quiet on the portal — a check-in re-opens the channel.",
+      title: "Get back in touch",
+      rationale: "The owner has gone quiet. A short call starts the conversation again.",
     });
   }
 
@@ -156,15 +156,15 @@ export function buildSavePlan(breakdown: ChurnScoreBreakdown): SavePlanStep[] {
   if (!steps.some((s) => s.intervention === "founder_call")) {
     steps.push({
       intervention: "founder_call",
-      title: "Proactive founder check-in",
-      rationale: "A short personal call de-risks an owner showing early warning signs.",
+      title: "Call the owner",
+      rationale: "A short personal call helps at the first signs of trouble.",
     });
   }
 
   steps.push({
     intervention: "intervention_started",
-    title: "Log the intervention",
-    rationale: "Mark a save-plan as started so the team and the next analysis run can see it is in flight.",
+    title: "Tell the team that you are on it",
+    rationale: "The others will see that someone is already taking care of this owner.",
   });
 
   return steps;
