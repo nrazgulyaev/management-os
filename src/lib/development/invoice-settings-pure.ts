@@ -13,6 +13,10 @@ export const INVOICE_SETTINGS_FIELDS = [
   "paymentNote",
 ] as const;
 
+/** Only an owner agreement needs these; an invoice does not. */
+export const PARTY_FIELDS = ["registrationNumber", "signatoryName", "signatoryTitle"] as const;
+export type PartyField = (typeof PARTY_FIELDS)[number];
+
 export type InvoiceSettingsField = (typeof INVOICE_SETTINGS_FIELDS)[number];
 export type InvoiceSettings = Record<InvoiceSettingsField, string | null>;
 

@@ -3,6 +3,8 @@ import { formatCoordinates } from "@/features/villas/geo";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { VillaForm } from "@/features/villas/form";
+import { acOfVillas } from "@/features/villas/ac";
+import { getDb } from "@/lib/db/client";
 import { getVillaById } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { listVillaPhotos } from "@/features/villas/get-villa-photos";
@@ -25,6 +27,8 @@ export default async function EditVillaPage({
     listVillaPhotos(id),
   ]);
   if (!villa) notFound();
+  const db = getDb();
+  const ac = db ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined;
 
   return (
     <div className="flex flex-col gap-8">
@@ -47,6 +51,7 @@ export default async function EditVillaPage({
           bedrooms: villa.bedrooms,
           bathrooms: villa.bathrooms,
           builtAreaSqm: villa.builtAreaSqm,
+          ac,
           landAreaSqm: villa.landAreaSqm,
           poolAreaSqm: villa.poolAreaSqm,
           viewType: villa.viewType,

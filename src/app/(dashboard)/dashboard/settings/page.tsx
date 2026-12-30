@@ -82,6 +82,7 @@ const GROUPS: { title: string; links: { href: string; label: string; hint: strin
   {
     title: "Company",
     links: [
+      { href: "/dashboard/settings/company", label: "Our company", hint: "Legal name, who signs, bank account" },
       { href: "/dashboard/settings/branding", label: "Branding", hint: "Name, logo and colour guests and owners see" },
       { href: "/dashboard/finance/statement-settings", label: "Owner statements", hint: "What goes into a monthly statement" },
       { href: "/dashboard/audit", label: "Audit log", hint: "Who changed what, and when" },

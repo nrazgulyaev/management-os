@@ -13,6 +13,8 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createVillaSchema } from "./schema";
+import { acFields, saveAc } from "./ac";
+import { readAc } from "./ac-pure";
 import { parseCoordinates } from "./geo";
 import type { ActionResult } from "@/features/projects/actions";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
@@ -41,6 +43,10 @@ export async function createVillaAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const posted = acFields(formData);
+  const ac = posted && readAc(posted);
+  if (ac && !ac.ok) return { ok: false, error: ac.error };
 
   const db = getDb();
   if (!db) {
@@ -118,6 +124,7 @@ export async function createVillaAction(
       })
       .returning({ id: villas.id });
     id = row.id;
+    if (ac) await saveAc(db, organizationId, id, ac.units);
   } catch (err) {
     const msg = dbErrorText(err);
     return {
@@ -131,7 +138,7 @@ export async function createVillaAction(
     action: "villa.create",
     entityType: "villa",
     entityId: id,
-    after: d,
+    after: ac ? { ...d, airConditioners: ac.units } : d,
   });
 
   revalidatePath("/dashboard/villas");
@@ -157,6 +164,10 @@ export async function updateVillaAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const posted = acFields(formData);
+  const ac = posted && readAc(posted);
+  if (ac && !ac.ok) return { ok: false, error: ac.error };
 
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -222,6 +233,7 @@ export async function updateVillaAction(
         updatedAt: new Date(),
       })
       .where(eq(villas.id, id.data));
+    if (ac) await saveAc(db, organizationId, id.data, ac.units);
   } catch (err) {
     const msg = dbErrorText(err);
     return {
@@ -240,7 +252,7 @@ export async function updateVillaAction(
       createdAt: before.villas.createdAt.toISOString(),
       updatedAt: before.villas.updatedAt.toISOString(),
     },
-    after: d,
+    after: ac ? { ...d, airConditioners: ac.units } : d,
   });
 
   revalidatePath("/dashboard/villas");

@@ -6,12 +6,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { villaAcUnits } from "@/lib/db/schema/owner-agreements";
 import { assetTypes } from "@/lib/db/schema/asset-types";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
 import { canManageEntity } from "@/features/auth/permissions";
 import type { ActionResult } from "@/features/projects/actions";
+import { readAc, readArea, type AcKind } from "./ac-pure";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 
 /**
@@ -51,6 +53,10 @@ const villaTypeSchema = z.object({
   bedrooms: z.coerce.number().int().min(0).max(50).default(0),
   count: z.coerce.number().int().min(1, "At least 1 villa").max(100),
   nightlyRateUsd: z.coerce.number().min(0).optional(),
+  /** Square metres of one villa of this type. */
+  area: z.string().max(12).default(""),
+  /** Air conditioners in one villa of this type. */
+  ac: z.record(z.string(), z.string().max(6)).default({}),
 });
 
 const complexSchema = z.object({
@@ -85,10 +91,19 @@ export async function createComplexAction(
     };
   }
 
+  const d = parsed.data;
+  const facts: { area: string | null; ac: { kind: AcKind; units: number }[] }[] = [];
+  for (const t of d.types) {
+    const area = readArea(t.area);
+    if (area === undefined) return { ok: false, error: `${t.name}: enter the area in square metres, for example 185 or 185.5.` };
+    const ac = readAc(t.ac);
+    if (!ac.ok) return { ok: false, error: `${t.name}. ${ac.error}` };
+    facts.push({ area, ac: ac.units });
+  }
+
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
 
-  const d = parsed.data;
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const projectBlock = await limitBlockMessage(organizationId, "limit.project_count", {
@@ -141,12 +156,15 @@ export async function createComplexAction(
           assetTypeId: at.id,
           status: "ready",
           bedrooms: t.bedrooms,
+          builtAreaSqm: facts[typeIdx - 1].area,
           managementModel: "individual",
           currentNightlyRateUsd:
             t.nightlyRateUsd !== undefined ? String(t.nightlyRateUsd) : null,
         };
       });
-      await db.insert(villas).values(villaRows);
+      const made = await db.insert(villas).values(villaRows).returning({ id: villas.id });
+      const { ac } = facts[typeIdx - 1];
+      if (ac.length) await db.insert(villaAcUnits).values(made.flatMap((v) => ac.map((a) => ({ ...a, villaId: v.id, organizationId }))));
       totalVillas += t.count;
     }
   } catch (err) {

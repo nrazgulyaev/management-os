@@ -3,7 +3,7 @@ import { FigureStrip, WorkEmpty, WorkHead } from "@/components/dashboard/work-pa
 import { showTotals } from "@/features/finance/totals";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listOwnersForCrm } from "@/features/owners/services";
+import { listOwnersForCrm, listOwnershipShares } from "@/features/owners/services";
 import { OnboardOwnerLauncher } from "@/components/owners/onboard-owner-launcher";
 import { listVillas } from "@/features/villas/services";
 import { canManageEntity } from "@/features/auth/permissions";
@@ -116,7 +116,9 @@ export default async function OwnersPage() {
     "owner",
     owners.map((o) => o.id),
   );
-  const availableVillas = villas.map((v) => ({
+  // A villa that already has an owner is shared through Ownership shares, not here.
+  const taken = new Set((await listOwnershipShares()).filter((s) => s.status === "active").map((s) => s.villaId));
+  const availableVillas = villas.filter((v) => !taken.has(v.id)).map((v) => ({
     id: v.id,
     label: v.name ? `${v.unitCode} · ${v.name}` : v.unitCode,
   }));
@@ -189,6 +191,7 @@ export default async function OwnersPage() {
         lead="People and companies whose villas you manage: what they earned, whether they see it online, and who needs a call."
         actions={
           <>
+            <Link href="/dashboard/owners/agreements" className="btn btn-secondary btn-sm">Agreements</Link>
             <Link href="/dashboard/owners/weekly" className="btn btn-secondary btn-sm">Weekly letter</Link>
             {add}
           </>

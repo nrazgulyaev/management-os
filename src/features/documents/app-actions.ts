@@ -1,5 +1,6 @@
 "use server";
 
+import { AGREEMENT_FILE, isAgreementFile } from "@/features/owner-agreements/file-guard";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -104,6 +105,7 @@ export async function deleteDocumentAppAction(input: {
     .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "Document not found." };
+  if (await isAgreementFile(db, id.data, g.organizationId)) return { ok: false, error: AGREEMENT_FILE };
 
   await db
     .delete(documents)

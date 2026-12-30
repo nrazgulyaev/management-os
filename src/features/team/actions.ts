@@ -22,7 +22,7 @@ import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb, rowsOf } from "@/lib/db/client";
 import { teamInvitations } from "@/lib/db/schema/team-invitations";
@@ -1289,4 +1289,19 @@ export async function inviteOwnerToPortalAction(
     emailDelivered: emailReallyDelivered(emailResult.status),
     email,
   };
+}
+
+/** The link of an owner's open invitation, to send it to them again by hand. */
+export async function ownerInviteLinkAction(ownerId: string): Promise<{ ok: true; acceptUrl: string; email: string } | { ok: false; error: string }> {
+  await requirePermission("owner_access.manage");
+  const me = await getCurrentAppUser();
+  if (!me?.organizationId || !z.string().uuid().safeParse(ownerId).success) return { ok: false, error: "No open invitation." };
+  const [row] = await requireDb()
+    .select({ token: teamInvitations.token, email: teamInvitations.email, expiresAt: teamInvitations.expiresAt })
+    .from(teamInvitations)
+    .where(and(eq(teamInvitations.ownerId, ownerId), eq(teamInvitations.organizationId, me.organizationId), eq(teamInvitations.status, "pending")))
+    .orderBy(desc(teamInvitations.expiresAt))
+    .limit(1);
+  if (!row || row.expiresAt < new Date()) return { ok: false, error: "The invitation has expired. Take it back under Manage access and invite again." };
+  return { ok: true, acceptUrl: inviteUrl(row.token), email: row.email };
 }

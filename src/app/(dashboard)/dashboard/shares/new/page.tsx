@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function NewSharePage({
   searchParams,
 }: {
-  searchParams: Promise<{ villaId?: string }>;
+  searchParams: Promise<{ villaId?: string; ownerId?: string }>;
 }) {
-  const { villaId } = await searchParams;
+  const { villaId, ownerId } = await searchParams;
   const [owners, projects, villas] = await Promise.all([
     listOwners(),
     listProjects(),
@@ -28,6 +28,7 @@ export default async function NewSharePage({
       />
       <DbStatusNotice />
       <ShareForm
+        defaultOwnerId={owners.some((o) => o.id === ownerId) ? ownerId : undefined}
         defaultVillaId={villas.some((v) => v.id === villaId) ? villaId : undefined}
         owners={owners.map((o) => ({ id: o.id, label: o.displayName }))}
         projects={projects.map((p) => ({ id: p.id, label: p.name }))}

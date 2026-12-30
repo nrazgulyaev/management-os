@@ -120,6 +120,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: "/dashboard/villas", label: "Villas" },
       { href: "/dashboard/owners", label: "Owners" },
+      { href: "/dashboard/owners/agreements", label: "Agreements" },
       { href: "/dashboard/owners/threads", label: "Owner inbox" },
       { href: "/dashboard/owner-stays/requests", label: "Stay requests" },
       { href: "/dashboard/projects", label: "Projects" },
