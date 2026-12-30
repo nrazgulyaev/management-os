@@ -140,6 +140,7 @@ export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocuments
     };
   }
 
+  const mine = await documentsForOwners([ownerId]);
   const rows = await db
     .select({
       id: documents.id,
@@ -155,9 +156,9 @@ export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocuments
     .from(documents)
     .where(
       and(
-        documentsForOwners([ownerId]),
+        mine,
         // The contract of an agreement opens from the agreement itself.
-        notExists(db.select({ one: sql`1` }).from(ownerAgreements).where(eq(ownerAgreements.documentId, documents.id))),
+        notExists(db.select({ one: sql`1` }).from(ownerAgreements).where(and(eq(ownerAgreements.documentId, documents.id), eq(ownerAgreements.organizationId, documents.organizationId)))),
       ),
     )
     .orderBy(desc(documents.createdAt))

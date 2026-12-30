@@ -258,7 +258,7 @@ export async function deleteDocument(
     .limit(1);
   if (!doc) return { ok: false, error: "Document not found" };
   // Before the file goes: the row below would refuse, and the contract would be lost.
-  if (await isAgreementFile(db, documentId)) return { ok: false, error: AGREEMENT_FILE };
+  if (await isAgreementFile(db, documentId, organizationId)) return { ok: false, error: AGREEMENT_FILE };
   if (admin && doc.bucket && doc.path) {
     await admin.storage.from(doc.bucket).remove([doc.path]).catch(() => null);
   }

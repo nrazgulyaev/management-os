@@ -105,7 +105,7 @@ export async function deleteDocumentAppAction(input: {
     .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "Document not found." };
-  if (await isAgreementFile(db, id.data)) return { ok: false, error: AGREEMENT_FILE };
+  if (await isAgreementFile(db, id.data, g.organizationId)) return { ok: false, error: AGREEMENT_FILE };
 
   await db
     .delete(documents)

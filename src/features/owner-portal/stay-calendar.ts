@@ -4,10 +4,11 @@ import { requireDb } from "@/lib/db/client";
 import { bookings, guests } from "@/lib/db/schema/bookings";
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { ownershipShares } from "@/lib/db/schema/ownership";
-import { villas } from "@/lib/db/schema/projects";
+import { projects, villas } from "@/lib/db/schema/projects";
 import { loadOccupancyFacts } from "@/features/availability/occupancy";
 import { occupiedRanges, villaNights, type OccupancyReason } from "@/features/availability/villa-availability";
 import { calculateAllowanceUsage, getApplicableOwnerStayPolicy } from "@/features/owner-stays/services";
+import { getOwnerOrgId } from "@/features/owner-portal/owner-context";
 import { maskedGuestLabel } from "@/features/owner-portal/guest-privacy";
 import { baliDate } from "@/lib/stay-dates";
 import { addDays, horizon, type CalendarRange, type CalendarVilla } from "./stay-pure";
@@ -33,10 +34,13 @@ export async function getStayCalendar(ownerId: string): Promise<{ today: string;
   const today = baliDate();
   const from = `${today.slice(0, 7)}-01`;
   const to = horizon(today);
+  const organizationId = await getOwnerOrgId(ownerId);
+  if (!organizationId) return { today, villas: [] };
   const homes = await db
     .selectDistinct({ id: villas.id, code: villas.unitCode, name: villas.name, projectId: villas.projectId })
     .from(ownershipShares)
     .innerJoin(villas, eq(villas.id, ownershipShares.villaId))
+    .innerJoin(projects, and(eq(projects.id, villas.projectId), eq(projects.organizationId, organizationId)))
     .where(and(eq(ownershipShares.ownerId, ownerId), eq(ownershipShares.status, "active")))
     .orderBy(villas.unitCode);
   if (homes.length === 0) return { today, villas: [] };

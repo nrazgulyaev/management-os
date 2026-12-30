@@ -36,7 +36,6 @@
     "src/features/owner-portal/get-statement-dispute-state.ts",
     "src/features/owner-portal/get-villa.ts",
     "src/features/owner-portal/impersonation-actions.ts",
-    "src/features/owner-portal/payout-edit-actions.ts",
     "src/features/owner-portal/profile-actions.ts",
     "src/features/owner-statements/actions.ts",
     "src/features/owner-statements/auto-ack.ts",
