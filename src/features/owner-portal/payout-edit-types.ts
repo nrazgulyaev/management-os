@@ -1,5 +1,5 @@
 /**
- * Client-safe types + constants for the 2FA-gated payout-edit flow.
+ * Client-safe types + constants for the payout account form.
  *
  * Kept separate from payout-edit-actions.ts because that file is
  * "use server" and may export ONLY async functions.
@@ -13,26 +13,25 @@ export interface PayoutMethodTypeOption {
 }
 
 export const PAYOUT_METHOD_TYPE_OPTIONS: PayoutMethodTypeOption[] = [
-  { value: "bank_idr", label: "Indonesian bank (IDR)" },
-  { value: "bank_intl", label: "International bank wire" },
-  { value: "wise", label: "Wise · multi-currency" },
+  { value: "bank_idr", label: "Indonesian bank" },
+  { value: "bank_intl", label: "International bank" },
+  { value: "wise", label: "Wise" },
 ];
 
-/** Result of step 1 — request a confirmation code to gate the edit. */
+/** Result of asking for a code. The code itself is only ever in the email. */
 export type PayoutCodeState =
-  | { ok: true; demoCode: string; expiresInSeconds: number }
-  | { ok: false; error: string }
-  | null;
+  | { ok: true; sentTo: string }
+  | { ok: false; error: string };
 
-/** Result of step 2 — verify the code and persist the new payout method. */
-export type PayoutSaveState = { ok: boolean; error?: string } | null;
+/** Result of checking the code and saving the account. */
+export type PayoutSaveState = { ok: boolean; error?: string };
 
-/** Read shape for pre-filling the edit form (no secrets — masked tail only). */
+/** Read shape for pre-filling the edit form (last digits only). */
 export interface PayoutEditView {
   hasMethod: boolean;
   methodType: PayoutMethodTypeValue;
   currency: string;
   accountLabel: string;
   bankName: string;
-  maskedAccount: string;
+  last4: string | null;
 }

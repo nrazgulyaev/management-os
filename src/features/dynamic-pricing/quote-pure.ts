@@ -10,8 +10,9 @@
  *   2. day-of-week
  *   3. occupancy
  *   4. close-out
- *   5. channel
- *   6. clamp to (min_rate_minor, max_rate_minor)
+ *   5. price autopilot
+ *   6. channel
+ *   7. clamp to (min_rate_minor, max_rate_minor)
  *
  * stop-sell rules + close-out `stop_sell` short-circuit availability;
  * min-stay rules are evaluated against the requested LOS.
@@ -131,6 +132,13 @@ export function applyModifierMinor(
   // fixed
   const amount = asBigint(modifier.modifierAmountMinor ?? 0);
   return baseMinor + amount;
+}
+
+/** A price moved by whole percents, in whole units of money; thousands for rupiah. */
+export function percentOf(base: bigint, percent: number, currency: string): bigint {
+  const step = currency === "IDR" ? 100_000 : 100;
+  const next = Math.round((Number(base) * (100 + percent)) / 100 / step) * step;
+  return BigInt(Math.max(step, next));
 }
 
 /**
@@ -289,6 +297,7 @@ export type ExplanationStepType =
   | "day_of_week"
   | "occupancy"
   | "close_out"
+  | "autopilot"
   | "channel"
   | "manual_override"
   | "clamp"
@@ -313,6 +322,8 @@ export interface QuoteNightInput {
   manualBlock?: { reason: string } | null;
   /** Optional manual nightly override that wins over modifiers. */
   manualOverrideMinor?: bigint | null;
+  /** The price autopilot's change to the price by the rules. */
+  auto?: NightSetting["auto"];
 }
 
 export interface QuoteNight {
@@ -482,6 +493,20 @@ export function quoteNight(input: QuoteNightInput): QuoteNight {
       }
     }
 
+    if (input.auto && input.auto.percent !== 0) {
+      const before = current;
+      const after = percentOf(current, input.auto.percent, bundle.ruleSet.currency);
+      explanation.push({
+        label: `Autopilot · ${input.auto.reason}`,
+        type: "autopilot",
+        amountDeltaMinor: after - before,
+        percentDelta: input.auto.percent / 100,
+        beforeMinor: before,
+        afterMinor: after,
+      });
+      current = after;
+    }
+
     const ch = resolveChannelRule(input.channelKey, bundle.channels);
     if (ch) {
       const before = current;
@@ -593,11 +618,14 @@ export function quoteStay(input: QuoteStayInput): QuoteStay {
     };
   }
   const typedMinStay = input.nightSettings?.[input.checkIn]?.minStay ?? null;
+  const autoMinStay = input.nightSettings?.[input.checkIn]?.auto?.minStay ?? null;
   const minStay = input.ignoreStayLimits
     ? { minLos: 1, ruleId: null, name: null }
     : typedMinStay !== null
       ? { minLos: typedMinStay, ruleId: null, name: "Set in the calendar" }
-      : resolveMinStayRequirement(input.checkIn, input.checkOut, input.bundle.minStay);
+      : autoMinStay !== null
+        ? { minLos: autoMinStay, ruleId: null, name: null }
+        : resolveMinStayRequirement(input.checkIn, input.checkOut, input.bundle.minStay);
   const closedEnd = input.ignoreStayLimits
     ? null
     : input.nightSettings?.[input.checkIn]?.closedToArrival
@@ -658,6 +686,7 @@ export function quoteStay(input: QuoteStayInput): QuoteStay {
       bundle: input.bundle,
       manualBlock: block,
       manualOverrideMinor: override != null ? asBigint(override) : null,
+      auto: input.nightSettings?.[date]?.auto,
     });
     nightly.push(nq);
     if (!nq.available) {
@@ -771,7 +800,7 @@ export function channelNights(input: {
   return enumerateStayNights(input.from, input.to).map((date) => {
     const set = input.settings[date];
     const override = set?.priceMinor ?? null;
-    const quote = quoteNight({ date, today: input.today, channelKey, occupancy: 0, bundle, manualOverrideMinor: override });
+    const quote = quoteNight({ date, today: input.today, channelKey, occupancy: 0, bundle, manualOverrideMinor: override, auto: set?.auto });
     const price = quote.finalRateMinor;
     const closeOut = resolveCloseOutRule(parseIsoDate(date)!, today, input.bundle.closeOut);
     const stop = resolveStopSell(date, channelKey, stops);
@@ -780,7 +809,7 @@ export function channelNights(input: {
     return {
       date,
       priceMinor: price > 0n ? price : null,
-      minStay: set?.minStay ?? arrivalMinStay(date, bundle.minStay),
+      minStay: set?.minStay ?? set?.auto?.minStay ?? arrivalMinStay(date, bundle.minStay),
       closed: stop !== null || lastMinuteStop || set?.closed === true,
       closedToArrival: set?.closedToArrival === true,
       closedToDeparture: set?.closedToDeparture === true,

@@ -6,7 +6,7 @@ import { requireDb, type DB } from "@/lib/db/client";
 import { villaRateOverrides } from "@/lib/db/schema/dynamic-pricing";
 import { loadOccupancyFacts, type DbExecutor } from "@/features/availability/occupancy";
 import { addDaysIso, baliDate, villaNights } from "@/features/availability/villa-availability";
-import { channelNights, enumerateStayNights } from "@/features/dynamic-pricing/quote-pure";
+import { channelNights, enumerateStayNights, percentOf } from "@/features/dynamic-pricing/quote-pure";
 import { loadVillaPricing } from "@/features/dynamic-pricing/services";
 import { formatMoneyMinor } from "@/lib/money";
 import { listBoardVillas } from "./board";
@@ -147,13 +147,6 @@ const isEmpty = (s: NightState) => s.p === null && s.m === null && !s.x && !s.a 
 export function same(a: NightState | null, b: NightState | null): boolean {
   if (!a || !b) return a === b;
   return a.p === b.p && (a.p === null || a.c === b.c) && a.m === b.m && a.x === b.x && a.a === b.a && a.z === b.z;
-}
-
-/** Whole units of money; thousands for rupiah. */
-function percentOf(base: bigint, percent: number, currency: string): bigint {
-  const step = currency === "IDR" ? 100_000 : 100;
-  const next = Math.round((Number(base) * (100 + percent)) / 100 / step) * step;
-  return BigInt(Math.max(step, next));
 }
 
 function span(values: Array<bigint | null>, currency: string): string {

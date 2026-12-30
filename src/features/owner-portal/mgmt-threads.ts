@@ -257,9 +257,7 @@ export async function getOwnerGroundingContext(
     /* ignore */
   }
 
-  // Most recent few statements: period, status, net payout in USD. This is
-  // also the payout source of truth — distributions are derived from `sent`
-  // statements (see listMyDistributions), there is no owner_distributions table.
+  // Most recent few statements: period, status, net payout in USD.
   try {
     const stmts = rowsOf<{
       statement_code: string;

@@ -132,10 +132,11 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: "/dashboard/finance", label: "Finance" },
       { href: "/dashboard/finance/statements", label: "Owner statements" },
+      { href: "/dashboard/finance/balances", label: "Owner balances" },
       { href: "/dashboard/finance/payouts", label: "Owner payouts" },
       { href: "/dashboard/finance/expenses", label: "Expenses" },
       { href: "/dashboard/payments", label: "Payments" },
-      { href: "/dashboard/payroll", label: "Payroll" },
+      { href: "/dashboard/payroll", label: "Payroll", more: true },
       { href: "/dashboard/finance/reports", label: "Financial reports", more: true },
       { href: "/dashboard/finance/taxes", label: "Taxes", more: true },
       { href: "/dashboard/finance/split", label: "Owners and us", more: true },

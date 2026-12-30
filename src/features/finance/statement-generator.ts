@@ -1601,9 +1601,39 @@ async function resolveOwnerCommissionFraction(
 }
 
 /**
+ * Whose statement a month needs: an owner of a villa with a stay that began in it, or
+ * with costs the owner pays. A villa nobody rented still has bills, and without a
+ * statement they would never reach the owner's balance.
+ */
+export async function listStatementTargets(
+  db: DB,
+  organizationId: string,
+  periodMonth: string,
+): Promise<{ owner_id: string; villa_id: string }[]> {
+  return rowsOf<{ owner_id: string; villa_id: string }>(
+    await db.execute(sql`
+      SELECT DISTINCT os.owner_id::text AS owner_id, v.id::text AS villa_id
+        FROM ownership_shares os
+        JOIN villas v ON v.id = os.villa_id
+        JOIN projects p ON p.id = v.project_id
+       WHERE p.organization_id = ${organizationId}::uuid
+         AND os.status = 'active'
+         AND (EXISTS (SELECT 1 FROM bookings b
+                       WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
+                         AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)
+              OR EXISTS (SELECT 1 FROM expense_lines e
+                          WHERE (e.villa_id = v.id
+                                 -- a cost of the complex, split between all its villas
+                                 OR (e.project_id = v.project_id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
+                            AND e.status = 'posted' AND e.owner_chargeable
+                            AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date))`),
+  );
+}
+
+/**
  * CRON-CONVERGENCE — engine-backed replacement for
  * statement-generation.ts `generateAllPendingStatements`. Same org-scoped target
- * query (every owner × villa with an active share + a booking in the month) but
+ * query (see listStatementTargets) but
  * each (owner, villa) is generated via the CANONICAL engine with the
  * reproduce-cron settingsOverride (byte-exact net, Σ(lines)==net invariant,
  * BigInt half-up). The org's stored ledger settings are NOT read or mutated.
@@ -1616,18 +1646,7 @@ export async function generateAllPendingStatementsViaEngine(
   const orgId = await requireOrgId();
   const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
 
-  const rows = await db.execute<{ owner_id: string; villa_id: string }>(sql`
-    SELECT DISTINCT os.owner_id::text AS owner_id, b.villa_id::text AS villa_id
-      FROM ownership_shares os
-      JOIN bookings b ON b.villa_id = os.villa_id
-      JOIN villas v ON v.id = b.villa_id
-      JOIN projects p ON p.id = v.project_id
-     WHERE p.organization_id = ${orgId}::uuid
-       AND os.status = 'active'
-       AND b.status IN ('confirmed','checked_in','checked_out')
-       AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
-  `);
-  const targets = rowsOf<{ owner_id: string; villa_id: string }>(rows);
+  const targets = await listStatementTargets(db, orgId, periodMonth);
 
   const out: Array<{ ownerId: string; villaId: string; statementId: string }> = [];
   for (const t of targets) {
