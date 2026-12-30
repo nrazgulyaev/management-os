@@ -105,7 +105,7 @@ export function HandoffModal({
         </Field>
 
         <Field label="Priority">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <div className="pop-choice">
             {PRIORITY_OPTIONS.map((p) => (
               <label
                 key={p.value}

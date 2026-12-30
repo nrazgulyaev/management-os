@@ -1,12 +1,12 @@
 "use client";
 
+import { formatMoneyMinor } from "@/lib/money";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { useMemo, useState } from "react";
 import { useActionState } from "react";
 import { submitGuestOrderAction } from "@/features/guest-services/actions";
 import {
   describePricingModel,
-  formatMinorMoney,
   priceGuestService,
   type PricingModel,
 } from "@/features/guest-services/pricing";
@@ -121,7 +121,7 @@ function ServiceCard({
       ? "On request"
       : service.pricingModel === "free"
         ? "Complimentary"
-        : `${formatMinorMoney(service.basePriceMinor, service.currency)} · ${describePricingModel(
+        : `${formatMoneyMinor(service.basePriceMinor, service.currency)} · ${describePricingModel(
             service.pricingModel,
           ).toLowerCase()}`;
   return (
@@ -259,7 +259,7 @@ function ServiceModal({
                   <span className="text-xs font-mono tabular-nums">
                     {o.priceDeltaMinor === 0n
                       ? "—"
-                      : `+${formatMinorMoney(o.priceDeltaMinor, service.currency)}`}
+                      : `+${formatMoneyMinor(o.priceDeltaMinor, service.currency)}`}
                   </span>
                 </label>
               ))}
@@ -335,7 +335,7 @@ function ServiceModal({
           <span className="font-mono tabular-nums text-ink">
             {priced.quoteRequired
               ? "On request"
-              : formatMinorMoney(priced.guestPriceMinor, service.currency)}
+              : formatMoneyMinor(priced.guestPriceMinor, service.currency)}
           </span>
         </div>
         {service.cancellationPolicyMd && (
