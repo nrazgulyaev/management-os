@@ -1,0 +1,87 @@
+/* =============================================================
+   Soft motion 2026-12-30 — how buttons, tabs, switches and menus
+   react in the signed-in products, after arconique.com: a quarter
+   of a second, a curve that starts at once and settles slowly.
+   Must stay the LAST import. The press itself (the element gives
+   way under the finger) is components/motion/soft-press.tsx.
+   ============================================================= */
+
+:root {
+  --soft-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --soft-fast: 250ms;
+  --soft-slow: 420ms;
+}
+
+/* What moves when nothing else is said. No weight: any class wins. */
+:where([data-product="management"], [data-product="owner"], [data-product="development"])
+  :where(a[href], button, summary, [role="button"], [role="tab"], [role="menuitem"], input, select, textarea, a > svg, button > svg, summary > svg) {
+  transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, filter, transform;
+}
+:where([data-product]) :where(a[href], button, summary) { -webkit-tap-highlight-color: transparent; }
+
+/* The pace is the same for every class; `:not(#_)` outweighs their own times.
+   A dragged card follows the pointer, so it is left alone. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(a[href], button, summary, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], input, select, textarea):not(#_):not([aria-roledescription], [draggable="true"]),
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(summary, a, button):not(#_) > :is(svg, .chev, .desk-go),
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(.flip i, .toggle, .ap-switch, .ag-toggle):not(#_),
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(.toggle-knob, .ag-toggle span):not(#_),
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(.flip i, .toggle, .ap-switch, .work-group > summary):not(#_)::after {
+  transition-duration: var(--soft-fast);
+  transition-timing-function: var(--soft-ease);
+}
+
+/* Filled buttons rise a little on hover, their arrow leans forward. */
+@media (hover: hover) {
+  :is([data-product="management"], [data-product="owner"], [data-product="development"])
+    :is(.btn-primary, .btn-accent, .btn-terra, .btn-amber, .btn-light, .ui-btn-primary):hover:not(:disabled) {
+    box-shadow: 0 10px 22px -12px rgba(30, 24, 16, 0.5);
+  }
+  :is([data-product="management"], [data-product="owner"], [data-product="development"])
+    :is(.btn, .ui-btn):hover > :is(.lucide-arrow-right, .lucide-chevron-right) {
+    transform: translateX(3px);
+  }
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"])
+  :is(.btn, .ui-btn) > :is(.lucide-arrow-right, .lucide-chevron-right) { transition-property: transform; }
+
+/* ---------- The highlight that slides between tabs ------------ */
+
+.sliding-mark { display: none; }
+[data-mark] > .sliding-mark {
+  display: block; position: absolute; z-index: 0; top: 0; left: 0; pointer-events: none;
+  transition: translate var(--soft-slow) var(--soft-ease), width var(--soft-slow) var(--soft-ease), height var(--soft-slow) var(--soft-ease);
+}
+:is(.rail nav, .section-tabs .strip, .portal-nav, .portal-tabs):has(> .sliding-mark) { position: relative; }
+[data-mark] > :is(a, button) { position: relative; z-index: 1; }
+[data-mark] > :is(a, button).on:not(#_) { background: transparent; border-color: transparent; box-shadow: none; }
+
+:is(.rail nav, .phone-tabs) > .sliding-mark { border-radius: 18px; background: var(--t-paper); }
+.section-tabs .strip > .sliding-mark { border-radius: 999px; background: var(--t-paper); box-shadow: inset 0 0 0 1px var(--t-line); }
+.portal-nav > .sliding-mark { border-radius: 16px; background: var(--t-hero); }
+.portal-tabs > .sliding-mark { border-radius: 14px; background: var(--t-paper); box-shadow: inset 0 0 0 1px var(--t-line); }
+
+/* ---------- Menus open softly --------------------------------- */
+
+@keyframes soft-drop { from { opacity: 0; translate: 0 -6px; scale: 0.98; } }
+@keyframes soft-side { from { opacity: 0; translate: -8px 0; } }
+@keyframes soft-rise { from { translate: 0 100%; } }
+@keyframes soft-show { from { opacity: 0; } }
+
+.nav-pop-panel:not([hidden]), .profile[open] > .menu, .quick-add[open] > :not(summary) {
+  transform-origin: top right;
+  animation: soft-drop var(--soft-fast) var(--soft-ease);
+}
+.rail-more .nav-pop-panel:not([hidden]) { animation-name: soft-side; }
+.phone-menu { animation: soft-rise var(--soft-slow) var(--soft-ease); }
+.phone-menu-back { animation: soft-show var(--soft-fast) ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pop-panel:not([hidden]), .profile[open] > .menu, .quick-add[open] > :not(summary),
+  .phone-menu, .phone-menu-back { animation: none; }
+  [data-mark] > .sliding-mark { transition: none; }
+}

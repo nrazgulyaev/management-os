@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { PageArrival, useMenuPath } from "@/components/navigation/page-arrival";
 import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
+import { SlidingMark } from "@/components/motion/sliding-mark";
 import { ProfileMenu, type ProfileLink } from "./profile-menu";
 import { activePortalNav, type PortalSection } from "./portal-frame-math";
 
@@ -48,6 +49,7 @@ export function PortalFrame({
         <div className="portal-bar">
           <div className="portal-brand">{brand}</div>
           <nav className="portal-nav" aria-label="Sections">
+            <SlidingMark at={active?.section.label} />
             {sections.map((s) => {
               const on = s === active?.section;
               return (
@@ -63,6 +65,7 @@ export function PortalFrame({
       <main className="portal-main">
         {tabs.length > 1 && (
           <nav className="portal-tabs" aria-label={active?.section.label}>
+            <SlidingMark key={active?.section.label} at={active?.item.href} />
             {tabs.map((t) => {
               const on = t === active?.item;
               return (

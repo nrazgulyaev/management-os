@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import { CommandPaletteProvider } from "@/components/command-palette-provider";
+import { SoftPress } from "@/components/motion/soft-press";
 import { AskHost } from "@/components/ui/ask";
 import { isPlatformKey, platformForHost, platformOrigin, type PlatformKey, requestHost } from "@/lib/platform-hosts";
 import "@/styles/fonts.css";
@@ -125,6 +126,7 @@ export default async function RootLayout({
             where the reveal effects actually belong. */}
         <CommandPaletteProvider>{children}</CommandPaletteProvider>
         <AskHost />
+        <SoftPress />
         <Analytics />
       </body>
     </html>

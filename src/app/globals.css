@@ -83,3 +83,5 @@
 @import "../styles/theme-finance.css";
 @import "../styles/theme-owners.css";
 @import "../styles/theme-service-charge.css";
+/* Pace of buttons, tabs and menus. Must stay LAST. */
+@import "../styles/soft-motion.css";

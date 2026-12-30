@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useMenuPath } from "@/components/navigation/page-arrival";
 import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
+import { SlidingMark } from "@/components/motion/sliding-mark";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { NavPopover } from "./nav-popover";
 import { activeNavHref } from "./sidebar-nav-math";
@@ -27,6 +28,7 @@ export function SectionTabs({ groups, homeHref }: { groups: DashboardNavGroup[];
   return (
     <nav className="section-tabs" aria-label={`${group.title} pages`}>
       <div className="strip" ref={ref}>
+        <SlidingMark key={group.title} at={active} />
         {tabs.map((i) => (
           <Link
             key={i.href}

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useMenuPath } from "@/components/navigation/page-arrival";
 import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
+import { SlidingMark } from "@/components/motion/sliding-mark";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { DashboardIcon } from "./icons";
 import { NavPopover } from "./nav-popover";
@@ -48,6 +49,7 @@ export function NavRail({
         <DashboardIcon name="logo" width={24} height={24} />
       </Link>
       <nav aria-label="Sections">
+        <SlidingMark at={activeTitle} />
         {shown.map(section)}
         {rest.length > 0 && (
           <NavPopover
