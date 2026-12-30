@@ -64,6 +64,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   // identity / system
   "users.read": ["super_admin", "director"],
   "users.write": ["super_admin"],
+  "billing.read": ["super_admin", "director", "finance_manager"],
   // White-label branding of external surfaces (portals / emails / PDFs).
   "branding.manage": ["super_admin", "director"],
   "roles.assign": ["super_admin"],

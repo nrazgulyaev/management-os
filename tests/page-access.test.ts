@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { accessKeyFor, PAGE_RULES } from "../src/config/navigation/page-access";
+import { shortMenu } from "../src/config/navigation/role-sections";
 import { MGMT_DASHBOARD_NAV } from "../src/config/navigation/management";
 import { hasPermission, INTERNAL_ROLES, isFieldOnly, ROLE_CAPABILITIES, type CurrentUserContext, type RoleKey } from "../src/features/auth/permission-matrix";
 import { defaultAccess, isPermissionKey, MATRIX_CABINETS } from "../src/features/keystone/matrix";
@@ -71,4 +72,17 @@ test("concierge sees guests, not the company's money or papers", () => {
   const menu = menuOf("concierge");
   for (const h of ["/dashboard/front-office", "/dashboard/bookings", "/dashboard/guests", "/dashboard/concierge", "/dashboard/guest-services/orders", "/dashboard/readiness"]) assert.ok(menu.includes(h), h);
   for (const h of ["/dashboard/finance", "/dashboard/payroll", "/dashboard/owners", "/dashboard/documents", "/dashboard/procurement/orders", "/dashboard/utilities", "/dashboard/jobs", "/dashboard/settings"]) assert.ok(!menu.includes(h), h);
+});
+
+test("the concierge has a short menu, and every page in it opens", () => {
+  const menu = shortMenu(["concierge"])!;
+  const listed = new Set(MGMT_DASHBOARD_NAV.flatMap((g) => g.items.map((i) => i.href)));
+  for (const h of menu) assert.ok(listed.has(h) && opens("concierge", h), h);
+  assert.equal(shortMenu(["concierge", "accountant"]), null);
+  assert.equal(shortMenu(["operations_manager"]), null);
+});
+
+test("the company's own subscription is offered only to those who may see it", () => {
+  for (const r of ["super_admin", "director", "finance_manager"] as RoleKey[]) assert.ok(menuOf(r).includes("/dashboard/billing"), r);
+  for (const r of ["operations_manager", "concierge", "accountant"] as RoleKey[]) assert.ok(!menuOf(r).includes("/dashboard/billing"), r);
 });

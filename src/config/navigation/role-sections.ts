@@ -20,6 +20,42 @@ export const ROLE_SECTIONS: Partial<Record<RoleKey, readonly string[]>> = {
   accountant: ["Home", "Finance", "Owners", "Stock"],
 };
 
+/**
+ * Short menus for roles that need only part of a section. Pages left out of
+ * the list still open by link; access is decided in `page-access.ts`.
+ */
+export const ROLE_MENU: Partial<Record<RoleKey, readonly string[]>> = {
+  concierge: [
+    "/dashboard",
+    "/dashboard/attention",
+    "/dashboard/inbox",
+    "/dashboard/tasks",
+    "/dashboard/bookings",
+    "/dashboard/bookings/calendar",
+    "/dashboard/guests",
+    "/dashboard/availability",
+    "/dashboard/front-office",
+    "/dashboard/front-office/arrivals",
+    "/dashboard/front-office/in-house",
+    "/dashboard/front-office/departures",
+    "/dashboard/concierge",
+    "/dashboard/guest-services/orders",
+    "/dashboard/readiness",
+    "/dashboard/villa-guides",
+    "/dashboard/guest-stays",
+    "/dashboard/operations/tasks",
+    "/dashboard/operations/service-requests",
+    "/dashboard/notifications",
+  ],
+};
+
+/** Union over the person's roles; null means "every page the person may open". */
+export function shortMenu(roles: readonly string[]): Set<string> | null {
+  const lists = roles.map((r) => ROLE_MENU[r as RoleKey]);
+  if (lists.length === 0 || lists.some((l) => !l)) return null;
+  return new Set(lists.flatMap((l) => [...l!]));
+}
+
 /** Union over the person's roles; null means "show everything". */
 export function focusSections(roles: readonly string[]): Set<string> | null {
   if (roles.length === 0) return null;
