@@ -11,8 +11,9 @@
 
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { popHost } from "@/components/ui/pop-host";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Upload, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import { completeDrawingRevisionUploadAction } from "@/lib/development/server/knowledge-base/kb-file-actions";
 import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
 import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
@@ -83,36 +84,36 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
           Add revision
         </button>
       </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg rounded-3xl bg-surface shadow-[var(--shadow-floating)] flex flex-col max-h-[90vh]">
-          <header className="flex items-start justify-between gap-2 px-5 py-4 border-b border-line-soft">
-            <div>
-              <Dialog.Title className="text-base font-medium text-ink">Add revision</Dialog.Title>
-              <Dialog.Description className="text-xs text-ink-tertiary mt-0.5">
-                Upload the drawing file. The revision starts as a draft — move it through review from the revisions table.
+      <Dialog.Portal container={popHost()}>
+        <Dialog.Overlay className="modal-overlay" />
+        <Dialog.Content className="modal md">
+          <header className="modal-head">
+            <div className="body">
+              <Dialog.Title asChild>
+                <h3>Add revision</h3>
+              </Dialog.Title>
+              <Dialog.Description asChild>
+                <p className="sub">Upload the drawing file. The revision starts as a draft: move it through review from the revisions table.</p>
               </Dialog.Description>
             </div>
-            <Dialog.Close className="text-ink-tertiary hover:text-ink rounded-sm p-1 disabled:opacity-50" disabled={busy} aria-label="Close">
-              <X className="w-4 h-4" />
+            <Dialog.Close className="close" disabled={busy} aria-label="Close">
+              <X aria-hidden />
             </Dialog.Close>
           </header>
-          <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0" noValidate data-testid="drawing-add-revision-form">
-            <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="flex flex-col gap-1 text-xs font-medium text-ink-secondary">
+          <form onSubmit={onSubmit} noValidate data-testid="drawing-add-revision-form">
+            <div className="modal-body grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">
+              <label className="flex flex-col gap-2 text-sm font-medium text-ink-secondary">
                 Revision label *
                 <input name="revisionLabel" required placeholder="A, B, 01, …" className={inputCls} disabled={busy} />
               </label>
-              <label className="flex flex-col gap-1 text-xs font-medium text-ink-secondary">
+              <label className="flex flex-col gap-2 text-sm font-medium text-ink-secondary">
                 Revision date
                 <input name="revisionDate" type="date" className={inputCls} disabled={busy} />
                 <span className="font-normal text-ink-tertiary">Defaults to today.</span>
               </label>
-              <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-ink-secondary">
+              <label className="md:col-span-2 flex flex-col gap-2 text-sm font-medium text-ink-secondary">
                 Drawing file *
-                <span className="flex items-center gap-2 rounded-sm border border-dashed border-line-soft px-3 py-3 text-sm font-normal text-ink">
-                  <Upload className="w-4 h-4 text-ink-tertiary" />
-                  <input
+                <input
                     type="file"
                     accept={KB_UPLOAD_RULES.drawing.accept}
                     disabled={busy}
@@ -120,18 +121,16 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
                       setFile(ev.target.files?.[0] ?? null);
                       setError(null);
                     }}
-                    className="text-sm"
-                    data-testid="drawing-revision-file"
+                                        data-testid="drawing-revision-file"
                   />
-                </span>
                 <span className="font-normal text-ink-tertiary">{KB_UPLOAD_RULES.drawing.label}.</span>
               </label>
-              <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-ink-secondary">
+              <label className="md:col-span-2 flex flex-col gap-2 text-sm font-medium text-ink-secondary">
                 Revision reason
                 <textarea name="revisionReason" rows={3} placeholder="What changed in this revision?" className={inputCls} disabled={busy} />
               </label>
               {progress !== null && (
-                <div className="col-span-2 text-xs text-ink-tertiary">
+                <div className="md:col-span-2 text-xs text-ink-tertiary">
                   Uploading… {progress}%
                   <div className="mt-1 h-1.5 rounded bg-muted">
                     <div className="h-1.5 rounded bg-accent" style={{ width: `${progress}%` }} />
@@ -139,18 +138,18 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
                 </div>
               )}
               {error && (
-                <div role="alert" className="col-span-2 text-sm text-danger bg-danger-weak/40 rounded-sm px-3 py-2">
+                <div role="alert" className="md:col-span-2 pop-problem">
                   {error}
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-line-soft bg-muted/30">
+            <div className="modal-foot">
               <Dialog.Close asChild>
-                <button type="button" disabled={busy} className="inline-flex items-center px-4 py-2 rounded-sm text-sm font-medium border border-line-soft bg-surface text-ink hover:bg-muted disabled:opacity-50">
+                <button type="button" disabled={busy} className="btn btn-secondary">
                   Cancel
                 </button>
               </Dialog.Close>
-              <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-accent text-ink-inverse hover:bg-accent/90 disabled:opacity-50">
+              <button type="submit" disabled={busy} className="btn btn-primary">
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Upload revision
               </button>

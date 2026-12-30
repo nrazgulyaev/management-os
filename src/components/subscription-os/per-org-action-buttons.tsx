@@ -167,7 +167,7 @@ function RecordPaymentForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <fieldset className="flex flex-col gap-1.5 text-sm">
         <legend className="text-label mb-1.5">Paid for</legend>
@@ -188,7 +188,7 @@ function RecordPaymentForm({
         </div>
       </fieldset>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
@@ -232,7 +232,7 @@ function ExtendTrialForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Additional days</span>
@@ -249,7 +249,7 @@ function ExtendTrialForm({
         />
       </label>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
@@ -292,7 +292,7 @@ function MarkAsCompForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Reason</span>
@@ -304,7 +304,7 @@ function MarkAsCompForm({
         />
       </label>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
@@ -347,7 +347,7 @@ function CancelForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Cancellation reason</span>
@@ -363,7 +363,7 @@ function CancelForm({
         period.
       </p>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>

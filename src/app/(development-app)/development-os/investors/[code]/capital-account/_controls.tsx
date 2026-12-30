@@ -173,7 +173,7 @@ function RecordAdjustmentForm({
         Record adjustment
       </Button>
       <EntityModal open={open} onClose={() => setOpen(false)} title="Record adjustment" size="lg">
-        <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <form action={handleSubmit} className="pop-form">
           {error && <div className={errBox}>{error}</div>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Field label="Wallet" required>
@@ -226,7 +226,7 @@ function RecordAdjustmentForm({
           <Field label="Reason" required hint="Recorded on the immutable movement log.">
             <textarea name="reason" required rows={2} className={textareaCls} placeholder="Why this adjustment is being recorded" />
           </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 mt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6">
+          <div className="pop-foot">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>
@@ -316,7 +316,7 @@ function MoveCapitalForm({
         Move capital
       </Button>
       <EntityModal open={open} onClose={() => setOpen(false)} title="Move capital between wallets" size="lg">
-        <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <form action={handleSubmit} className="pop-form">
           {error && <div className={errBox}>{error}</div>}
           <p className="text-[13px] text-ink-tertiary">
             Writes a paired movement: a <code>reinvestment_out</code> (cash debit)
@@ -362,7 +362,7 @@ function MoveCapitalForm({
           <Field label="Reason" required hint="Recorded on both paired movements.">
             <textarea name="reason" required rows={2} className={textareaCls} placeholder="Why capital is being moved" />
           </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 mt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6">
+          <div className="pop-foot">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>
@@ -419,7 +419,7 @@ export function ReverseMovementButton({
         Reverse
       </button>
       <EntityModal open={open} onClose={() => setOpen(false)} title="Reverse movement" size="md">
-        <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <form action={handleSubmit} className="pop-form">
           {error && <div className={errBox}>{error}</div>}
           <p className="text-[13px] text-ink-tertiary">
             Marks the original movement as <code>reversed</code> and writes a
@@ -428,7 +428,7 @@ export function ReverseMovementButton({
           <Field label="Reason" required hint="Stored on the compensating entry.">
             <textarea name="reason" required rows={2} className={textareaCls} placeholder="Why this movement is being reversed" />
           </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 mt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6">
+          <div className="pop-foot">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>

@@ -7,6 +7,7 @@
  * server-side actions enforce permission via `requirePermission`.
  */
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -55,12 +56,10 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
     });
   };
 
-  const runSync = () => {
+  const runSync = async () => {
     setMessage(null);
     if (
-      !confirm(
-        "Pull campaigns from this connection now? Cron normally runs every 6h.",
-      )
+      !(await askConfirm("Update campaigns now? They update by themselves every 6 hours.", "Update now"))
     ) {
       return;
     }
@@ -78,12 +77,9 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
     });
   };
 
-  const runDisconnect = () => {
+  const runDisconnect = async () => {
     setMessage(null);
-    const reason = window.prompt(
-      "Disconnect this connection? Optional reason:",
-      "",
-    );
+    const reason = await askText("Disconnect this connection?", { label: "Reason, if you want to give one", type: "note", min: 0, confirmLabel: "Disconnect", danger: true });
     if (reason === null) return; // user cancelled
     startTransition(async () => {
       const r = await disconnectMarketingConnectionAction({

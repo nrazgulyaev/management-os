@@ -16,7 +16,7 @@ import { SubmitButton } from "@/components/admin/submit-button";
  * Pattern (call site):
  *
  *   const [open, setOpen] = useState(false);
- *   <Button variant="ghost" onClick={() => setOpen(true)}>Archive</Button>
+ *   <Button variant="secondary" onClick={() => setOpen(true)}>Archive</Button>
  *   <ConfirmDialog
  *     open={open}
  *     onClose={() => setOpen(false)}
@@ -81,20 +81,21 @@ export function ConfirmDialog({
       title={title}
       description={description}
       size="sm"
+      question
     >
-      <form action={dispatch} className="px-5 md:px-6 py-5 flex flex-col gap-4">
+      <form action={dispatch} className="pop-form">
         {Object.entries(hiddenFields).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
 
         {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-3 py-2 text-sm text-ink">
+          <div className="pop-problem">
             {state.error}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <div className="pop-foot">
+          <Button type="button" variant="secondary" onClick={onClose}>
             {cancelLabel}
           </Button>
           <SubmitButton

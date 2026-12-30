@@ -8,6 +8,7 @@
  * route — no server action needed since it's a redirect chain.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { disconnectGoogleConnectionAction } from "@/lib/google-workspace/connection-actions";
@@ -25,12 +26,10 @@ export function GoogleWorkspaceActions({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const onDisconnect = () => {
+  const onDisconnect = async () => {
     if (!connectionId || !organizationId) return;
     if (
-      !confirm(
-        "Disconnect Google Workspace? Sync jobs will halt; existing data is preserved.",
-      )
+      !(await askConfirm("Disconnect Google Workspace? New data stops coming in. What is already here stays.", "Disconnect", { danger: true }))
     ) {
       return;
     }

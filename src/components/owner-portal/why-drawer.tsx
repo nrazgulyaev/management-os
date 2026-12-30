@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+import { popHost } from "@/components/ui/pop-host";
 import { EXPLAINERS } from "@/features/owner-statements/explainers";
 
 /**
@@ -24,37 +26,37 @@ export function WhyDrawer({ categoryKey, onOpenChange }: WhyDrawerProps) {
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="why-drawer-overlay" />
-        <Dialog.Content className="why-drawer">
-          <Dialog.Title asChild>
-            <h3>{explainer?.title ?? "Explainer"}</h3>
-          </Dialog.Title>
-          <Dialog.Description asChild>
-            <p className="why-drawer-lede">
-              {explainer?.lede ?? "Pick a line to learn more about it."}
-            </p>
-          </Dialog.Description>
-          {explainer?.body && (
-            <div className="why-drawer-body">
-              {explainer.body.split(/\n\n+/).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
+      <Dialog.Portal container={popHost()}>
+        <Dialog.Overlay className="modal-overlay" />
+        <Dialog.Content className="side-sheet why-drawer">
+          <div className="modal-head">
+            <div className="body">
+              <Dialog.Title asChild>
+                <h3>{explainer?.title ?? "Explainer"}</h3>
+              </Dialog.Title>
             </div>
-          )}
-          {explainer?.example && (
-            <div className="why-drawer-example">
-              <div className="ft mono">Example</div>
-              {explainer.example}
-            </div>
-          )}
-          <button
-            type="button"
-            className="why-drawer-close btn btn-secondary btn-sm"
-            onClick={() => onOpenChange(false)}
-          >
-            Close
-          </button>
+            <button type="button" className="close" onClick={() => onOpenChange(false)} aria-label="Close">
+              <X aria-hidden />
+            </button>
+          </div>
+          <div className="modal-body">
+            <Dialog.Description asChild>
+              <p className="why-drawer-lede">{explainer?.lede ?? "Pick a line to learn more about it."}</p>
+            </Dialog.Description>
+            {explainer?.body && (
+              <div className="why-drawer-body">
+                {explainer.body.split(/\n\n+/).map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
+              </div>
+            )}
+            {explainer?.example && (
+              <div className="why-drawer-example">
+                <b>Example</b>
+                {explainer.example}
+              </div>
+            )}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

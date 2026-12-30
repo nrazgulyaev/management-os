@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { humanize, showDate } from "@/lib/display";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -162,8 +163,8 @@ export function IdentityDocsPanel({
                   <button
                     type="button"
                     disabled={busy !== null || !storageReady}
-                    onClick={() => {
-                      if (window.confirm("Permanently delete this file? This cannot be undone.")) {
+                    onClick={async () => {
+                      if ((await askConfirm("Permanently delete this file? This cannot be undone.", "Delete file", { danger: true }))) {
                         void run(`p:${d.id}`, () => purgeIdentityDocAction(d.id, "deleted by staff"));
                       }
                     }}

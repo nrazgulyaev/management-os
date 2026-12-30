@@ -320,7 +320,7 @@ function PlanForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label className="flex flex-col gap-1.5 text-sm">
@@ -453,7 +453,7 @@ function PlanForm({
 
       {err && <p className="text-xs text-danger">{err}</p>}
 
-      <div className="flex gap-2 justify-end pt-2">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>

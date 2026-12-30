@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -147,8 +148,8 @@ export function UpdateEditor({
               variant="secondary"
               disabled={pending || dirty}
               title={dirty ? "Save your edits first" : undefined}
-              onClick={() => {
-                if (confirm("Rebuild from the latest project data? This replaces ALL three language texts, including your edits.")) {
+              onClick={async () => {
+                if ((await askConfirm("Rebuild from the latest project data? This replaces ALL three language texts, including your edits.", "Rebuild", { danger: true }))) {
                   run(() => rebuildDraftAction({ id }), () => router.refresh());
                 }
               }}
@@ -171,8 +172,8 @@ export function UpdateEditor({
           <Button
             disabled={pending || dirty}
             title={dirty ? "Save your edits first" : undefined}
-            onClick={() => {
-              if (confirm("Approve this text? Approval records you as the approver. Editing later clears it.")) run(() => approveUpdateAction({ id }), () => setNotice("Approved."));
+            onClick={async () => {
+              if ((await askConfirm("Approve this text? Approval records you as the approver. Editing later clears it.", "Approve"))) run(() => approveUpdateAction({ id }), () => setNotice("Approved."));
             }}
           >
             Approve
@@ -181,12 +182,10 @@ export function UpdateEditor({
         {canSend(status) ? (
           <Button
             disabled={pending}
-            onClick={() => {
+            onClick={async () => {
               if (
-                confirm(
-                  `Send this update to ${recipientCount} investor(s) with a commitment in this project? ` +
-                    `It becomes visible in their portal and is emailed to those with an address (${recipientsWithoutEmail} have none). This can't be undone.`,
-                )
+                (await askConfirm(`Send this update to ${recipientCount} investor(s) with a commitment in this project? ` +
+                    `It becomes visible in their portal and is emailed to those with an address (${recipientsWithoutEmail} have none). This can't be undone.`, "Send to investors"))
               ) {
                 run(() => sendUpdateAction({ id }), (r) => setNotice(summaryText((r as unknown as { summary: SendSummary }).summary)));
               }
@@ -199,8 +198,8 @@ export function UpdateEditor({
           <Button
             variant="secondary"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this draft?")) run(() => deleteDraftAction({ id }), () => router.push("/development-os/investor-updates"));
+            onClick={async () => {
+              if ((await askConfirm("Delete this draft?", "Delete draft", { danger: true }))) run(() => deleteDraftAction({ id }), () => router.push("/development-os/investor-updates"));
             }}
           >
             Delete draft

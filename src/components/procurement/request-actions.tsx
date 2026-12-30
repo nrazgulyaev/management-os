@@ -38,7 +38,7 @@ export function RequestActions({
     <div className="flex items-center gap-2 flex-wrap">
       {status === "draft" && (
         <Button size="sm" disabled={pending} onClick={() => run(submitPurchaseRequestAction)}>
-          Submit for approval
+          Ask for a yes
         </Button>
       )}
       {status === "submitted" && canApprove && (
@@ -47,13 +47,13 @@ export function RequestActions({
             Approve
           </Button>
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(rejectPurchaseRequestAction)}>
-            Reject
+            Decline
           </Button>
         </>
       )}
       {status === "approved" && (
         <Button size="sm" disabled={pending} onClick={() => run(createPurchaseOrderFromRequestAction)}>
-          Create PO
+          Make an order
         </Button>
       )}
       {!["ordered", "cancelled", "rejected"].includes(status) && (

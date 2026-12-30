@@ -709,7 +709,7 @@ function EditOverrideModal({
       description={`Settings for ${override.ownerId ? "owner" : "project"} · ${scopeLabel}.`}
       size="lg"
     >
-      <div className="px-4 md:px-5 py-4">
+      <div className="pop-wrap">
         <OverrideForm
           projects={projects}
           owners={owners}
@@ -1023,7 +1023,7 @@ function DeductionsSection({
           title="Edit custom deduction"
           size="lg"
         >
-          <div className="px-4 md:px-5 py-4">
+          <div className="pop-wrap">
             <DeductionForm
               projects={projects}
               owners={owners}

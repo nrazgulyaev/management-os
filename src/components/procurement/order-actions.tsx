@@ -39,22 +39,22 @@ export function OrderActions({
     <div className="flex items-center gap-2 flex-wrap">
       {status === "draft" && (
         <Button size="sm" disabled={pending} onClick={() => run(sendPurchaseOrderAction)}>
-          Send to vendor
+          Send to the supplier
         </Button>
       )}
       {status === "sent" && (
         <Button size="sm" disabled={pending} onClick={() => run(confirmPurchaseOrderAction)}>
-          Confirm
+          Supplier agreed
         </Button>
       )}
       {!isTerminal && canApprove && (
-        <Button size="sm" disabled={pending} onClick={() => run(markPurchaseOrderReceivedAction)}>
-          Mark received
+        <Button size="sm" variant={status === "confirmed" || status === "partially_received" ? undefined : "ghost"} disabled={pending} onClick={() => run(markPurchaseOrderReceivedAction)}>
+          All arrived
         </Button>
       )}
       {!isTerminal && (
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(cancelPurchaseOrderAction)}>
-          Cancel PO
+          Cancel order
         </Button>
       )}
       {error && <span className="text-xs text-danger ml-2">{error}</span>}

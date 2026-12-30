@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -147,7 +148,7 @@ export function ComplianceRow({ entry: e, options }: { entry: RadarEntry; option
               )}
               <button className="text-[12px] underline" onClick={() => setMode(mode === "renew" ? "none" : "renew")}>Renewed</button>
               <button className="text-[12px] underline" onClick={() => setMode(mode === "edit" ? "none" : "edit")}>Edit</button>
-              <button className="text-[12px] underline text-ink-3" disabled={pending} onClick={() => { if (confirm("Archive this item? It leaves the radar.")) run(() => archiveComplianceItemAction(id)); }}>Archive</button>
+              <button className="text-[12px] underline text-ink-3" disabled={pending} onClick={async () => { if ((await askConfirm("Archive this item? It leaves the radar.", "Archive"))) run(() => archiveComplianceItemAction(id)); }}>Archive</button>
             </div>
           ) : (
             <span className="text-[11px] text-ink-3">Edit at source</span>
