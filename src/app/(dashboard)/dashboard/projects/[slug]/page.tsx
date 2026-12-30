@@ -15,6 +15,11 @@ import { listOwnershipShares } from "@/features/owners/services";
 import { listReserveBalances } from "@/features/finance/reserve-balances";
 import { archiveProjectAction, unarchiveProjectAction } from "@/features/projects/actions";
 import { formatMoneyMinor } from "@/lib/money";
+import { VillaFactsButton } from "@/components/villas/villa-facts";
+import { canManageEntity } from "@/features/auth/permissions";
+import { acOfVillas } from "@/features/villas/ac";
+import { acText } from "@/features/villas/ac-pure";
+import { getDb } from "@/lib/db/client";
 
 export const metadata = { title: "Project" };
 export const dynamic = "force-dynamic";
@@ -47,6 +52,9 @@ export default async function ProjectDetailPage({
 
   const shares = allShares.filter(belongsToProject);
   const reserves = allReserves.filter(belongsToProject);
+  const db = getDb();
+  const ac = db && project.source === "db" ? await acOfVillas(db, [...villaIds]) : new Map();
+  const canEditVillas = project.source === "db" && villas.length > 0 && (await canManageEntity("villa"));
   const villaCodeById = new Map(villas.map((v) => [v.id, v.unitCode]));
 
   return (
@@ -98,15 +106,24 @@ export default async function ProjectDetailPage({
         <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 4, fontWeight: 500 }}>
           Villas in this project
         </h2>
-        <p style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 14px" }}>
-          Live status pulled from the operations layer.
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p style={{ fontSize: 14, color: "var(--ink-3)", margin: 0 }}>Area and air conditioners are used to work out the service charge.</p>
+          {canEditVillas && (
+            <VillaFactsButton
+              label="Fill in area and AC"
+              className="btn btn-secondary"
+              villas={villas.map((v) => ({ id: v.id, code: v.unitCode, name: v.name, areaSqm: v.builtAreaSqm, ac: ac.get(v.id) ?? [] }))}
+            />
+          )}
+        </div>
         <Table>
           <THead>
             <TR>
               <TH>Unit</TH>
               <TH>Name</TH>
               <TH>Bedrooms</TH>
+              <TH>Area</TH>
+              <TH>Air conditioners</TH>
               <TH>Model</TH>
               <TH>Status</TH>
               <TH className="text-right">Nightly · USD</TH>
@@ -115,7 +132,7 @@ export default async function ProjectDetailPage({
           <TBody>
             {villas.length === 0 ? (
               <TR>
-                <TD colSpan={6} className="text-ink-tertiary text-center py-8">
+                <TD colSpan={8} className="text-ink-tertiary text-center py-8">
                   No villas yet.
                 </TD>
               </TR>
@@ -125,6 +142,8 @@ export default async function ProjectDetailPage({
                   <TD className="font-mono text-xs text-ink">{v.unitCode}</TD>
                   <TD className="text-ink">{v.name ?? "—"}</TD>
                   <TDNum>{v.bedrooms}</TDNum>
+                  <TD className="whitespace-nowrap">{v.builtAreaSqm ? `${v.builtAreaSqm} m²` : <span className="text-danger">Not entered</span>}</TD>
+                  <TD>{acText(ac.get(v.id) ?? []) ?? <span className="text-danger">Not counted</span>}</TD>
                   <TD>
                     <Badge tone="outline">{v.managementModel}</Badge>
                   </TD>

@@ -2,160 +2,83 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { Problem, Row } from "@/components/finance/finance-form";
+import { AcFields, emptyAc } from "@/components/villas/villa-facts";
 import { createComplexAction } from "@/features/villas/complex-actions";
 
-interface TypeRow {
-  name: string;
-  bedrooms: number;
-  count: number;
-  nightlyRateUsd: string;
-}
+const newType = () => ({ name: "", bedrooms: "2", count: "1", area: "", nightlyRateUsd: "", ac: emptyAc() });
+type TypeRow = ReturnType<typeof newType>;
 
 export function NewComplexForm() {
   const [state, action, pending] = useActionState(createComplexAction, null);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
-  const [types, setTypes] = useState<TypeRow[]>([
-    { name: "", bedrooms: 2, count: 1, nightlyRateUsd: "" },
-  ]);
-
-  function updateType(i: number, patch: Partial<TypeRow>) {
-    setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...patch } : t)));
-  }
-  function addType() {
-    setTypes((prev) => [...prev, { name: "", bedrooms: 2, count: 1, nightlyRateUsd: "" }]);
-  }
-  function removeType(i: number) {
-    setTypes((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev));
-  }
-
-  const totalVillas = types.reduce((n, t) => n + (Number(t.count) || 0), 0);
+  const [types, setTypes] = useState<TypeRow[]>(() => [newType()]);
+  const put = (i: number, part: Partial<TypeRow>) => setTypes((all) => all.map((t, n) => (n === i ? { ...t, ...part } : t)));
+  const total = types.reduce((n, t) => n + (Number(t.count) || 0), 0);
   const payload = JSON.stringify({
     name,
     location,
-    types: types.map((t) => ({
-      name: t.name,
-      bedrooms: Number(t.bedrooms) || 0,
-      count: Number(t.count) || 0,
-      nightlyRateUsd: t.nightlyRateUsd === "" ? undefined : Number(t.nightlyRateUsd),
-    })),
+    types: types.map((t) => ({ ...t, bedrooms: Number(t.bedrooms) || 0, count: Number(t.count) || 0, nightlyRateUsd: t.nightlyRateUsd === "" ? undefined : Number(t.nightlyRateUsd) })),
   });
 
   return (
-    <form action={action} className="flex flex-col gap-6 max-w-[760px]">
+    <form action={action} className="complex-form">
       <input type="hidden" name="payload" value={payload} />
-
-      {state && !state.ok && (
-        <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-3 py-2 text-sm text-ink">
-          {state.error}
+      <section className="work-card">
+        <div className="fin-form">
+          <Row label="Complex name">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Eternal Villas" required />
+          </Row>
+          <Row label="Location">
+            <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ubud, Bali" required />
+          </Row>
         </div>
-      )}
-
-      <div className="card p-5 flex flex-col gap-4">
-        <h2 className="display text-[20px] font-normal">Complex</h2>
-        <label className="field">
-          <span className="field-label">Complex name</span>
-          <input
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Eternal Villas"
-            required
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">Location</span>
-          <input
-            className="input"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Ubud, Bali"
-            required
-          />
-        </label>
-      </div>
-
-      <div className="card p-5 flex flex-col gap-4">
-        <div className="flex items-baseline justify-between">
-          <h2 className="display text-[20px] font-normal">Villa types</h2>
-          <span className="text-xs text-ink-tertiary">
-            {totalVillas} villa{totalVillas === 1 ? "" : "s"} total
-          </span>
-        </div>
-
-        {types.map((t, i) => (
-          <div
-            key={i}
-            className="grid grid-cols-2 sm:grid-cols-[1fr_80px_80px_110px_auto] gap-3 items-end"
-          >
-            <label className="field">
-              <span className="field-label">Type name</span>
-              <input
-                className="input"
-                value={t.name}
-                onChange={(e) => updateType(i, { name: e.target.value })}
-                placeholder="Garden Villa 2BR"
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Beds</span>
-              <input
-                className="input"
-                type="number"
-                min={0}
-                value={t.bedrooms}
-                onChange={(e) => updateType(i, { bedrooms: Number(e.target.value) })}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Count</span>
-              <input
-                className="input"
-                type="number"
-                min={1}
-                value={t.count}
-                onChange={(e) => updateType(i, { count: Number(e.target.value) })}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Rate/night $</span>
-              <input
-                className="input"
-                type="number"
-                min={0}
-                value={t.nightlyRateUsd}
-                onChange={(e) => updateType(i, { nightlyRateUsd: e.target.value })}
-                placeholder="—"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => removeType(i)}
-              className="btn btn-ghost btn-sm"
-              disabled={types.length === 1}
-              title="Remove type"
-            >
-              ✕
-            </button>
+      </section>
+      {types.map((t, i) => (
+        <section key={i} className="work-card">
+          <div className="head">
+            <h2>{t.name || (i === 0 ? "First villa type" : "Next villa type")}</h2>
+            {types.length > 1 && (
+              <div className="aside">
+                <button type="button" className="btn btn-ghost" onClick={() => setTypes((all) => all.filter((_, n) => n !== i))}>
+                  Remove
+                </button>
+              </div>
+            )}
           </div>
-        ))}
-
-        <div>
-          <button type="button" onClick={addType} className="btn btn-secondary btn-sm">
-            Add villa type
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button type="submit" className="btn btn-accent" disabled={pending}>
-          {pending
-            ? "Creating…"
-            : `Create complex + ${totalVillas} villa${totalVillas === 1 ? "" : "s"}`}
+          <div className="fin-form villa-type">
+            <Row label="Type name">
+              <input value={t.name} onChange={(e) => put(i, { name: e.target.value })} placeholder="Garden villa, 2 bedrooms" required />
+            </Row>
+            <Row label="How many villas">
+              <input type="number" min={1} max={100} value={t.count} onChange={(e) => put(i, { count: e.target.value })} required />
+            </Row>
+            <Row label="Bedrooms">
+              <input type="number" min={0} max={50} value={t.bedrooms} onChange={(e) => put(i, { bedrooms: e.target.value })} />
+            </Row>
+            <Row label="Area of one villa, m²">
+              <input inputMode="decimal" value={t.area} maxLength={9} onChange={(e) => put(i, { area: e.target.value })} />
+            </Row>
+            <Row label="Rate a night, $">
+              <input type="number" min={0} value={t.nightlyRateUsd} onChange={(e) => put(i, { nightlyRateUsd: e.target.value })} />
+            </Row>
+            <AcFields value={t.ac} onChange={(ac) => put(i, { ac })} label="Air conditioners in one villa" />
+          </div>
+        </section>
+      ))}
+      <Problem>{state && !state.ok ? state.error : null}</Problem>
+      <div className="complex-end">
+        <button type="button" className="btn btn-secondary" onClick={() => setTypes((all) => [...all, newType()])}>
+          Add another villa type
         </button>
+        <span />
         <Link href="/dashboard/projects" className="btn btn-ghost">
           Cancel
         </Link>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Creating…" : `Create complex with ${total} ${total === 1 ? "villa" : "villas"}`}
+        </button>
       </div>
     </form>
   );

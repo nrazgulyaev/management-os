@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listOwnersForCrm } from "@/features/owners/services";
+import { listOwnersForCrm, listOwnershipShares } from "@/features/owners/services";
 import { OnboardOwnerLauncher } from "@/components/owners/onboard-owner-launcher";
 import { listVillas } from "@/features/villas/services";
 import { NoItemsYet } from "@/components/ui/primitives";
@@ -126,7 +126,9 @@ export default async function OwnersPage() {
     owners.map((o) => o.id),
   );
   const source = owners[0]?.source ?? "mock";
-  const availableVillas = villas.map((v) => ({
+  // A villa that already has an owner is shared through Ownership shares, not here.
+  const taken = new Set((await listOwnershipShares()).filter((s) => s.status === "active").map((s) => s.villaId));
+  const availableVillas = villas.filter((v) => !taken.has(v.id)).map((v) => ({
     id: v.id,
     label: v.name ? `${v.unitCode} · ${v.name}` : v.unitCode,
   }));
@@ -219,6 +221,9 @@ export default async function OwnersPage() {
         </div>
         <div className="actions">
           <SourceBadge source={source} />
+          <Link href="/dashboard/owners/agreements" className="btn btn-ghost btn-sm min-h-11">
+            Agreements
+          </Link>
           <Link href="/dashboard/owners/weekly" className="btn btn-ghost btn-sm min-h-11">
             Weekly summary
           </Link>

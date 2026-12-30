@@ -5,6 +5,8 @@ import { Field, FormShell, inputCls, selectCls } from "@/components/admin/form-s
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
+import { AcFormFields } from "@/components/villas/villa-facts";
+import type { AcCount } from "./ac-pure";
 import { createVillaAction, updateVillaAction } from "./actions";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -20,6 +22,7 @@ export interface VillaFormDefaults {
   builtAreaSqm?: number | null;
   landAreaSqm?: number | null;
   poolAreaSqm?: number | null;
+  ac?: AcCount[];
   viewType?: string | null;
   managementModel?: string;
   currentNightlyRateUsd?: number | null;
@@ -178,7 +181,7 @@ export function VillaForm({
 
         {!basicOnly && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Built area · m²">
+          <Field label="Villa area · m²" hint="Used to split the service charge">
             <input
               name="builtAreaSqm"
               type="number"
@@ -210,6 +213,8 @@ export function VillaForm({
           </Field>
         </div>
         )}
+
+        {!basicOnly && <AcFormFields initial={v.ac ?? []} />}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {!basicOnly && (

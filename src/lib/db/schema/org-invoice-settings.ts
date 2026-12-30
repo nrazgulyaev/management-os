@@ -22,6 +22,10 @@ export const orgInvoiceSettings = pgTable(
     bankAccountNumber: text("bank_account_number"),
     bankSwift: text("bank_swift"),
     paymentNote: text("payment_note"),
+    /** Party to owner agreements (migration 0300): NIB and who signs. */
+    registrationNumber: text("registration_number"),
+    signatoryName: text("signatory_name"),
+    signatoryTitle: text("signatory_title"),
     updatedByUserId: uuid("updated_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

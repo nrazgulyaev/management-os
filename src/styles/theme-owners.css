@@ -1,0 +1,90 @@
+/* =============================================================
+   Owners: villa facts, agreements, our company, own stays.
+   Built on theme-work.css, theme-case.css and theme-finance.css.
+   ============================================================= */
+
+/* ---------- Area and air conditioners ------------------------- */
+
+.ac-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fin-form > .ac-fields { grid-column: 1 / -1; }
+.ac-fields legend { margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 600; color: var(--t-ink-2); }
+.ac-fields label, .villa-facts > label { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--t-ink-3); }
+.ac-fields input, .villa-facts input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 14px; background: var(--t-paper); font: inherit; font-size: 16px; color: var(--t-ink); }
+.ac-fields input:focus-visible, .villa-facts input:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
+.villa-facts { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: end; gap: 10px 18px; padding: 18px 0; border-top: 1px solid var(--t-line-soft); }
+.villa-facts:first-child { padding-top: 0; border-top: 0; }
+.villa-facts:last-child { padding-bottom: 0; }
+.villa-facts h3 { grid-column: 1 / -1; margin: 0; font-family: var(--t-display); font-size: 22px; font-weight: 400; color: var(--t-ink); }
+.villa-facts h3 small { margin-left: 6px; font-size: 16px; color: var(--t-ink-3); }
+.villa-facts > .ac-fields legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.villa-ticks label { padding-left: 18px; }
+@media (max-width: 640px) {
+  .ac-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .villa-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+.complex-form { display: flex; flex-direction: column; gap: 18px; }
+.complex-form .villa-type { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); }
+.complex-form .villa-type .ac-fields { max-width: 860px; }
+.complex-end { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.complex-end > span { flex: 1; }
+.complex-end .btn { min-height: 48px; padding-inline: 24px; }
+.complex-end p { margin: 0; font-size: 15px; }
+@media (max-width: 960px) { .complex-form .villa-type { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .complex-form .villa-type > .fin-row:first-child { grid-column: 1 / -1; }
+  .complex-end > span { display: none; }
+  .complex-end .btn { flex: 1 1 100%; justify-content: center; }
+  .complex-end .btn-primary { order: -1; }
+}
+
+/* ---------- Our company --------------------------------------- */
+
+.company-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.company-form > .complex-end { grid-column: 1 / -1; }
+.company-fields { display: flex; flex-direction: column; gap: 16px; }
+.company-fields [aria-invalid] { border-color: var(--t-accent); }
+.company-fields [aria-invalid] + small { color: var(--t-accent-deep); }
+@media (max-width: 1100px) { .company-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Path from villa to cabinet ------------------------ */
+
+.agr-path { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agr-path li { padding-top: 14px; border-top: 8px solid color-mix(in srgb, var(--t-second) 15%, var(--t-paper)); font-size: 14px; line-height: 1.4; color: var(--t-ink-3); }
+.agr-path li:first-child { border-radius: 6px 0 0 0; }
+.agr-path li[data-done] { border-top-color: var(--t-second); }
+.agr-path li[data-now] { border-top-color: var(--t-accent-fill); color: var(--t-ink-2); }
+.agr-path b { display: block; font-family: var(--t-display); font-size: 19px; font-weight: 400; color: var(--t-ink-2); }
+.agr-path :is([data-done], [data-now]) b { color: var(--t-ink); }
+.stay-panel .who p a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .agr-path { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 6px; }
+}
+
+/* ---------- The agreement ------------------------------------- */
+
+.agr-missing { margin: 0; padding: 14px 18px; border-radius: 16px; background: #f3e3c3; font-size: 15px; line-height: 1.5; color: #3a2c14; }
+.agr-missing a { margin-right: 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.case .acts .btn-primary, .case .acts .btn-primary:hover { padding-inline: 24px; background: var(--t-accent); font-weight: 600; color: #fff; }
+.case .acts .btn-primary:hover { background: var(--t-accent-deep); }
+.agr-paper { display: flex; flex-direction: column; gap: 32px; padding: clamp(22px, 3.4vw, 52px); border: 1px solid var(--t-line); border-radius: 26px; background: var(--t-paper); color: var(--t-ink); }
+.agr-paper header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+.agr-paper h2 { margin: 0; font-family: var(--t-display); font-size: clamp(30px, 3vw, 42px); font-weight: 400; line-height: 1.1; }
+.agr-paper header span { font-size: 15px; color: var(--t-ink-3); }
+.agr-paper h3 { margin: 0 0 8px; font-family: inherit; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--t-ink-3); }
+.agr-paper p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.5; color: var(--t-ink-2); white-space: pre-line; }
+.agr-paper p:empty { display: none; }
+.agr-paper [data-none] { color: var(--t-accent-deep); }
+.agr-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
+.agr-sides b { font-family: var(--t-display); font-size: 24px; font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
+.agr-paper dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px 32px; margin: 0; padding: 26px 0; border: solid var(--t-line); border-width: 1px 0; }
+.agr-paper dt { font-size: 14px; color: var(--t-ink-3); }
+.agr-paper dd { margin: 3px 0 0; font-family: var(--t-display); font-size: 21px; line-height: 1.3; }
+.agr-villas { margin: 0; padding: 0; list-style: none; }
+.agr-villas li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto minmax(0, 1.5fr); align-items: baseline; gap: 4px 24px; padding: 12px 0; border-top: 1px solid var(--t-line-soft); font-size: 15px; color: var(--t-ink-2); }
+.agr-villas li:first-child { border-top: 0; }
+.agr-villas b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); }
+.agr-file a { display: inline-flex; align-items: center; min-height: 46px; max-width: 100%; padding: 8px 22px; border-radius: 24px; background: var(--t-second); font-size: 15px; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+.link-out { width: 100%; min-height: 46px; margin-top: 14px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 14px; background: var(--t-canvas); font: inherit; font-size: 14.5px; }
+@media (max-width: 860px) { .agr-villas li { grid-template-columns: minmax(0, 1fr) auto; } .agr-villas li > :nth-child(n + 3) { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .agr-sides { grid-template-columns: minmax(0, 1fr); } }
