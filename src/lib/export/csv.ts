@@ -12,8 +12,8 @@
 
 export function csvCell(value: string | number | bigint | null | undefined): string {
   let v = value == null ? "" : String(value);
-  // Defang formula injection (=, +, -, @ as a leading char).
-  if (/^[=+\-@]/.test(v)) v = `'${v}`;
+  // Defang formula injection (=, +, -, @ as a leading char). A number cannot be a formula.
+  if (typeof value === "string" && /^[=+\-@]/.test(v)) v = `'${v}`;
   if (/[",\n\r]/.test(v)) {
     return `"${v.replace(/"/g, '""')}"`;
   }
