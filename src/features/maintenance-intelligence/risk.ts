@@ -19,6 +19,7 @@ import {
   formatBalanceLabel,
   levelToSeverity,
 } from "@/features/utilities/risk-pure";
+import { hasMeter } from "@/features/utilities/words";
 import { queueNotification } from "@/features/notifications/services";
 import { requireOrgId } from "@/features/auth/require-org";
 
@@ -65,6 +66,20 @@ interface UpsertRiskInput {
 
 async function upsertRisk(input: UpsertRiskInput) {
   const db = getDb()!;
+  // Somebody is already on it: the unique index only knows open rows, so a new scan would show it twice.
+  const [taken] = await db
+    .select({ id: maintenanceRiskEvents.id })
+    .from(maintenanceRiskEvents)
+    .where(
+      and(
+        eq(maintenanceRiskEvents.riskType, input.riskType),
+        eq(maintenanceRiskEvents.sourceType, input.sourceType),
+        eq(maintenanceRiskEvents.sourceId, input.sourceId),
+        eq(maintenanceRiskEvents.status, "acknowledged"),
+      ),
+    )
+    .limit(1);
+  if (taken) return;
   await db
     .insert(maintenanceRiskEvents)
     .values({
@@ -272,7 +287,8 @@ export async function scanMaintenanceRisks(
       now,
       staleAfterDays: STALE_READING_DAYS,
     });
-    if (freshness !== "ok") {
+    // Internet, waste and security have no meter, so there is nothing to read.
+    if (freshness !== "ok" && hasMeter(a)) {
       const event: UpsertRiskInput = {
         organizationId: a.organizationId,
         villaId: a.villaId,

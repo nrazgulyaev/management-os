@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   utilityAccounts,
@@ -136,10 +136,12 @@ export async function listUtilityReadings(opts?: {
       r: utilityReadings,
       villaCode: villas.unitCode,
       utilityType: utilityAccounts.utilityType,
+      projectName: projectsTable.name,
     })
     .from(utilityReadings)
     .leftJoin(villas, eq(villas.id, utilityReadings.villaId))
     .leftJoin(utilityAccounts, eq(utilityAccounts.id, utilityReadings.utilityAccountId))
+    .leftJoin(projectsTable, eq(projectsTable.id, utilityAccounts.projectId))
     .where(and(...filters))
     .orderBy(desc(utilityReadings.readingAt))
     .limit(opts?.limit ?? 200);
@@ -149,6 +151,7 @@ export async function listUtilityReadings(opts?: {
     villaId: r.r.villaId,
     villaCode: r.villaCode ?? null,
     utilityType: r.utilityType ?? null,
+    projectName: r.projectName ?? null,
     readingType: r.r.readingType,
     readingValue: r.r.readingValue != null ? Number(r.r.readingValue) : null,
     balanceMinor: r.r.balanceMinor,
@@ -189,6 +192,35 @@ export async function getLatestReadingForAccount(
     balanceMinor: r.balanceMinor,
     readingValue: r.readingValue != null ? Number(r.readingValue) : null,
   };
+}
+
+export interface LatestReading {
+  readAt: string;
+  meterValue: number | null;
+  balanceMinor: number | null;
+}
+
+/** For every account: when it was last read, and the last meter figure and balance anyone wrote down. */
+export async function listLatestReadings(): Promise<Map<string, LatestReading>> {
+  const db = getDb();
+  if (!db) return new Map();
+  const organizationId = await requireOrgId();
+  const rows = await db
+    .select({
+      id: utilityReadings.utilityAccountId,
+      readAt: sql<string>`max(${utilityReadings.readingAt})`,
+      meterValue: sql<string | null>`(array_agg(${utilityReadings.readingValue} order by ${utilityReadings.readingAt} desc) filter (where ${utilityReadings.readingValue} is not null))[1]`,
+      balanceMinor: sql<string | null>`(array_agg(${utilityReadings.balanceMinor} order by ${utilityReadings.readingAt} desc) filter (where ${utilityReadings.balanceMinor} is not null))[1]`,
+    })
+    .from(utilityReadings)
+    .where(eq(utilityReadings.organizationId, organizationId))
+    .groupBy(utilityReadings.utilityAccountId);
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      { readAt: new Date(r.readAt).toISOString(), meterValue: r.meterValue === null ? null : Number(r.meterValue), balanceMinor: r.balanceMinor === null ? null : Number(r.balanceMinor) },
+    ]),
+  );
 }
 
 export interface OrgMeterReadingRow {
@@ -236,6 +268,7 @@ export async function listOrgMeterReadings(opts: {
 }
 
 export interface OrgUtilityBillRow {
+  id: string;
   utilityAccountId: string;
   /** YYYY-MM-DD */
   dueDate: string;
@@ -260,6 +293,7 @@ export async function listOrgUtilityBills(opts: {
   const cutoffYmd = cutoff.toISOString().slice(0, 10);
   const rows = await db
     .select({
+      id: utilityPaymentReminders.id,
       utilityAccountId: utilityPaymentReminders.utilityAccountId,
       dueDate: utilityPaymentReminders.dueDate,
       amountMinor: utilityPaymentReminders.amountMinor,
@@ -277,6 +311,7 @@ export async function listOrgUtilityBills(opts: {
   return rows
     .filter((r) => r.status !== "cancelled")
     .map((r) => ({
+      id: r.id,
       utilityAccountId: r.utilityAccountId,
       dueDate: r.dueDate as unknown as string,
       amountMinor: r.amountMinor,
@@ -288,6 +323,8 @@ export async function listOrgUtilityBills(opts: {
 export async function listUtilityPaymentReminders(opts?: {
   status?: string | string[];
   utilityAccountId?: string;
+  /** Latest first; by default the soonest to pay comes first. */
+  newest?: boolean;
   limit?: number;
 }) {
   const db = getDb();
@@ -310,6 +347,7 @@ export async function listUtilityPaymentReminders(opts?: {
       r: utilityPaymentReminders,
       villaCode: villas.unitCode,
       utilityType: utilityAccounts.utilityType,
+      projectName: projectsTable.name,
     })
     .from(utilityPaymentReminders)
     .leftJoin(villas, eq(villas.id, utilityPaymentReminders.villaId))
@@ -317,8 +355,9 @@ export async function listUtilityPaymentReminders(opts?: {
       utilityAccounts,
       eq(utilityAccounts.id, utilityPaymentReminders.utilityAccountId),
     )
+    .leftJoin(projectsTable, eq(projectsTable.id, utilityAccounts.projectId))
     .where(and(...filters))
-    .orderBy(asc(utilityPaymentReminders.dueDate))
+    .orderBy(opts?.newest ? desc(utilityPaymentReminders.dueDate) : asc(utilityPaymentReminders.dueDate))
     .limit(opts?.limit ?? 200);
   return rows.map((r) => ({
     id: r.r.id,
@@ -326,6 +365,7 @@ export async function listUtilityPaymentReminders(opts?: {
     villaId: r.r.villaId,
     villaCode: r.villaCode ?? null,
     utilityType: r.utilityType ?? null,
+    projectName: r.projectName ?? null,
     dueDate: r.r.dueDate as unknown as string,
     amountMinor: r.r.amountMinor,
     currency: r.r.currency,

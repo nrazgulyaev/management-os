@@ -1,297 +1,124 @@
 import Link from "next/link";
-import { Kpi, Card } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { QueryWarningCard } from "@/components/system/query-warning-card";
-import { safeList } from "@/features/system/db-health";
-import {
-  listUtilityAccounts,
-  listOrgMeterReadings,
-  listOrgUtilityBills,
-  type UtilityAccountRow,
-  type OrgUtilityBillRow,
-} from "@/features/utilities/services";
-import {
-  detectSpike,
-  formatPct,
-  lastNMonthKeys,
-  monthlyConsumption,
-  sumByCurrencyLabel,
-  type SpikeFlag,
-} from "@/features/utilities/rollup-pure";
+import { RevenueLine } from "@/components/dashboard/overview-v3/overview-top";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { monthName } from "@/features/finance/month-pure";
+import { sumsSaid } from "@/features/guest-services/service-words";
+import { loadUtilities, sums, usual } from "@/features/utilities/overview";
+import { formatPct, lastNMonthKeys } from "@/features/utilities/rollup-pure";
+import { billSaid, isOpenBill, KIND_KEYS, kindName, usedMore } from "@/features/utilities/words";
+import { formatMoneyMinor } from "@/lib/money";
 
-export const metadata = { title: "Utilities by type" };
+export const metadata = { title: "Utilities by kind" };
 export const dynamic = "force-dynamic";
 
-/** Display order + terra/forest/gold accent per type (mock variant C). */
-const TYPE_META: { type: string; label: string; accentClass: string }[] = [
-  { type: "electricity", label: "Electricity", accentClass: "border-l-gold" },
-  { type: "water", label: "Water", accentClass: "border-l-forest" },
-  { type: "gas", label: "Gas", accentClass: "border-l-terra" },
-  { type: "internet", label: "Internet", accentClass: "border-l-line-strong" },
-  { type: "waste", label: "Waste", accentClass: "border-l-line-strong" },
-  { type: "security", label: "Security", accentClass: "border-l-line-strong" },
-  { type: "other", label: "Other", accentClass: "border-l-line-strong" },
-];
-
-interface TypeRollup {
-  type: string;
-  label: string;
-  accentClass: string;
-  accounts: UtilityAccountRow[];
-  providers: string[];
-  planned: string;
-  billedMtd: string;
-  billedMtdCount: number;
-  /** MoM billed delta — only when both months bill in ONE currency. */
-  billedMoM: number | null;
-  openOrOverdue: number;
-  worstSpike: { account: UtilityAccountRow; spike: SpikeFlag } | null;
-}
-
 export default async function UtilitiesByType() {
-  const [accountsResult, metersResult, billsResult] = await Promise.all([
-    safeList("utility_accounts", () => listUtilityAccounts({ status: "active" })),
-    safeList("utility_readings", () => listOrgMeterReadings({ sinceMonths: 4 })),
-    safeList("utility_payment_reminders", () =>
-      listOrgUtilityBills({ sinceMonths: 2 }),
-    ),
-  ]);
-  const accounts = accountsResult.value;
-  const meterReadings = metersResult.value;
-  const bills = billsResult.value;
-
-  const [prevMonth, currentMonth] = lastNMonthKeys(2);
-
-  const meterByAccount = new Map<string, { readingAt: string; readingValue: number }[]>();
-  for (const r of meterReadings) {
-    const list = meterByAccount.get(r.utilityAccountId) ?? [];
-    list.push({ readingAt: r.readingAt, readingValue: r.readingValue });
-    meterByAccount.set(r.utilityAccountId, list);
-  }
-  const spikeByAccount = new Map<string, SpikeFlag>();
-  for (const [accountId, points] of meterByAccount) {
-    const spike = detectSpike(monthlyConsumption(points));
-    if (spike) spikeByAccount.set(accountId, spike);
-  }
-
-  const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const billsByType = new Map<string, OrgUtilityBillRow[]>();
-  for (const b of bills) {
-    const acct = accountById.get(b.utilityAccountId);
-    if (!acct) continue;
-    const list = billsByType.get(acct.utilityType) ?? [];
-    list.push(b);
-    billsByType.set(acct.utilityType, list);
-  }
-
-  const typesPresent = new Set(accounts.map((a) => a.utilityType));
-  const rollups: TypeRollup[] = TYPE_META.filter((m) =>
-    typesPresent.has(m.type),
-  ).map((m) => {
-    const typeAccounts = accounts.filter((a) => a.utilityType === m.type);
-    const typeBills = billsByType.get(m.type) ?? [];
-    const mtdBills = typeBills.filter((b) => b.dueDate.slice(0, 7) === currentMonth);
-    const prevBills = typeBills.filter((b) => b.dueDate.slice(0, 7) === prevMonth);
-
-    // MoM billed change — honest only when one currency on both sides.
-    const currencies = new Set(
-      [...mtdBills, ...prevBills].map((b) => b.currency),
-    );
-    let billedMoM: number | null = null;
-    if (currencies.size === 1 && mtdBills.length > 0 && prevBills.length > 0) {
-      const cur = mtdBills.reduce((s, b) => s + (b.amountMinor ?? 0), 0);
-      const prev = prevBills.reduce((s, b) => s + (b.amountMinor ?? 0), 0);
-      if (prev > 0) billedMoM = (cur - prev) / prev;
-    }
-
-    const worst = typeAccounts
-      .map((a) => {
-        const spike = spikeByAccount.get(a.id);
-        return spike ? { account: a, spike } : null;
-      })
-      .filter((x): x is { account: UtilityAccountRow; spike: SpikeFlag } =>
-        Boolean(x),
-      )
-      .sort((x, y) => y.spike.pct - x.spike.pct)[0];
-
+  const { accounts, today, openBills } = await loadUtilities(6);
+  // Bills of this month are still coming in, so the line stops at the last full month.
+  const months = lastNMonthKeys(7, new Date(`${today}T00:00:00Z`)).slice(0, 6);
+  const kinds = KIND_KEYS.map((kind) => {
+    const list = accounts.filter((a) => a.utilityType === kind);
+    const bills = list.flatMap((a) => a.bills);
+    // The line needs one currency; the one with most bills is drawn.
+    const count = new Map<string, number>();
+    for (const b of bills) count.set(b.currency, (count.get(b.currency) ?? 0) + 1);
+    const currency = [...count].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+    const byMonth = months.map((m) => bills.filter((b) => b.currency === currency && b.dueDate.startsWith(m)).reduce((s, b) => s + (b.amountMinor ?? 0), 0));
+    const drawn = byMonth.filter((n) => n > 0).length >= 2;
+    const [before, now] = byMonth.slice(-2) as [number, number];
     return {
-      type: m.type,
-      label: m.label,
-      accentClass: m.accentClass,
-      accounts: typeAccounts,
-      providers: [
-        ...new Set(typeAccounts.map((a) => a.providerName).filter(Boolean)),
-      ] as string[],
-      planned: sumByCurrencyLabel(
-        typeAccounts.map((a) => ({
-          amountMinor: a.averageMonthlyCostMinor,
-          currency: a.currency,
-        })),
-      ),
-      billedMtd: sumByCurrencyLabel(
-        mtdBills.map((b) => ({ amountMinor: b.amountMinor, currency: b.currency })),
-      ),
-      billedMtdCount: mtdBills.length,
-      billedMoM,
-      openOrOverdue: typeBills.filter(
-        (b) => b.status === "open" || b.status === "overdue",
-      ).length,
-      worstSpike: worst ?? null,
+      kind,
+      list,
+      currency,
+      byMonth,
+      drawn,
+      change: before > 0 && now > 0 ? (now - before) / before : null,
+      open: bills.filter(isOpenBill),
+      sharpest: list.filter((a) => a.jump).sort((x, y) => y.jump!.pct - x.jump!.pct)[0],
+      companies: [...new Set(list.map((a) => a.providerName).filter(Boolean))].join(", "),
     };
-  });
-
-  const spikeCount = accounts.filter((a) => spikeByAccount.has(a.id)).length;
-  const billedMtdAll = bills.filter((b) => b.dueDate.slice(0, 7) === currentMonth);
+  }).filter((k) => k.list.length > 0);
+  const drawn = kinds.filter((k) => k.drawn);
+  const rest = kinds.filter((k) => !k.drawn);
+  const cost = (list: typeof accounts) => list.reduce((s, a) => s + (a.averageMonthlyCostMinor ?? 0), 0);
+  const top = [...kinds].sort((x, y) => cost(y.list) - cost(x.list))[0];
+  const thisMonth = accounts.flatMap((a) => a.thisMonth);
 
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> /{" "}
-            <Link href="/dashboard/utilities">Utilities</Link> /{" "}
-            <span>By type</span>
-          </div>
-          <h1>
-            Utilities <em className="text-terra italic">· by type</em>
-          </h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Electricity, water, gas, internet and the rest — rolled up for
-            budgeting. Planned spend per month, billed so far, and the account
-            with the sharpest consumption jump in each category.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/utilities/villas"
-            className="btn btn-secondary btn-sm"
-          >
-            By villa
-          </Link>
-          <Link href="/dashboard/utilities/accounts" className="btn btn-accent btn-sm">
-            All accounts
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Utility types" value={String(rollups.length)} sub="in active use" />
-        <Kpi label="Active accounts" value={String(accounts.length)} sub="all villas" />
-        <Kpi
-          label="Planned / mo"
-          value={sumByCurrencyLabel(
-            accounts.map((a) => ({
-              amountMinor: a.averageMonthlyCostMinor,
-              currency: a.currency,
-            })),
-          )}
-          sub="sum of account averages"
-        />
-        <Kpi
-          label="Billed this month"
-          value={sumByCurrencyLabel(billedMtdAll)}
-          sub={billedMtdAll.length > 0 ? `${billedMtdAll.length} bills due` : "no bills yet"}
-        />
-        <Kpi
-          label="Spike flags"
-          value={String(spikeCount)}
-          sub={spikeCount > 0 ? "meter jump ≥15% MoM" : "meters steady"}
-          tone={spikeCount > 0 ? "warn" : undefined}
-        />
-      </div>
-
-      <QueryWarningCard result={accountsResult} tableName="utility_accounts" />
-      <QueryWarningCard result={metersResult} tableName="utility_readings" />
-      <QueryWarningCard result={billsResult} tableName="utility_payment_reminders" />
-
-      {rollups.length === 0 ? (
-        <Card padding="default">
-          <p className="text-[13px] text-ink-3 m-0">
-            No active utility accounts yet — this budgeting view fills in as
-            accounts are created.{" "}
-            <Link
-              href="/dashboard/utilities/accounts/new"
-              className="text-terra hover:underline"
-            >
-              Add the first account
-            </Link>
-          </p>
-        </Card>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/utilities", label: "Utilities" }} title="Costs by kind" lead="Bills of the last six full months, by the day they had to be paid." />
+      {kinds.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No accounts yet" actions={<Link href="/dashboard/utilities/accounts/new" className="btn btn-primary">Add the first account</Link>}>
+          Add accounts and their bills to see how the costs change from month to month.
+        </WorkEmpty>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
-          {rollups.map((r) => (
-            <Card
-              key={r.type}
-              padding="default"
-              className={`border-l-[3px] ${r.accentClass}`}
-            >
-              <div className="flex items-baseline gap-3">
-                <span className="display text-[18px] text-ink">{r.label}</span>
-                {r.providers.length > 0 && (
-                  <span className="mono text-[10.5px] text-ink-4 truncate">
-                    {r.providers.slice(0, 3).join(" · ")}
-                  </span>
-                )}
-                <span className="ml-auto mono text-[13px] text-ink tabular-nums">
-                  {r.billedMtdCount > 0 ? r.billedMtd : r.planned}
-                </span>
-              </div>
-              <div className="mono text-[10.5px] text-ink-3 mt-1.5 flex gap-3 flex-wrap">
-                <span>{r.accounts.length} accounts</span>
-                <span>
-                  {r.billedMtdCount > 0
-                    ? `billed MTD · planned ${r.planned}/mo`
-                    : "planned / mo (no bills yet this month)"}
-                </span>
-                {r.billedMoM != null && (
-                  <span
-                    className={
-                      r.billedMoM >= 0.15
-                        ? "text-warning"
-                        : r.billedMoM <= -0.05
-                          ? "text-ok"
-                          : ""
-                    }
-                  >
-                    {formatPct(r.billedMoM)} MoM billed
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2.5 flex-wrap mt-3">
-                {r.openOrOverdue > 0 ? (
-                  <Badge tone="warning">
-                    {r.openOrOverdue} open / overdue
-                  </Badge>
-                ) : (
-                  <Badge tone="outline">no open bills</Badge>
-                )}
-                {r.worstSpike && (
-                  <Link
-                    href={`/dashboard/utilities/accounts/${r.worstSpike.account.id}`}
-                    className={
-                      "mono text-[11px] hover:underline " +
-                      (r.worstSpike.spike.severity === "danger"
-                        ? "text-danger"
-                        : "text-warning")
-                    }
-                  >
-                    spike {formatPct(r.worstSpike.spike.pct)} ·{" "}
-                    {r.worstSpike.account.villaCode ??
-                      r.worstSpike.account.providerName ??
-                      "account"}
-                  </Link>
-                )}
-                <Link
-                  href="/dashboard/utilities/accounts"
-                  className="ml-auto text-[11.5px] text-ink-3 hover:text-ink underline"
-                >
-                  Accounts
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <>
+          <FigureStrip
+            lead={{ label: "Bills this month", value: thisMonth.length === 0 ? "None yet" : sumsSaid(sums(thisMonth)), sub: `Usually ${sumsSaid(usual(accounts))}` }}
+            rest={[
+              { label: "Still to pay", value: openBills.length, sub: openBills.length === 0 ? "Everything is paid" : sumsSaid(sums(openBills)) },
+              ...(top ? [{ label: "Most goes on", value: kindName(top.kind), sub: `${sumsSaid(usual(top.list))} in a usual month` }] : []),
+            ]}
+          />
+          <div className="ut-kinds">
+            {drawn.map((k) => {
+              const late = k.open.filter((b) => billSaid(b, today).label === "Late").length;
+              return (
+                <section key={k.kind} className="work-card">
+                  <div className="head">
+                    <h2>{kindName(k.kind)}</h2>
+                    <span className="n">{k.list.length}</span>
+                    <div className="aside">
+                      <Link href={`/dashboard/utilities/accounts#${k.kind}`}>Accounts</Link>
+                    </div>
+                  </div>
+                  <div className="ut-total">
+                    <b>{sumsSaid(usual(k.list))}</b>
+                    <span>a usual month{k.companies && `, ${k.companies}`}</span>
+                    {k.change !== null && Math.abs(k.change) >= 0.05 && <StateDot tone={k.change >= 0.15 ? "danger" : k.change > 0 ? "warn" : "ok"}>{`${formatPct(k.change)} in ${monthName(months.at(-1)!).split(" ")[0]}`}</StateDot>}
+                  </div>
+                  <RevenueLine
+                    topLabel="most"
+                    ariaLabel={`${kindName(k.kind)} bills by month`}
+                    pad={false}
+                    data={months.flatMap((m, i) => (k.byMonth[i]! > 0 ? [{ label: monthName(m, "short"), value: k.byMonth[i]!, display: formatMoneyMinor(k.byMonth[i]!, k.currency!, { compact: true }) }] : []))}
+                  />
+                  {(k.open.length > 0 || k.sharpest) && (
+                    <p className="ut-foot">
+                      {k.open.length > 0 && (
+                        <Link href="/dashboard/utilities/payments">
+                          {k.open.length} to pay{late > 0 && `, ${late} late`}
+                        </Link>
+                      )}
+                      {k.sharpest && (
+                        <Link href={`/dashboard/utilities/accounts/${k.sharpest.id}`}>
+                          {`${k.sharpest.place}: ${usedMore(k.sharpest.jump!).toLowerCase()}`}
+                        </Link>
+                      )}
+                    </p>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+          {rest.length > 0 && (
+            <WorkCard title="Too few bills to compare" note="A line appears after bills of two months.">
+              <ul className="money-lines">
+                {rest.map((k) => (
+                  <li key={k.kind}>
+                    <div>
+                      <b>
+                        <Link href={`/dashboard/utilities/accounts#${k.kind}`}>{kindName(k.kind)}</Link>
+                      </b>
+                      <small>{k.companies || "No company written down"}</small>
+                    </div>
+                    <span>{usual(k.list).length === 0 ? "No usual cost" : `${sumsSaid(usual(k.list))} a month`}</span>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }

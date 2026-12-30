@@ -24,11 +24,11 @@ function padMonths(data: BarDatum[], count: number): BarDatum[] {
 }
 
 /** One soft line over the months; the current month carries the accent. */
-export function RevenueLine({ data, ariaLabel, topLabel = "best" }: { data: BarDatum[]; ariaLabel: string; topLabel?: string }) {
+export function RevenueLine({ data, ariaLabel, topLabel = "best", pad = true }: { data: BarDatum[]; ariaLabel: string; topLabel?: string; /** False: only the months given, no empty ones before them. */ pad?: boolean }) {
   if (data.length === 0) {
     return <p className="rev-none">The line appears once bookings are recorded.</p>;
   }
-  const rows = padMonths(data, 6);
+  const rows = pad ? padMonths(data, 6) : data;
   const top = Math.max(...rows.map((r) => r.value), 0) || 1;
   const last = rows.length - 1;
   // Each month sits in the middle of its column; zero is the bottom edge.

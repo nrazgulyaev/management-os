@@ -16,7 +16,7 @@
 .svc-menu .cost { text-align: right; }
 .svc-menu .cost b { font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .svc-menu .do { position: relative; z-index: 1; margin: -10px 0 -10px -6px; }
-.svc-menu .do :is(.btn, .ui-btn) { min-height: 44px; padding-inline: 4px; border: 0; background: none; box-shadow: none; font-size: 14.5px; font-weight: 600; color: var(--t-accent-deep); }
+.svc-menu .do :is(.btn, .ui-btn):not(form *) { min-height: 44px; padding-inline: 4px; border: 0; background: none; box-shadow: none; font-size: 14.5px; font-weight: 600; color: var(--t-accent-deep); }
 .svc-menu li[data-off] :is(.what a, .cost b) { color: var(--t-ink-3); font-weight: 400; }
 
 .svc-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 22px; }

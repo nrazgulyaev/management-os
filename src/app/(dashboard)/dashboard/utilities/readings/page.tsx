@@ -1,70 +1,60 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { ReadingRows } from "@/components/utilities/reading-rows";
 import { listUtilityReadings } from "@/features/utilities/services";
-import { formatBalanceLabel } from "@/features/utilities/risk-pure";
+import { listVillas } from "@/features/villas/services";
+import { monthName } from "@/features/finance/month-pure";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Utility readings" };
+export const metadata = { title: "Meter readings" };
 export const dynamic = "force-dynamic";
 
 export default async function ReadingsPage() {
-  const rows = await listUtilityReadings({ limit: 200 });
+  const [readings, villas] = await Promise.all([listUtilityReadings({ limit: 200 }), listVillas()]);
+  const names = new Map(villas.map((v) => [v.id, v.name || v.unitCode]));
+  const rows = readings.map((r) => ({ ...r, place: (r.villaId && names.get(r.villaId)) || r.villaCode || r.projectName || "Shared", day: baliDate(new Date(r.readingAt)) }));
+  const months = [...new Set(rows.map((r) => r.day.slice(0, 7)))];
+  const now = baliDate().slice(0, 7);
+  const last = rows[0];
+  const month = (m: string) => {
+    const list = rows.filter((r) => r.day.startsWith(m));
+    return (
+      <WorkCard key={m} title={monthName(m)} count={list.length}>
+        <ReadingRows rows={list} />
+      </WorkCard>
+    );
+  };
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/utilities">Utilities</Link> /{" "}
-            <span>Readings</span>
-          </div>
-          <h1>Utility readings</h1>
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Recent</h2>
-        {rows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No readings yet.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Type</th>
-                <th scope="col">Reading type</th>
-                <th scope="col" className="num">Value</th>
-                <th scope="col" className="num">Balance</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="text-ink-3 num">
-                    {r.readingAt.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td className="row-title">{r.villaCode ?? "—"}</td>
-                  <td className="text-ink-3 text-xs">{humanize(r.utilityType) ?? "—"}</td>
-                  <td>{humanize(r.readingType)}</td>
-                  <td className="num">{r.readingValue ?? "—"}</td>
-                  <td className="num">
-                    {formatBalanceLabel(r.balanceMinor, r.currency)}
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href={`/dashboard/utilities/accounts/${r.utilityAccountId}`}
-                      className="text-xs text-ink hover:underline underline-offset-4"
-                    >
-                      Account
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/utilities", label: "Utilities" }}
+        title="Meter readings"
+        lead="Everything the team wrote down, newest first."
+        actions={
+          <Link href="/dashboard/utilities/month" className="btn btn-primary">
+            Read the meters
+          </Link>
+        }
+      />
+      {!last ? (
+        <WorkEmpty photo="villa-courtyard" title="No readings yet" actions={<Link href="/dashboard/utilities/month" className="btn btn-primary">Read the meters</Link>}>
+          Read every meter on the last day of the month. The costs and the bills for owners are made from it.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: `Written down in ${monthName(now)}`, value: rows.filter((r) => r.day.startsWith(now)).length, sub: `Last one ${stayDay(last.day)}` }}
+            rest={[{ label: "Meters read", value: new Set(rows.filter((r) => r.day.startsWith(now)).map((r) => r.utilityAccountId)).size, sub: "This month" }]}
+          />
+          {months.slice(0, 2).map(month)}
+          {months.length > 2 && (
+            <details className="ut-older">
+              <summary>Earlier months</summary>
+              {months.slice(2).map(month)}
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }

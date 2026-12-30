@@ -1,7 +1,7 @@
-import Link from "next/link";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { UtilityAccountForm } from "@/components/utilities/account-form";
+import { listProjects } from "@/features/projects/services";
+import { listVillas } from "@/features/villas/services";
 
 export const metadata = { title: "New utility account" };
 export const dynamic = "force-dynamic";
@@ -9,24 +9,14 @@ export const dynamic = "force-dynamic";
 export default async function NewAccountPage() {
   const [villas, projects] = await Promise.all([listVillas(), listProjects()]);
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/utilities">Utilities</Link> /{" "}
-            <Link href="/dashboard/utilities/accounts">Accounts</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>New utility account</h1>
-        </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/utilities/accounts", label: "Accounts" }} title="New account" lead="One account is one contract with one company." />
+      <div className="sheet-form">
+        <UtilityAccountForm
+          villas={villas.map((v) => ({ id: v.id, label: v.name && v.name !== v.unitCode ? `${v.name}, ${v.unitCode}` : v.unitCode }))}
+          projects={projects.map((p) => ({ id: p.id, label: p.name }))}
+        />
       </div>
-      <UtilityAccountForm
-        villas={villas.map((v) => ({
-          id: v.id,
-          label: `${v.unitCode} · ${v.projectName}`,
-        }))}
-        projects={projects.map((p) => ({ id: p.id, label: p.name }))}
-      />
     </div>
   );
 }

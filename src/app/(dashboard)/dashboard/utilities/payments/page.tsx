@@ -1,111 +1,70 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { BillRows } from "@/components/utilities/bill-rows";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { sumsSaid } from "@/features/guest-services/service-words";
+import { sums } from "@/features/utilities/overview";
 import { listUtilityPaymentReminders } from "@/features/utilities/services";
-import { formatBalanceLabel } from "@/features/utilities/risk-pure";
-import { MarkPaidButton } from "@/components/utilities/mark-paid-button";
+import { billSaid, isOpenBill } from "@/features/utilities/words";
+import { listVillas } from "@/features/villas/services";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "Utility payments" };
+export const metadata = { title: "Utility bills" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  open: "info",
-  paid: "ok",
-  overdue: "warn",
-  cancelled: "soft",
-};
-
-export default async function PaymentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const sp = await searchParams;
-  const rows = await listUtilityPaymentReminders({
-    status: sp.status || undefined,
-    limit: 200,
+export default async function UtilityBills() {
+  const [open, all, villas, me] = await Promise.all([
+    listUtilityPaymentReminders({ status: ["open", "overdue"], limit: 500 }),
+    listUtilityPaymentReminders({ status: ["paid", "cancelled"], newest: true, limit: 100 }),
+    listVillas(),
+    getCurrentUserContext(),
+  ]);
+  const names = new Map(villas.map((v) => [v.id, v.name || v.unitCode]));
+  const row = (b: (typeof open)[number]) => ({
+    ...b,
+    place: (b.villaId && names.get(b.villaId)) || b.villaCode || b.projectName || "Shared",
+    shared: !b.villaId,
+    inExpenses: Boolean(b.linkedExpenseLineId),
   });
+  const today = baliDate();
+  const toPay = open.filter(isOpenBill).map(row);
+  const closed = all.map(row);
+  const late = toPay.filter((b) => billSaid(b, today).label === "Late");
+  const paidNow = closed.filter((b) => b.status === "paid" && b.paidAt && baliDate(new Date(b.paidAt)).slice(0, 7) === today.slice(0, 7));
+  const acts = { today, canPay: hasPermission(me, "utilities.pay"), canWrite: hasPermission(me, "utilities.write") };
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/utilities">Utilities</Link> /{" "}
-            <span>Payments</span>
-          </div>
-          <h1>Payment reminders</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Utility payments. Marking a reminder as paid can add an expense if the period is open.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 text-[11px] uppercase tracking-widest">
-        {[
-          { label: "All", status: undefined },
-          { label: "Open", status: "open" },
-          { label: "Paid", status: "paid" },
-          { label: "Overdue", status: "overdue" },
-        ].map((f) => (
-          <Link
-            key={f.label}
-            href={f.status ? `?status=${f.status}` : "?"}
-            className={`px-3 py-1.5 rounded-full border ${
-              (sp.status ?? "") === (f.status ?? "")
-                ? "bg-accent text-ink-inverse border-accent"
-                : "border-line-soft text-ink-secondary hover:border-line-strong"
-            }`}
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
-
-      <div>
-        <h2 className="section-title">Reminders</h2>
-        {rows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            None.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Villa</th>
-                <th scope="col">Type</th>
-                <th scope="col">Due</th>
-                <th scope="col" className="num">Amount</th>
-                <th scope="col">Status</th>
-                <th scope="col">Linked</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="row-title">{r.villaCode ?? "—"}</td>
-                  <td>{humanize(r.utilityType) ?? "—"}</td>
-                  <td className="text-ink-3 num">{showDate(r.dueDate)}</td>
-                  <td className="num">
-                    {formatBalanceLabel(r.amountMinor, r.currency)}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{humanize(r.status)}</HandoffBadge>
-                  </td>
-                  <td className="text-ink-3 text-xs">
-                    {r.linkedExpenseLineId ? "expense line" : "—"}
-                  </td>
-                  <td className="text-right">
-                    {r.status === "open" || r.status === "overdue" ? (
-                      <MarkPaidButton id={r.id} />
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/utilities", label: "Utilities" }} title="Bills" lead="Power, water, gas and internet. When a bill is paid it goes into expenses by itself." />
+      {toPay.length + closed.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No bills yet" actions={<Link href="/dashboard/utilities/accounts" className="btn btn-primary">Open accounts</Link>}>
+          Open an account and add its bill. It stays here until somebody pays it.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "To pay", value: toPay.length === 0 ? "Nothing" : sumsSaid(sums(toPay)), sub: toPay.length === 1 ? "1 bill" : `${toPay.length} bills` }}
+            rest={[
+              { label: "Late", value: late.length, sub: late.length === 0 ? "Nothing is late" : sumsSaid(sums(late)), tone: late.length > 0 ? "danger" : undefined },
+              { label: "Paid this month", value: paidNow.length === 0 ? "Nothing yet" : sumsSaid(sums(paidNow)), sub: paidNow.length === 1 ? "1 bill" : `${paidNow.length} bills` },
+            ]}
+          />
+          <WorkCard title="To pay" count={toPay.length}>
+            {toPay.length === 0 ? <p className="case-none">Everything is paid.</p> : <BillRows bills={toPay} {...acts} />}
+          </WorkCard>
+          {closed.length > 0 && (
+            <WorkCard title="Paid and cancelled" count={closed.length}>
+              <BillRows bills={closed.slice(0, 12)} {...acts} />
+              {closed.length > 12 && (
+                <details className="ut-older">
+                  <summary>Show earlier bills</summary>
+                  <BillRows bills={closed.slice(12)} {...acts} />
+                </details>
+              )}
+            </WorkCard>
+          )}
+        </>
+      )}
     </div>
   );
 }
