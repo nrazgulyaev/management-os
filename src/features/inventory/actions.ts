@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   inventoryCategories,
@@ -30,6 +30,11 @@ const emptyToNull = <T extends Record<string, unknown>>(o: T) => {
   for (const k of Object.keys(out)) if (out[k] === "") out[k] = null;
   return out;
 };
+
+function categoryKey(name: string): string {
+  const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 60);
+  return key.length >= 2 ? key : "kind";
+}
 
 // -----------------------------------------------------------------------------
 // Suppliers / locations / categories / items
@@ -136,26 +141,45 @@ export async function createInventoryCategoryAction(
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
 
-  const [row] = await db
-    .insert(inventoryCategories)
-    .values({
-      organizationId,
-      key: parsed.data.key,
-      name: parsed.data.name,
-      parentId: parsed.data.parentId ?? null,
-      defaultUnit: parsed.data.defaultUnit,
-      isConsumable: parsed.data.isConsumable,
-    })
-    .onConflictDoNothing()
-    .returning({ id: inventoryCategories.id });
-  if (!row) return { ok: false, error: "That category key is already used." };
+  const [same] = await db
+    .select({ id: inventoryCategories.id })
+    .from(inventoryCategories)
+    .where(
+      and(
+        eq(inventoryCategories.organizationId, organizationId),
+        eq(inventoryCategories.status, "active"),
+        sql`lower(${inventoryCategories.name}) = lower(${parsed.data.name})`,
+      ),
+    )
+    .limit(1);
+  if (same) return { ok: false, error: "There is already a kind with this name." };
+
+  // The key is unique across all companies, so a taken one gets a tail.
+  const base = parsed.data.key ?? categoryKey(parsed.data.name);
+  let row: { id: string } | undefined;
+  for (const key of [base, `${base.slice(0, 50)}_${crypto.randomUUID().slice(0, 8)}`]) {
+    [row] = await db
+      .insert(inventoryCategories)
+      .values({
+        organizationId,
+        key,
+        name: parsed.data.name,
+        parentId: parsed.data.parentId ?? null,
+        defaultUnit: parsed.data.defaultUnit,
+        isConsumable: parsed.data.isConsumable,
+      })
+      .onConflictDoNothing()
+      .returning({ id: inventoryCategories.id });
+    if (row) break;
+  }
+  if (!row) return { ok: false, error: "That did not work. Try again." };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "inventory.category.create",
     entityType: "inventory_category",
     entityId: row.id,
-    after: { key: parsed.data.key, name: parsed.data.name },
+    after: { key: base, name: parsed.data.name },
   });
   revalidatePath("/dashboard/inventory/categories");
   return { ok: true, redirectTo: "/dashboard/inventory/categories" };
@@ -203,7 +227,7 @@ export async function createInventoryItemAction(
     })
     .onConflictDoNothing()
     .returning({ id: inventoryItems.id });
-  if (!row) return { ok: false, error: "That SKU is already used." };
+  if (!row) return { ok: false, error: "Another item already has this code." };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -312,7 +336,12 @@ export async function updateInventoryLocationAction(
   const me = await getCurrentAppUser();
   const [row] = await db
     .update(inventoryLocations)
-    .set(emptyToNull(parsed.data) as Partial<typeof inventoryLocations.$inferInsert>)
+    .set({
+      ...(emptyToNull(parsed.data) as Partial<typeof inventoryLocations.$inferInsert>),
+      // "For all villas" clears the place; a form without these boxes changes nothing.
+      ...(formData.has("projectId") ? { projectId: parsed.data.projectId ?? null } : {}),
+      ...(formData.has("villaId") ? { villaId: parsed.data.villaId ?? null } : {}),
+    })
     .where(and(eq(inventoryLocations.id, input.id), eq(inventoryLocations.organizationId, organizationId)))
     .returning({ id: inventoryLocations.id });
   if (!row) return { ok: false, error: "Location not found." };
@@ -372,7 +401,7 @@ export async function updateInventoryCategoryAction(
   const me = await getCurrentAppUser();
   const [row] = await db
     .update(inventoryCategories)
-    .set(emptyToNull(parsed.data) as Partial<typeof inventoryCategories.$inferInsert>)
+    .set(emptyToNull({ ...parsed.data, key: undefined }) as Partial<typeof inventoryCategories.$inferInsert>)
     .where(and(eq(inventoryCategories.id, input.id), eq(inventoryCategories.organizationId, organizationId)))
     .returning({ id: inventoryCategories.id });
   if (!row) return { ok: false, error: "Category not found." };
@@ -381,7 +410,7 @@ export async function updateInventoryCategoryAction(
     action: "inventory.category.update",
     entityType: "inventory_category",
     entityId: input.id,
-    after: { name: parsed.data.name, key: parsed.data.key },
+    after: { name: parsed.data.name },
   });
   revalidatePath("/dashboard/inventory/categories");
   return { ok: true };

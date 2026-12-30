@@ -45,6 +45,7 @@ const INDEX_REDIRECTS = [
   { source: "/dashboard/villa-guides/sections/new", destination: "/dashboard/villa-guides/sections?add=1", permanent: true },
   { source: "/dashboard/villa-guides/emergency-contacts/new", destination: "/dashboard/villa-guides/emergency-contacts", permanent: true },
   { source: "/dashboard/villa-guides/neighborhood/new", destination: "/dashboard/villa-guides/neighborhood", permanent: true },
+  { source: "/dashboard/villa-guides/wifi/new", destination: "/dashboard/villa-guides/wifi?add=1", permanent: true },
   { source: "/dashboard/villa-guides/wifi/migrate", destination: "/dashboard/villa-guides/security/wifi-migration", permanent: true },
   { source: "/dashboard/villa-guides/wifi/:id([0-9a-f]{8}-[0-9a-f-]{27})", destination: "/dashboard/villa-guides/wifi", permanent: true },
   // Owner insights: one page for the overview, updates sit on the pages they update.
@@ -96,6 +97,11 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/guest-journey/review-requests", destination: "/dashboard/guest-journey/reviews" },
   { source: "/dashboard/integrations/automation-rules", destination: "/dashboard/integrations/automation" },
   { source: "/dashboard/inventory/stock-by-location", destination: "/dashboard/inventory/stock" },
+  { source: "/dashboard/inventory/locations/new", destination: "/dashboard/inventory/locations" },
+  { source: "/dashboard/inventory/counts/new", destination: "/dashboard/inventory/counts" },
+  { source: "/dashboard/inventory/movements/new", destination: "/dashboard/inventory/movements" },
+  { source: "/dashboard/inventory/items/new", destination: "/dashboard/inventory/items" },
+  { source: "/dashboard/inventory/suppliers/new", destination: "/dashboard/inventory/suppliers" },
   // Maintenance namespace consolidation
   { source: "/dashboard/maintenance", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance/plans", destination: "/dashboard/maintenance-intelligence" },

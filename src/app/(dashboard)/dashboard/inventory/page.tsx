@@ -4,7 +4,7 @@ import { MovementRows, StockItemRow, stockLevel } from "@/components/inventory/s
 import { humanize } from "@/lib/display";
 import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { InventoryItemAddButton } from "@/components/inventory/inventory-item-add-button";
+import { AddInventoryItemButton } from "@/components/dashboard/inventory/inventory-add-buttons";
 import { MovementAddButton } from "@/components/inventory/movement-add-button";
 import { PurchaseOrderAddButton } from "@/components/procurement/order-add-button";
 import {
@@ -55,19 +55,19 @@ export default async function InventoryHomePage() {
     () => safeList("inventory.suppliers", () => listSuppliers()),
     () => safeList("inventory.orders", () => listPurchaseOrders()),
   ] as const, 4);
-  const items = itemsR.value;
-  const lowStock = lowStockR.value;
+  const items = itemsR.value.filter((i) => i.status === "active");
+  const lowStock = lowStockR.value.filter((i) => i.status === "active");
   const locations = locationsR.value;
   const recentMovements = recentMovementsR.value;
   const suppliers = suppliersR.value;
   const orders = ordersR.value;
-  const categoryOpts = categoriesR.value.map((c) => ({ id: c.id, label: c.name }));
-  const supplierOpts = suppliers.map((s) => ({ id: s.id, label: s.name }));
+  const categoryOpts = categoriesR.value.filter((c) => c.status === "active").map((c) => ({ id: c.id, label: c.name }));
+  const supplierOpts = suppliers.filter((s) => s.status === "active").map((s) => ({ id: s.id, label: s.name }));
   const movementItemOpts = items.map((i) => ({
     id: i.id,
-    label: `${i.name}${i.sku ? ` · ${i.sku}` : ""}`,
+    label: `${i.name}${i.sku ? `, ${i.sku}` : ""}`,
   }));
-  const locationOpts = locations.map((l) => ({ id: l.id, label: l.name }));
+  const locationOpts = locations.filter((l) => l.status === "active").map((l) => ({ id: l.id, label: l.name }));
 
   const [projects, villas] = await Promise.all([
     listProjects().catch(() => []),
@@ -76,7 +76,7 @@ export default async function InventoryHomePage() {
   const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
   const villaOpts = villas.map((v) => ({
     id: v.id,
-    label: `${v.unitCode} · ${v.projectName}`,
+    label: `${v.unitCode}, ${v.projectName}`,
   }));
   const lastScanRun = await getLastRunByJobKey("scan_low_stock").catch(() => null);
 
@@ -98,7 +98,7 @@ export default async function InventoryHomePage() {
   const enough = Math.max(0, items.length - low.length);
 
   const orderButton = <PurchaseOrderAddButton suppliers={supplierOpts} projects={projectOpts} villas={villaOpts} />;
-  const itemButton = <InventoryItemAddButton categories={categoryOpts} suppliers={supplierOpts} />;
+  const itemButton = <AddInventoryItemButton categories={categoryOpts} suppliers={supplierOpts} className="btn btn-secondary" />;
 
   return (
     <div className="work">
@@ -109,7 +109,7 @@ export default async function InventoryHomePage() {
         actions={
           items.length > 0 && (
             <>
-              <MovementAddButton items={movementItemOpts} locations={locationOpts} />
+              <MovementAddButton items={movementItemOpts} locations={locationOpts} className="btn btn-secondary" />
               {itemButton}
               {orderButton}
             </>
@@ -208,6 +208,7 @@ export default async function InventoryHomePage() {
               { href: "/dashboard/inventory/counts", label: "Counts" },
               { href: "/dashboard/inventory/suppliers", label: "Suppliers" },
               { href: "/dashboard/inventory/locations", label: "Storage places" },
+              { href: "/dashboard/inventory/categories", label: "Kinds of items" },
             ]}
           />
         </>

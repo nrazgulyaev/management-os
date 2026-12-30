@@ -2,6 +2,7 @@ import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { FigureStrip, WorkHead } from "@/components/dashboard/work-page";
 import { stockLevel, stockState } from "@/components/inventory/stock-rows";
+import { ITEM_KIND, said } from "@/components/inventory/words";
 import { StockTable } from "@/components/inventory/stock-table";
 import { MovementTable } from "@/components/inventory/movement-table";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -36,7 +37,7 @@ export default async function ItemDetailPage({
       <WorkHead
         crumb={{ href: "/dashboard/inventory/items", label: "Items" }}
         title={item.name}
-        lead={[humanize(item.itemType), item.brand, item.sku].filter(Boolean).join(", ")}
+        lead={[said(ITEM_KIND, item.itemType), item.brand, item.sku].filter(Boolean).join(", ")}
       />
       <DbStatusNotice />
       <FigureStrip

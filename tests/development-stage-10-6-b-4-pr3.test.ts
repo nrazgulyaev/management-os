@@ -9,7 +9,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,10 +43,6 @@ test("10.6.B.4.3 — the Wi-Fi list opens the window itself, with no link to /ne
   assert.doesNotMatch(src, /villa-guides\/wifi\/new/);
 });
 
-test("10.6.B.4.3 — /dashboard/villa-guides/wifi/new route stays for deep-link survival", () => {
-  assert.ok(
-    existsSync(
-      resolve(ROOT, "src/app/(dashboard)/dashboard/villa-guides/wifi/new/page.tsx"),
-    ),
-  );
+test("10.6.B.4.3 — an old link to /dashboard/villa-guides/wifi/new still opens the window", () => {
+  assert.match(read("next.config.mjs"), /source: "\/dashboard\/villa-guides\/wifi\/new", destination: "\/dashboard\/villa-guides\/wifi\?add=1"/);
 });

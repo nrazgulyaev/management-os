@@ -3,6 +3,7 @@ import Link from "next/link";
 import { StateDot, type Tone } from "@/components/dashboard/work-page";
 import type { InventoryItemRow, MovementRow } from "@/features/inventory/services";
 import { humanize } from "@/lib/display";
+import { ITEM_KIND, said } from "@/components/inventory/words";
 import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 
 /** Stock as rows: the tile on the left fills up as the shelf does. */
@@ -46,7 +47,7 @@ export function StockItemRow({ item, menu }: { item: InventoryItemRow; menu?: Re
       <StockTile quantity={item.totalStock} reorderPoint={item.reorderPoint} unit={item.unit} />
       <div className="who">
         <Link href={`/dashboard/inventory/items/${item.id}`}>{item.name}</Link>
-        <small>{[humanize(item.itemType), item.brand, item.sku].filter(Boolean).join(" · ")}</small>
+        <small>{[said(ITEM_KIND, item.itemType), item.brand, item.sku].filter(Boolean).join(" · ")}</small>
       </div>
       <div className="when">
         <b>{item.reorderPoint !== null ? `Buy at ${amount(item.reorderPoint)}` : "No buying limit"}</b>

@@ -311,7 +311,7 @@ function FieldRow<T extends Record<string, unknown>>({
           aria-describedby={error ? `${id}-err` : field.helper ? `${id}-helper` : undefined}
         />
       )}
-      {field.helper && !error && (
+      {field.helper && field.type !== "checkbox" && !error && (
         <p id={`${id}-helper`} className="text-xs text-ink-tertiary">
           {field.helper}
         </p>

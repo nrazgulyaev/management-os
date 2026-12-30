@@ -10,6 +10,9 @@ const optionalUuid = z
 
 const optionalText = z.string().max(2000).optional().or(z.literal(""));
 
+/** An empty box means "not set", not zero. */
+const optionalAmount = z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().nonnegative().optional());
+
 const currency3 = z
   .string()
   .length(3, "currency must be 3 letters")
@@ -97,11 +100,12 @@ export const createInventoryLocationSchema = z.object({
 // Categories
 // -----------------------------------------------------------------------------
 export const createInventoryCategorySchema = z.object({
-  key: z.string().min(2).max(60).regex(/^[a-z][a-z0-9_]*$/),
+  /** Made from the name when nobody gives one. */
+  key: z.string().min(2).max(60).regex(/^[a-z][a-z0-9_]*$/).optional(),
   name: z.string().min(2).max(120),
   parentId: optionalUuid,
   defaultUnit: z.string().min(1).max(20).default("pcs"),
-  isConsumable: z.coerce.boolean().optional().default(true),
+  isConsumable: formBool(true),
 });
 
 // -----------------------------------------------------------------------------
@@ -118,9 +122,9 @@ export const createInventoryItemSchema = z.object({
   brand: optionalText,
   model: optionalText,
   barcode: optionalText,
-  reorderPoint: z.coerce.number().nonnegative().optional(),
-  reorderQuantity: z.coerce.number().nonnegative().optional(),
-  unitCostMinor: z.coerce.bigint().optional(),
+  reorderPoint: optionalAmount,
+  reorderQuantity: optionalAmount,
+  unitCostMinor: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.bigint().optional()),
   currency: currency3.optional().or(z.literal("")),
   ownerChargeable: formBool(true),
   trackSerial: formBool(false),

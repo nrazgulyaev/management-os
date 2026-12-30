@@ -84,3 +84,20 @@
   .log > li > :empty { display: none; }
 }
 .work-pair > .work-card > .stays:is(.swaps, .follows) > li { flex: none; }
+
+/* Stock count: one line per item, the box is the biggest thing in it */
+.stays.counts > li { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(110px, 0.6fr); padding: 14px 0; }
+.stays.counts > li > * { grid-area: auto; }
+.stays.counts .when small { display: block; }
+.stays.counts .gap { justify-self: end; font-size: 15px; color: var(--t-ink-3); }
+.stays.counts [data-off] .gap { font-weight: 600; color: var(--t-accent-deep); }
+.counted { position: relative; z-index: 1; display: block; }
+.counted input { width: 130px; height: 46px; padding: 0 14px; border: 1px solid var(--t-line); border-radius: 14px; background: var(--t-paper); font: inherit; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--t-ink); }
+.counted input:focus-visible { outline: 2px solid var(--t-accent-fill); outline-offset: 1px; }
+.counted[data-busy] input { opacity: 0.6; }
+@media (max-width: 640px) {
+  .stays.counts > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; }
+  .stays.counts > li > .who { grid-column: 1 / -1; }
+  .stays.counts > li > .gap { grid-column: 1 / -1; justify-self: start; }
+  .counted input { width: 100%; font-size: 18px; }
+}

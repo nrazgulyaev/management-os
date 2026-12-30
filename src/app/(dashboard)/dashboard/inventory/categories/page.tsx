@@ -1,70 +1,54 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listInventoryCategories } from "@/features/inventory/services";
-import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { AddInventoryCategoryButton } from "@/components/dashboard/inventory/inventory-add-buttons";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { listInventoryCategories, listInventoryItems } from "@/features/inventory/services";
 
-export const metadata = { title: "Inventory · Categories" };
+export const metadata = { title: "Kinds of items" };
 export const dynamic = "force-dynamic";
 
 export default async function CategoriesPage() {
-  const rows = await listInventoryCategories();
+  const [rows, items] = await Promise.all([listInventoryCategories(), listInventoryItems({ status: "active" })]);
+  const inside = (id: string) => items.filter((i) => i.categoryId === id).map((i) => i.name);
+  const loose = items.filter((i) => !i.categoryId).length;
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inventory">Inventory</Link> /{" "}
-            <span>Categories</span>
-          </div>
-          <h1>Inventory categories</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Tree of item categories — linens, towels, chemicals, spare parts, FF&amp;E.
-          </p>
-        </div>
-        <div className="actions">
-          <AddInventoryCategoryButton />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/inventory", label: "Stock" }}
+        title="Kinds of items"
+        lead="Linen, soap, spare parts: they keep a long list in order."
+        actions={rows.length > 0 && <AddInventoryCategoryButton />}
+      />
       <DbStatusNotice />
       {rows.length === 0 ? (
-        <NoItemsYet
-          entityLabel="categories"
-          description="Tree of item categories — linens, towels, chemicals, spare parts, FF&E."
-        />
+        <WorkEmpty photo="villa-courtyard" title="No kinds yet" actions={<AddInventoryCategoryButton />}>
+          Start with three or four: bed linen, towels, soap and shampoo, spare parts.
+        </WorkEmpty>
       ) : (
-        <Table>
-          <THead>
-            <TR><TH>Name</TH><TH>Key</TH><TH>Default unit</TH><TH>Consumable</TH><TH>Status</TH><TH /></TR>
-          </THead>
-          <TBody>
-            {rows.map((c) => (
-              <TR key={c.id}>
-                <TD className="font-medium">{c.name}</TD>
-                <TD className="font-mono text-xs">{c.key}</TD>
-                <TD>{c.defaultUnit}</TD>
-                <TD>{c.isConsumable ? "Yes" : "No"}</TD>
-                <TD><HandoffBadge tone={c.status === "active" ? "ok" : "soft"}>{humanize(c.status)}</HandoffBadge></TD>
-                <TD className="text-right">
-                  <InventoryRowActions
-                    kind="category"
-                    row={{
-                      id: c.id,
-                      name: c.name,
-                      key: c.key,
-                      defaultUnit: c.defaultUnit,
-                      isConsumable: c.isConsumable,
-                    }}
-                  />
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+        <WorkCard title="All kinds" count={rows.length} note={loose > 0 ? `${loose} ${loose === 1 ? "item is" : "items are"} not sorted yet. Choose the kind on the item itself.` : undefined}>
+          <ul className="stays suppliers">
+            {rows.map((c) => {
+              const names = inside(c.id);
+              return (
+                <li key={c.id} data-past={c.status !== "active" || undefined}>
+                  <div className="who">
+                    <b>{c.name}</b>
+                    <small>
+                      Counted in {c.defaultUnit}. {c.isConsumable ? "Used up and bought again" : "Stays for years"}
+                    </small>
+                  </div>
+                  <div className="reach">
+                    <span>{names.length === 0 ? "Nothing here yet" : names.length > 3 ? `${names.slice(0, 3).join("; ")} and ${names.length - 3} more` : names.join("; ")}</span>
+                  </div>
+                  <StateDot tone={c.status === "active" ? "ok" : "quiet"}>{c.status === "active" ? "In use" : "Not used now"}</StateDot>
+                  <div className="menu">
+                    <InventoryRowActions kind="category" row={{ id: c.id, name: c.name, defaultUnit: c.defaultUnit, isConsumable: c.isConsumable }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </WorkCard>
       )}
     </div>
   );

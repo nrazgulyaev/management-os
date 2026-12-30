@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { DateTile, StateDot, WorkCard, WorkEmpty, WorkHead, type Tone } from "@/components/dashboard/work-page";
-import { CountAddButton } from "@/components/inventory-counts/count-add-button";
+import { CountAddButton } from "@/components/inventory-counts/count-buttons";
 import { listInventoryCounts } from "@/features/inventory/counts-services";
 import { listInventoryLocations } from "@/features/inventory/services";
 import { humanize } from "@/lib/display";
@@ -14,7 +14,7 @@ const STATE: Record<string, { label: string; tone: Tone }> = {
   draft: { label: "Being counted", tone: "warn" },
   submitted: { label: "Waits for approval", tone: "danger" },
   approved: { label: "Approved", tone: "ok" },
-  adjusted: { label: "Stock corrected", tone: "ok" },
+  adjusted: { label: "Checked", tone: "ok" },
   cancelled: { label: "Cancelled", tone: "quiet" },
 };
 
@@ -23,7 +23,7 @@ export default async function CountsPage() {
     listInventoryCounts(),
     listInventoryLocations(),
   ]);
-  const locationOpts = locations.map((l) => ({ id: l.id, label: l.name }));
+  const locationOpts = locations.filter((l) => l.status === "active").map((l) => ({ id: l.id, label: l.name }));
   return (
     <div className="work">
       <WorkHead

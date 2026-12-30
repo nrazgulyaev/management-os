@@ -17,11 +17,11 @@ export default async function MovementsPage() {
     listInventoryItems({ limit: 500 }),
     listInventoryLocations(),
   ]);
-  const itemOpts = items.map((i) => ({
+  const itemOpts = items.filter((i) => i.status === "active").map((i) => ({
     id: i.id,
-    label: `${i.name}${i.sku ? ` · ${i.sku}` : ""}`,
+    label: `${i.name}${i.sku ? `, ${i.sku}` : ""}`,
   }));
-  const locationOpts = locations.map((l) => ({ id: l.id, label: l.name }));
+  const locationOpts = locations.filter((l) => l.status === "active").map((l) => ({ id: l.id, label: l.name }));
   return (
     <div className="work">
       <WorkHead
