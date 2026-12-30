@@ -25,11 +25,14 @@ export interface OwnerTerms {
   hasNpwp: boolean | null;
   npwpLast4: string | null;
   taxPaidBy: keyof typeof TAX_PAYERS | null;
+  /** The owner's written word that they pay the tax themselves, and where it is kept. */
+  selfPayConfirmedOn: string | null;
+  selfPayProof: string | null;
   notes: string | null;
   confirmedByName: string | null;
   confirmedOn: string | null;
 }
-export const NO_TERMS: OwnerTerms = { origin: null, taxResident: null, holding: null, companyName: null, hasNpwp: null, npwpLast4: null, taxPaidBy: null, notes: null, confirmedByName: null, confirmedOn: null };
+export const NO_TERMS: OwnerTerms = { origin: null, taxResident: null, holding: null, companyName: null, hasNpwp: null, npwpLast4: null, taxPaidBy: null, selfPayConfirmedOn: null, selfPayProof: null, notes: null, confirmedByName: null, confirmedOn: null };
 
 /** What still has to be asked of the owner, in the order of the form. */
 export function missingTerms(t: OwnerTerms): string[] {
@@ -41,6 +44,7 @@ export function missingTerms(t: OwnerTerms): string[] {
   if (t.hasNpwp === null) out.push("NPWP");
   else if (t.hasNpwp && !t.npwpLast4) out.push("NPWP number");
   if (!t.taxPaidBy) out.push("who pays the tax");
+  else if (t.taxPaidBy === "owner" && !t.selfPayConfirmedOn) out.push("a written confirmation that they pay the tax");
   return out;
 }
 

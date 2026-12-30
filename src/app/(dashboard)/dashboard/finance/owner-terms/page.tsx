@@ -24,7 +24,7 @@ function Scheme({ o, photo, today, canEdit }: { o: OwnerWithTerms; photo?: strin
     ["Owner", t.origin && `${ORIGINS[t.origin]}${t.origin === "foreign" && t.taxResident !== null ? `, ${t.taxResident ? "tax resident" : "not a tax resident"}` : ""}`],
     ["Holds the villa", t.holding && `${HOLDINGS[t.holding]}${t.companyName ? `: ${t.companyName}` : ""}`],
     ["NPWP", t.hasNpwp === null ? null : !t.hasNpwp ? "Does not have one" : t.npwpLast4 ? canEdit ? <Npwp ownerId={o.id} last4={t.npwpLast4} /> : `…${t.npwpLast4}` : "Has one, number not entered"],
-    ["Tax on their income", t.taxPaidBy && (t.taxPaidBy === "company" ? "We hold it back and pay" : "The owner pays")],
+    ["Tax on their income", t.taxPaidBy && (t.taxPaidBy === "company" ? "We hold it back and pay" : `The owner pays${t.selfPayConfirmedOn ? `, confirmed ${showDate(t.selfPayConfirmedOn)}: ${t.selfPayProof}` : ""}`)],
   ] as const;
   return (
     <li className="stay-panel" id={o.id}>

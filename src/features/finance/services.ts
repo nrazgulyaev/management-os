@@ -314,7 +314,7 @@ export async function listExpenseLines(opts?: {
   if (!db) return [];
   // TENANCY-FINANCE — expense_lines has no organization_id. Anchor org via the
   // row's villa (→ its project) or its own project_id, mirroring
-  // getManagementPnl. Payroll-generated lines with no villa/project anchor are
+  // ourProfit. Payroll-generated lines with no villa/project anchor are
   // excluded here (the P&L's payroll_run org branch is out of scope for this
   // list view — see concerns).
   const organizationId = await requireOrgId();

@@ -12,6 +12,8 @@ import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { BEARER_KEYS, bearerColumns } from "./expense-types";
 import { fetchGoogleSheet } from "./google-sheet";
+import { poolOn } from "@/features/villa-pools/pure";
+import { listPools, memberships } from "@/features/villa-pools/queries";
 import { sheetProjects, sheetVillas } from "./queries";
 import { SHEET_LIMITS, parseSheetLink, planSheet, type SheetFieldColumns, type SheetSettings } from "./sheet-pure";
 
@@ -37,7 +39,7 @@ const settingsSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   dateOrder: z.enum(["dmy", "mdy"]).nullable(),
   bearer: z.enum(BEARER_KEYS),
-  noVilla: z.union([z.literal("skip"), z.custom<`shared:${string}` | `company:${string}`>((v) => typeof v === "string" && /^(shared|company):[0-9a-f-]{36}$/.test(v))]),
+  noVilla: z.union([z.literal("skip"), z.custom<`pool:${string}` | `shared:${string}` | `company:${string}`>((v) => typeof v === "string" && /^(pool|shared|company):[0-9a-f-]{36}$/.test(v))]),
   villaNames: z.record(z.string().max(SHEET_LIMITS.cell), z.string().uuid()),
 });
 const importSchema = z.object({
@@ -62,15 +64,17 @@ export interface ImportCheck {
 
 async function plan(organizationId: string, input: z.output<typeof importSchema>) {
   const db = requireDb();
-  const [villas, projects, closed] = await Promise.all([
+  const [villas, projects, pools, inPools, closed] = await Promise.all([
     sheetVillas(organizationId),
     sheetProjects(organizationId),
+    listPools(organizationId),
+    memberships(db, organizationId, "2000-01-01", "2999-12-31"),
     db
       .select({ start: statementPeriods.periodStart, end: statementPeriods.periodEnd, label: statementPeriods.label })
       .from(statementPeriods)
       .where(and(eq(statementPeriods.organizationId, organizationId), inArray(statementPeriods.status, ["closed", "locked"]))),
   ]);
-  const read = planSheet(input.table, input.settings as SheetSettings, villas, projects.map((p) => p.id));
+  const read = planSheet(input.table, input.settings as SheetSettings, villas, projects.map((p) => p.id), { list: pools, of: (villa, day) => poolOn(inPools, villa, day) });
   const keyed = read.lines.map((l) => ({ ...l, key: `${organizationId}:${createHash("sha256").update(l.identity).digest("hex")}` }));
 
   const known = new Set<string>();
@@ -148,7 +152,7 @@ export async function importExpensesAction(input: ImportInput, removeGone: boole
         .insert(expenseLines)
         .values(
           p.lines.slice(i, i + 200).map((l) => ({
-            villaId: l.villaId, projectId: l.projectId, expenseType: l.type, description: l.description, amountMinor: l.amountMinor, currency: l.currency,
+            villaId: l.villaId, projectId: l.projectId, villaPoolId: l.villaPoolId, expenseType: l.type, description: l.description, amountMinor: l.amountMinor, currency: l.currency,
             expenseDate: l.date, ...bearerColumns(l.bearer), expenseSheetId, importKey: l.key, createdBy: by,
           })),
         )

@@ -18,6 +18,12 @@ export async function ownerRules(db: DB, organizationId: string, ownerId: string
   return rows.map(asRule);
 }
 
+/** The scheme says the owner deals with the tax. Used by the statement engine too. */
+export async function ownerPaysTax(db: DB, organizationId: string, ownerId: string): Promise<boolean> {
+  const [row] = await db.select({ by: ownerTaxTerms.taxPaidBy }).from(ownerTaxTerms).where(and(eq(ownerTaxTerms.ownerId, ownerId), eq(ownerTaxTerms.organizationId, organizationId))).limit(1);
+  return row?.by === "owner";
+}
+
 export interface OwnerWithTerms {
   id: string;
   name: string;
@@ -56,7 +62,7 @@ export async function ownersWithTerms(organizationId: string, ownerId?: string):
       villas: [...new Set(mine.map((v) => v.code))],
       villaId: mine[0]?.villa_id ?? null,
       terms: t
-        ? { origin: t.origin, taxResident: t.taxResident, holding: t.holding, companyName: t.companyName, hasNpwp: t.hasNpwp, npwpLast4: t.npwpLast4, taxPaidBy: t.taxPaidBy, notes: t.notes, confirmedByName: t.confirmedByName, confirmedOn: t.confirmedOn }
+        ? { origin: t.origin, taxResident: t.taxResident, holding: t.holding, companyName: t.companyName, hasNpwp: t.hasNpwp, npwpLast4: t.npwpLast4, taxPaidBy: t.taxPaidBy, selfPayConfirmedOn: t.selfPayConfirmedOn, selfPayProof: t.selfPayProof, notes: t.notes, confirmedByName: t.confirmedByName, confirmedOn: t.confirmedOn }
         : NO_TERMS,
       rules: rules.filter((r) => r.ownerId === o.id).map(asRule),
     };

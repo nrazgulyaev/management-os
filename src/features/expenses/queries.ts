@@ -5,6 +5,7 @@ import { requireDb } from "@/lib/db/client";
 import { expenseLines } from "@/lib/db/schema/finance";
 import { expenseSheets } from "@/lib/db/schema/owner-taxes";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { villaPools } from "@/lib/db/schema/villa-pools";
 import { payrollRuns } from "@/lib/db/schema/payroll";
 import type { ExpenseRow } from "./analysis-pure";
 import { bearerOf } from "./expense-types";
@@ -20,6 +21,7 @@ export async function listExpenses(organizationId: string, from: string, to: str
     .select({
       id: expenseLines.id, date: expenseLines.expenseDate, type: expenseLines.expenseType, description: expenseLines.description,
       amountMinor: expenseLines.amountMinor, currency: expenseLines.currency, villaId: expenseLines.villaId, villaCode: villas.unitCode,
+      poolName: villaPools.name,
       projectName: sql<string | null>`coalesce(${villaProject.name}, ${projects.name})`,
       costBearer: expenseLines.costBearer, ownerChargeable: expenseLines.ownerChargeable,
       sheet: expenseLines.importKey, payroll: expenseLines.payrollRunId,
@@ -28,6 +30,7 @@ export async function listExpenses(organizationId: string, from: string, to: str
     .leftJoin(villas, eq(villas.id, expenseLines.villaId))
     .leftJoin(villaProject, eq(villaProject.id, villas.projectId))
     .leftJoin(projects, eq(projects.id, expenseLines.projectId))
+    .leftJoin(villaPools, eq(villaPools.id, expenseLines.villaPoolId))
     .leftJoin(payrollRuns, eq(payrollRuns.id, expenseLines.payrollRunId))
     .where(
       and(
@@ -41,7 +44,7 @@ export async function listExpenses(organizationId: string, from: string, to: str
   return rows.map(({ costBearer, ownerChargeable, sheet, payroll, ...r }) => ({
     ...r,
     amountMinor: BigInt(r.amountMinor),
-    bearer: bearerOf(costBearer, ownerChargeable),
+    bearer: bearerOf(costBearer, ownerChargeable, r.poolName !== null),
     fromSheet: sheet !== null,
     fromPayroll: payroll !== null,
   }));

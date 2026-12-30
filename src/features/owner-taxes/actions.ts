@@ -41,6 +41,8 @@ const termsSchema = z.object({
   /** Empty keeps the number that is stored. */
   npwp: text(40),
   taxPaidBy: z.enum(["owner", "company", ""]),
+  selfPayConfirmedOn: z.union([day, z.literal("")]).default(""),
+  selfPayProof: text(300),
   notes: text(2000),
   confirmedByName: text(120),
   confirmedOn: z.union([day, z.literal("")]).default(""),
@@ -55,6 +57,8 @@ export async function saveOwnerTermsAction(input: z.input<typeof termsSchema>): 
   if (!(await ownerInOrg(db, d.ownerId, organizationId))) return no("Owner not found.");
   if (Boolean(d.confirmedByName) !== Boolean(d.confirmedOn)) return no("Fill in both the adviser's name and the date, or neither.");
   if (d.confirmedOn > baliDate()) return no("The confirmation date cannot be in the future.");
+  if (d.selfPayConfirmedOn > baliDate()) return no("The date of the owner's confirmation cannot be in the future.");
+  if (d.taxPaidBy === "owner" && d.selfPayConfirmedOn && !d.selfPayProof) return no("Write where the owner's confirmation is kept: a contract clause, a letter or an email.");
   const npwp = d.npwp ? readNpwp(d.npwp) : null;
   if (d.hasNpwp === "yes" && d.npwp && !npwp) return no("An NPWP has 15 or 16 digits, or 22 with the branch code.");
 
@@ -67,6 +71,8 @@ export async function saveOwnerTermsAction(input: z.input<typeof termsSchema>): 
     companyName: d.holding && d.holding !== "personal" ? d.companyName || null : null,
     hasNpwp: flag(d.hasNpwp),
     taxPaidBy: d.taxPaidBy || null,
+    selfPayConfirmedOn: d.taxPaidBy === "owner" ? d.selfPayConfirmedOn || null : null,
+    selfPayProof: d.taxPaidBy === "owner" ? d.selfPayProof || null : null,
     notes: d.notes || null,
     confirmedByName: d.confirmedByName || null,
     confirmedOn: d.confirmedOn || null,
@@ -77,7 +83,7 @@ export async function saveOwnerTermsAction(input: z.input<typeof termsSchema>): 
   await db.insert(ownerTaxTerms).values({ ownerId: d.ownerId, organizationId, ...values }).onConflictDoUpdate({ target: ownerTaxTerms.ownerId, set: values });
   await recordAuditEvent({
     organizationId, actorUserId: by, action: "owner.tax_terms.save", entityType: "owner", entityId: d.ownerId,
-    after: { origin: values.origin, taxResident: values.taxResident, holding: values.holding, hasNpwp: values.hasNpwp, npwpChanged: Boolean(npwp), taxPaidBy: values.taxPaidBy, confirmedOn: values.confirmedOn },
+    after: { origin: values.origin, taxResident: values.taxResident, holding: values.holding, hasNpwp: values.hasNpwp, npwpChanged: Boolean(npwp), taxPaidBy: values.taxPaidBy, selfPayConfirmedOn: values.selfPayConfirmedOn, selfPayProof: values.selfPayProof, confirmedOn: values.confirmedOn },
   });
   refresh();
   revalidatePath(`/dashboard/owners/${d.ownerId}`);

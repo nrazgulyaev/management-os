@@ -226,3 +226,92 @@ section > details.work-group:only-child:not([open]) > summary { border-bottom: 0
 
 /* Two figures side by side on a phone: keep "IDR 26.9M" on one line. */
 @media (max-width: 640px) { .figs dl > div > dd { font-size: 25px; } }
+
+/* ---------- Rental pools -------------------------------------- */
+
+.pool-pick label { gap: 8px; }
+.pool-pick label b { font-weight: 600; }
+.pool-pick label:has(:disabled) { opacity: 0.55; cursor: not-allowed; }
+.pools { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.pools header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.pools header .shot { width: 116px; height: 78px; border-radius: 18px; background: var(--t-hero) center / cover no-repeat; }
+.pools header .who { flex: 1 1 220px; min-width: 0; }
+.pools h2 { margin: 0; font-family: var(--t-display); font-size: 30px; font-weight: 400; line-height: 1.1; }
+.pools header p { margin: 5px 0 0; font-size: 15px; color: var(--t-ink-3); }
+.pools header .sum { margin: 0; font-family: var(--t-display); font-size: 30px; line-height: 1.1; text-align: right; white-space: nowrap; color: var(--t-ink); }
+.pools small { display: block; font-family: var(--sans-font, inherit); font-size: 13.5px; font-weight: 400; color: var(--t-ink-3); }
+.pools .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pools .acts .btn { min-height: 44px; padding-inline: 20px; }
+.pools .acts a:not(.btn) { padding: 12px 6px; font-size: 14px; color: var(--t-ink-3); text-decoration: underline; text-underline-offset: 3px; }
+.pool-body { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: 20px 40px; margin-top: 22px; }
+.pool-levels { display: flex; flex-direction: column; margin: 0; }
+.pool-levels ul { --row: 150px minmax(0, 1fr) 108px 104px; flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pool-levels li { display: grid; grid-template-columns: var(--row); align-items: center; gap: 18px; min-height: 54px; }
+.pool-levels .who b { font-family: var(--t-display); font-size: 19px; font-weight: 400; }
+.pool-levels .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pool-levels .who { min-width: 0; }
+.pool-levels .bar { position: relative; align-self: stretch; display: flex; align-items: center; }
+.pool-levels .bar i { height: 40px; min-width: 3px; border-radius: 10px; background: color-mix(in srgb, var(--t-second) 38%, var(--t-paper)); }
+.pool-levels[data-equal] .bar::after { content: ""; position: absolute; inset: -3px auto -3px var(--part); width: 3px; background: var(--t-accent); }
+.pool-levels .won { font-size: 15px; white-space: nowrap; }
+.pool-levels .gets { font-family: var(--t-display); font-size: 20px; text-align: right; white-space: nowrap; }
+.pool-levels figcaption { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--t-line-soft); font-size: 13.5px; color: var(--t-ink-3); }
+.pool-levels figcaption span { display: inline-flex; align-items: center; gap: 9px; }
+.pool-levels figcaption :is(.k-own, .k-part)::before { content: ""; width: 18px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--t-second) 38%, var(--t-paper)); }
+.pool-levels figcaption .k-part::before { width: 3px; height: 18px; border-radius: 0; background: var(--t-accent); }
+.pool-levels .k-gets { margin-left: auto; }
+.pool-side { display: flex; flex-direction: column; gap: 14px; }
+.pool-side > div { padding: 18px 20px; border-radius: 18px; background: var(--t-canvas); }
+.pool-side > .pool-costs { flex: 1; display: flex; flex-direction: column; }
+.pool-side h4 { display: flex; justify-content: space-between; margin: 0; font-size: 15px; font-weight: 600; }
+.pool-side h4 b { font-family: var(--t-display); font-size: 20px; font-weight: 400; }
+.pool-clean .n { margin: 6px 0 10px; font-family: var(--t-display); font-size: 30px; line-height: 1; }
+.pool-clean .n small { display: inline; }
+.pool-clean .bar { display: block; height: 14px; border-radius: 10px; background: var(--t-line-soft); overflow: hidden; }
+.pool-clean .bar i { display: block; height: 100%; background: var(--t-second); }
+.pool-clean[data-over] .bar { background: var(--t-accent); }
+.pool-side .s { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--t-ink-2); }
+.pool-costs ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.pool-costs li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--t-line); font-size: 14.5px; }
+.pool-costs li:first-child { border-top: 0; }
+.pool-costs li b { font-weight: 600; white-space: nowrap; }
+.pool-costs .acts { margin-top: auto; padding-top: 14px; }
+.pool-ideas { margin: 0; padding: 0; list-style: none; }
+.pool-ideas li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 14px 0; border-top: 1px solid var(--t-line-soft); }
+.pool-ideas li:first-child { padding-top: 0; border-top: 0; }
+.pool-ideas .shots { display: flex; }
+.pool-ideas .shots i { width: 84px; height: 64px; margin-left: -34px; border: 3px solid var(--t-paper); border-radius: 18px; background: var(--t-hero) center / cover no-repeat; }
+.pool-ideas .shots i:first-child { margin-left: 0; }
+.pool-ideas .who { flex: 1 1 200px; min-width: 0; }
+.pool-ideas b { font-family: var(--t-display); font-size: 21px; font-weight: 400; }
+.pool-ideas small { display: block; margin-top: 2px; font-size: 14px; color: var(--t-ink-3); }
+.pool-ideas .btn { min-height: 44px; padding-inline: 20px; }
+@media (max-width: 1240px) { .pool-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .pools header .shot { width: 72px; height: 60px; border-radius: 14px; }
+  .pools header .who { flex-basis: 160px; }
+  .pools header .sum { flex-basis: 100%; text-align: left; }
+  .pools h2 { font-size: 25px; }
+  .pool-levels ul { --row: minmax(0, 1fr) auto; }
+  .pool-levels li { gap: 4px 12px; padding: 10px 0; }
+  .pool-levels .bar { grid-row: 2; grid-column: 1 / -1; }
+  .pool-levels .bar i { height: 26px; }
+  .pool-levels .won { grid-row: 3; grid-column: 1; }
+  .pool-levels .won small { display: inline; margin-left: 6px; }
+  .pool-levels .gets { grid-row: 1; grid-column: 2; }
+  .pool-levels .k-gets { margin-left: 0; }
+}
+
+/* ---------- Our profit ---------------------------------------- */
+
+.profit-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.profit-two > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.profit-two > div > :last-child { flex: 1; }
+.profit-two .work-card { display: flex; flex-direction: column; }
+.profit-bars li > span { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0 18px; border-radius: 14px; background: var(--t-canvas); font-size: 15.5px; overflow: hidden; }
+.profit-bars li > span > :not(u) { position: relative; min-width: 0; }
+.profit-bars > li { flex: 1 1 62px; max-height: 104px; }
+.profit-bars li > span > b { flex: none; }
+.profit-bars small { margin-left: 6px; font-size: 13.5px; color: var(--t-ink-3); }
+@media (max-width: 1000px) { .profit-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .profit-bars li > span { padding: 8px 14px; gap: 10px; } .profit-bars small { display: block; margin-left: 0; } .profit-two .fin-table { min-width: 0; } }

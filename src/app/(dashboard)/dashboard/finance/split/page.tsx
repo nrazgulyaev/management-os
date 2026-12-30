@@ -169,7 +169,7 @@ export default async function SplitPage({ searchParams }: { searchParams: Promis
         links={[
           { href: "/dashboard/finance/statements", label: "Owner statements" },
           { href: "/dashboard/finance/owner-terms", label: "Owner schemes" },
-          { href: "/dashboard/finance/management-pnl", label: "Management P&L" },
+          { href: "/dashboard/finance/management-pnl", label: "Our profit" },
           { href: `/dashboard/finance/reports?${when}`, label: "Download as a report" },
         ]}
       />
