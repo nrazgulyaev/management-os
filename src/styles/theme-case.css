@@ -392,8 +392,8 @@
 
 /* ---------- Purchases ----------------------------------------- */
 
-.stays.buys > li { grid-template-columns: 78px minmax(0, 1.5fr) minmax(0, 1fr) 130px minmax(120px, auto); }
-.stays.buys .sum { white-space: nowrap; }
+.stays.buys > li { grid-template-columns: 78px minmax(0, 1.5fr) minmax(0, 1fr) 130px 168px; }
+.stays.buys .sum { white-space: nowrap; text-align: right; }
 .stays.lines > li { grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.2fr); }
 .stays.lines > li > :last-child { justify-self: end; }
 .took { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -535,4 +535,82 @@
   .app-main .work .pay-edit tbody td { padding: 5px 0 10px; }
   .pay-post .btn { justify-content: center; }
   .pay-total, .pay-total form, .pay-post .btn { width: 100%; }
+}
+
+/* ---------- One owner statement ------------------------------- */
+.case-page .case-cols > main, .case-stack { display: grid; gap: 18px; }
+.case-page .case-cols > main .dp-tabs { margin: 0; }
+.case-rail { display: grid; gap: 18px; min-width: 0; }
+.case-rail .work-card { padding: 22px 24px; }
+.case .acts > .contents { display: contents; }
+.split-area { display: flex; gap: 6px; height: 132px; margin-bottom: 8px; }
+.split-area > div { display: flex; flex-direction: column; justify-content: space-between; flex: 1 1 0; min-width: 0; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--t-accent-fill) calc(30% - var(--n) * 5%), var(--t-paper)); color: var(--t-ink); }
+.split-area > div[data-owner] { background: var(--t-second); color: #fff; }
+.split-area b { font-family: var(--t-display); font-size: 27px; font-weight: 400; line-height: 1; }
+.split-area span { overflow: hidden; font-size: 13.5px; line-height: 1.25; }
+.sheet-part { padding-top: 20px; }
+.work .sheet-part h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--t-line); font-family: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: 0; color: var(--t-ink-2); }
+.sheet-part h3 b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); white-space: nowrap; }
+.sheet-part .money-lines li > span { color: var(--t-ink-2); }
+.todo { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.todo li { padding: 2px 0 2px 16px; border-left: 3px solid var(--t-accent-fill); }
+.todo li[data-tone="warn"] { border-color: var(--t-line); }
+.todo b { font-size: 15.5px; font-weight: 600; color: var(--t-ink); }
+.todo p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
+.todo .btn { margin-top: 10px; }
+@media (max-width: 760px) {
+  .split-area { flex-wrap: wrap; height: auto; }
+  .split-area > div { flex: 1 1 40%; min-height: 92px; }
+  .split-area > div[data-owner] { flex-basis: 100%; }
+}
+
+/* ---------- One owner ----------------------------------------- */
+.holdings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.holdings > a { display: flex; align-items: flex-end; min-height: 230px; padding: 10px; border-radius: 20px; background: var(--t-hero) center / cover no-repeat; }
+.holdings .glass.glass { display: flex; flex-direction: row; align-items: center; gap: 16px; width: 100%; margin: 0; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 15px; background: rgba(24, 20, 14, 0.46); backdrop-filter: blur(14px); font-size: 15.5px; color: #fff; }
+.holdings b { font-family: var(--t-display); font-size: 28px; font-weight: 400; }
+.holdings small { display: block; margin-top: 1px; font-size: 13px; color: rgba(255, 255, 255, 0.82); }
+.holdings + .case-none { margin-top: 14px; }
+.stays.owner-sheets > li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1fr) auto; }
+.owner-sheets .said { font-size: 14.5px; color: var(--t-ink-3); }
+.notes-card > div { padding: 0; }
+.owner-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; padding: 20px 26px; border-radius: 26px; background: var(--t-accent-weak); }
+.work .owner-alert h2 { margin: 0; font-family: var(--t-display); font-size: 25px; font-weight: 400; line-height: 1.2; color: var(--t-ink); }
+.owner-alert p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--t-ink-2); }
+.owner-alert .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.risk { display: flex; align-items: center; gap: 28px; }
+.risk .num { flex: none; margin: 0; padding: 18px 24px; border-radius: 20px; background: var(--t-second-weak); font-size: 14.5px; color: var(--t-ink-2); }
+.risk .num[data-tone="danger"], .risk .num[data-tone="warn"] { background: var(--t-accent-weak); }
+.risk .num b { font-family: var(--t-display); font-size: 46px; font-weight: 400; line-height: 1; color: var(--t-ink); }
+.risk .case-text { margin-top: 8px; }
+.risk + .todo { margin-top: 20px; }
+.act-said { flex-basis: 100%; padding: 12px 16px; border-radius: 14px; background: var(--t-second-weak); font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); overflow-wrap: anywhere; }
+.act-said[data-tone="danger"] { background: var(--t-accent-weak); }
+@media (max-width: 760px) {
+  .stays.owner-sheets > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .owner-sheets > li > .desk-state { grid-area: 1 / 2; justify-self: end; }
+  .owner-sheets > li > .said { grid-area: 2 / 1; }
+  .owner-sheets > li > .sum { grid-area: 2 / 2; }
+  .risk { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .money-lines.plan li { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .case .case-facts { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Owners list --------------------------------------- */
+.stays.owners > li { grid-template-columns: 20px 78px minmax(150px, 1.5fr) minmax(150px, 1fr) minmax(120px, 0.8fr) auto auto; }
+.stays.owners .with { min-width: 0; font-size: 14.5px; color: var(--t-ink-2); }
+.stays.owners .with [data-none] { color: var(--t-ink-3); }
+.stays.owners .more { position: relative; z-index: 1; display: flex; align-items: center; justify-content: flex-end; }
+.owner-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding-bottom: 12px; }
+.owner-tools .all { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14.5px; color: var(--t-ink-2); cursor: pointer; }
+.owner-tools .all input { width: 17px; height: 17px; accent-color: var(--t-accent); }
+@media (max-width: 760px) {
+  .stays.owners > li { grid-template-columns: 72px minmax(0, 1fr) auto; }
+  .stays.owners > li > :is(.pick, .with) { display: none; }
+  .stays.owners > li > .desk-thumb { grid-area: 1 / 1 / span 3 / auto; }
+  .stays.owners > li > .who { grid-area: 1 / 2; }
+  .stays.owners > li > .more { grid-area: 1 / 3 / span 3 / auto; }
+  .stays.owners > li > .state { grid-area: 2 / 2; justify-self: start; }
+  .stays.owners > li > .sum { grid-area: 3 / 2; text-align: left; }
+  .owner-tools .all { display: none; }
 }

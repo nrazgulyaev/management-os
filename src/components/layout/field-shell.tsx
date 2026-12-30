@@ -46,7 +46,7 @@ export function FieldShell({
   lang: FieldLang;
 }) {
   const t = fieldWords(lang);
-  const words: Record<string, string> = { "/field": t.today, "/field/inventory": t.stock };
+  const words: Record<string, string> = { "/field": t.today, "/field/linen": t.linen, "/field/inventory": t.stock };
   const pathname = usePathname();
   const navItems = demoMode
     ? fieldNav

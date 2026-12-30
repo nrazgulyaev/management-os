@@ -191,3 +191,4 @@ export * from "./booking-site";
 export * from "./booking-trips";
 export * from "./owner-taxes";
 export * from "./villa-pools";
+export * from "./cleaning";

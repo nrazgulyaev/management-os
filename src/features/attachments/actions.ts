@@ -1,5 +1,7 @@
 "use server";
 
+import { checkPhoto } from "@/features/operations/cleaning-report";
+import { later } from "@/lib/later";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -299,6 +301,8 @@ export async function registerUploadedAttachmentAction(
     before: { uploadStatus: before.uploadStatus },
     after: { uploadStatus: "uploaded" },
   });
+
+  if (before.taskId || before.checklistItemId) later(() => checkPhoto(organizationId, before.id));
 
   if (before.taskId) {
     revalidatePath(`/dashboard/operations/tasks/${before.taskId}`);

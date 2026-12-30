@@ -5,6 +5,11 @@ import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliToday } from "@/lib/greeting";
 import { TurnoverBoardClient } from "@/components/operations/turnover-board-client";
 import { AutoAssignTurnoversButton } from "@/components/operations/auto-assign-turnovers-button";
+import { cardWork } from "@/components/operations/cleaning/report-words";
+import type { TurnoverCard } from "@/components/operations/turnover-board";
+import { requireOrgId } from "@/features/auth/require-org";
+import { cleaningTaskOf, loadCleaningReports } from "@/features/operations/cleaning-report";
+import { baliDate } from "@/lib/stay-dates";
 import {
   getCleanerWorkloads,
   getTodaysTurnovers,
@@ -20,13 +25,22 @@ import {
 export const metadata: Metadata = { title: "Turnovers · Operations" };
 export const dynamic = "force-dynamic";
 
+/** The cleaner's steps, photos and words behind each card. */
+async function boardWork(villaIds: string[]): Promise<Record<string, TurnoverCard["work"]>> {
+  const org = await requireOrgId();
+  const tasks = await cleaningTaskOf(org, villaIds, baliDate());
+  const reports = await loadCleaningReports(org, Object.values(tasks), { links: false });
+  return Object.fromEntries(Object.entries(tasks).flatMap(([villaId, taskId]) => (reports[taskId] ? [[villaId, cardWork(taskId, reports[taskId])]] : [])));
+}
+
 export default async function TurnoversPage() {
   const [rows, cleaners] = await Promise.all([
     getTodaysTurnovers(),
     getCleanerWorkloads(),
   ]);
   const photos = await getVillaHeroUrls(rows.map((r) => r.villaId)).catch((): Record<string, string> => ({}));
-  const cards = toTurnoverCards(rows, photos);
+  const work = await boardWork(rows.map((r) => r.villaId)).catch((): Record<string, never> => ({}));
+  const cards = toTurnoverCards(rows, photos, work);
   const done = rows.filter((r) => r.status === "done").length;
   const nobody = rows.filter((r) => !r.assigneeId && r.status !== "done").length;
   const sameDay = rows.filter((r) => r.checkIn && r.status !== "done").length;
