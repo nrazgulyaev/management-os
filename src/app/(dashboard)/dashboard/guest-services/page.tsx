@@ -1,200 +1,91 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import {
-  getOrderStats,
-  listAllCatalogServices,
-  listCategories,
-  listGuestServiceOrders,
-} from "@/features/guest-services/services";
-import { formatMinorMoney } from "@/features/guest-services/pricing";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { OrderRows } from "@/components/guest-services/order-rows";
+import { ServiceMenu } from "@/components/guest-services/service-menu";
+import { ASKING, sumsSaid } from "@/features/guest-services/service-words";
+import { getOrderStats, listAllCatalogServices, listGuestServiceOrders } from "@/features/guest-services/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
 
 export const metadata = { title: "Guest services" };
 export const dynamic = "force-dynamic";
 
-const ORDER_TONE: Record<
-  string,
-  "neutral" | "info" | "warning" | "success" | "danger" | "gold"
-> = {
-  requested: "info",
-  reviewing: "info",
-  confirmed: "gold",
-  scheduled: "gold",
-  fulfilled: "success",
-  cancelled: "neutral",
-  rejected: "danger",
-};
-
 export default async function GuestServicesHub() {
-  const [stats, categories, services, orders] = await Promise.all([
+  const [stats, services, open, villas] = await Promise.all([
     getOrderStats(),
-    listCategories(),
-    listAllCatalogServices({ limit: 200 }),
-    listGuestServiceOrders({ limit: 12 }),
+    listAllCatalogServices({ status: "active", limit: 200 }),
+    listGuestServiceOrders({ status: ["requested", "reviewing", "confirmed", "scheduled"], limit: 60 }),
+    listVillas(),
   ]);
-  const activeServices = services.filter((s) => s.status === "active").length;
-
-  const topServices = [...services]
-    .filter((s) => s.status === "active")
-    .slice(0, 12);
+  const names = new Map(villas.map((v) => [v.id, v.name]));
+  const photos = await getVillaHeroUrls([...new Set(open.flatMap((o) => (o.villaId ? [o.villaId] : [])))]).catch((): Record<string, string> => ({}));
+  const asking = open.filter((o) => ASKING.includes(o.status));
+  const coming = open.filter((o) => !ASKING.includes(o.status)).sort((a, b) => (a.requestedDate ?? "9").localeCompare(b.requestedDate ?? "9"));
+  const toMenu = (
+    <Link href="/dashboard/guest-services/catalog" className="btn btn-primary">
+      Open the menu
+    </Link>
+  );
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> / <span>Services</span>
-          </div>
-          <h1>Guest services</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Services and orders of your guests. Internal costs and margin are visible only to your team.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/guest-services/finance-bridge" className="btn btn-secondary btn-sm">
-            Bridge orders
-          </Link>
-          <Link href="/dashboard/guest-services/catalog" className="btn btn-accent btn-sm">
-            Catalog
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-[18px]">
-        <Kpi label="Catalog · active" value={String(activeServices)} sub={`${categories.length} categories`} />
-        <Kpi
-          label="Live orders"
-          value={String(stats.active)}
-          sub={`${stats.total} total`}
-          tone={stats.active > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Fulfilled"
-          value={String(stats.fulfilled)}
-          sub={`${stats.cancelled} cancelled`}
-          tone={stats.fulfilled > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Bridged revenue"
-          value={stats.currency ? formatMinorMoney(stats.bridgedRevenueMinor, stats.currency) : "—"}
-          sub="to statements"
-        />
-        <Kpi
-          label="Bridge pending"
-          value={String(stats.pendingFinanceBridge)}
-          sub={stats.pendingFinanceBridge > 0 ? "fulfilled, unbridged" : "all bridged"}
-          tone="gold"
-        />
-      </div>
-
-      {/* Catalog */}
-      <div className="flex items-end justify-between mt-2 mb-3.5">
-        <h2 className="display text-[22px] font-normal">Catalog · top services</h2>
-        <Link
-          href="/dashboard/guest-services/catalog"
-          className="text-[12px] text-ink-3 hover:text-ink underline"
-        >
-          All services
-        </Link>
-      </div>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Service</th>
-              <th scope="col">Category</th>
-              <th scope="col">Type</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col" className="num">Margin</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {topServices.length === 0 ? (
-              <TableEmpty colSpan={6}>No active catalog services yet.</TableEmpty>
-            ) : (
-              topServices.map((s) => {
-                const base = Number(s.basePriceMinor);
-                const cost = s.internalCostMinor != null ? Number(s.internalCostMinor) : null;
-                const margin = cost != null && base > 0 ? Math.round(((base - cost) / base) * 100) : null;
-                return (
-                  <tr key={s.id}>
-                    <td>
-                      <Link
-                        href={`/dashboard/guest-services/catalog/${s.id}`}
-                        className="hover:text-terra"
-                      >
-                        {s.name}
-                      </Link>
-                    </td>
-                    <td className="text-[12px] text-ink-3">{s.categoryName ?? "—"}</td>
-                    <td className="text-[12px] text-ink-3">{humanize(s.serviceType)}</td>
-                    <td className="num mono text-[12px]">
-                      {s.pricingModel === "quote_required"
-                        ? "quote"
-                        : formatMinorMoney(s.basePriceMinor, s.currency)}
-                    </td>
-                    <td className="num mono text-[12px]">{margin != null ? `${margin}%` : "—"}</td>
-                    <td>
-                      <Badge tone={s.status === "active" ? "success" : "neutral"}>{humanize(s.status)}</Badge>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Orders in flight */}
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5" id="orders">
-        Orders · in flight
-      </h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Order</th>
-              <th scope="col">Service</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Guest</th>
-              <th scope="col">Booking</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col">State</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.length === 0 ? (
-              <TableEmpty colSpan={7}>No orders yet. Guests order from the in-stay services page.</TableEmpty>
-            ) : (
-              orders.map((o) => (
-                <tr key={o.id}>
-                  <td className="mono text-[11px] text-ink-3">
-                    <Link
-                      href={`/dashboard/guest-services/orders/${o.id}`}
-                      className="hover:text-terra"
-                    >
-                      {o.orderCode}
-                    </Link>
-                  </td>
-                  <td>{o.serviceName ?? "—"}</td>
-                  <td className="mono">{o.villaCode ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">{o.guestDisplay ?? "—"}</td>
-                  <td className="mono text-[11px] text-ink-4">{o.bookingCode ?? "—"}</td>
-                  <td className="num mono text-[12px]">
-                    {formatMinorMoney(o.guestPriceMinor, o.currency)}
-                  </td>
-                  <td>
-                    <Badge tone={ORDER_TONE[o.status] ?? "neutral"}>{humanize(o.status)}</Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/guest-stays", label: "Guest stays" }}
+        title="Guest services"
+        lead="What guests can order during a stay, and what they have ordered."
+        actions={services.length > 0 && toMenu}
+      />
+      {services.length === 0 && stats.total === 0 ? (
+        <WorkEmpty photo="villa-pool" title="The menu is empty" actions={toMenu}>
+          Add a transfer, a massage or a breakfast. Guests order from their stay page, and the order appears here.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Waiting for an answer", value: asking.length, sub: asking.length > 0 ? "Confirm or decline" : "Every guest has an answer" }}
+            rest={[
+              { label: "Coming up", value: coming.length, sub: "Confirmed or planned" },
+              { label: "Done", value: stats.fulfilled, sub: `${stats.cancelled} cancelled or declined` },
+              {
+                label: "Income",
+                value: sumsSaid(stats.bridged),
+                sub: stats.pendingFinanceBridge > 0 ? `${stats.pendingFinanceBridge} done, not in income yet` : "From orders that are done",
+                tone: stats.pendingFinanceBridge > 0 ? "warn" : undefined,
+              },
+            ]}
+          />
+          <WorkCard title="Orders" count={open.length} aside={<Link href="/dashboard/guest-services/orders">All orders</Link>}>
+            {open.length === 0 && <p className="case-none">No open orders. A new one appears here the moment a guest sends it.</p>}
+            {[
+              { title: "Waiting for an answer", rows: asking },
+              { title: "Coming up", rows: coming },
+            ]
+              .filter((g) => g.rows.length > 0)
+              .map((g) => (
+                <section key={g.title} className="work-group">
+                  <h3>
+                    {g.title} <span>{g.rows.length}</span>
+                  </h3>
+                  <OrderRows orders={g.rows} photos={photos} names={names} />
+                </section>
+              ))}
+          </WorkCard>
+          {services.length > 0 && (
+            <WorkCard title="On the menu" count={services.length} aside={<Link href="/dashboard/guest-services/catalog">Change the menu</Link>}>
+              <ServiceMenu services={services} />
+            </WorkCard>
+          )}
+        </>
+      )}
+      <WorkLinks
+        label="More about services"
+        links={[
+          { href: "/dashboard/guest-services/orders", label: "All orders" },
+          { href: "/dashboard/service-fulfilment", label: "Who does the work" },
+          { href: "/dashboard/guest-services/finance-bridge", label: "Income from services" },
+          { href: "/dashboard/guest-services/categories", label: "Groups of the menu" },
+        ]}
+      />
+    </div>
   );
 }

@@ -4,10 +4,12 @@ import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { appUsers } from "@/lib/db/schema/identity";
 import {
   guestServiceFulfilments,
   guestServiceRatings,
   serviceFulfilmentEvents,
+  serviceFulfilmentFinanceLinks,
   serviceVendorInvoices,
   serviceVendorServices,
   serviceVendorTokens,
@@ -129,7 +131,7 @@ export async function createServiceVendorAction(
     })
     .onConflictDoNothing({ target: serviceVendors.vendorCode })
     .returning({ id: serviceVendors.id });
-  if (!row) return { ok: false, error: "Vendor code already in use." };
+  if (!row) return { ok: false, error: "A supplier with this name is already in the list." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "service_vendor.create",
@@ -147,7 +149,7 @@ export async function updateServiceVendorAction(
 ): Promise<ActionResult> {
   await requirePermission("service_vendor.write");
   const parsed = updateServiceVendorSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -156,7 +158,14 @@ export async function updateServiceVendorAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
-  const { id, ...values } = parsed.data;
+  const { id, ...filled } = parsed.data;
+  // An emptied field is cleared, not refused.
+  const cleared = Object.fromEntries(
+    (["legalName", "contactName", "contactPhone", "contactEmail", "preferredChannel", "serviceArea", "internalNotes"] as const)
+      .filter((k) => formData.get(k) === "")
+      .map((k) => [k, null]),
+  );
+  const values = { ...filled, ...cleared };
   const updated = await db
     .update(serviceVendors)
     .set({ ...values, updatedAt: new Date() })
@@ -209,6 +218,15 @@ export async function pauseServiceVendorAction(
   return setVendorStatus(parsed.data.id, "paused");
 }
 
+export async function resumeServiceVendorAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = vendorIdSchema.safeParse({ id: formData.get("id") });
+  if (!parsed.success) return { ok: false, error: "Invalid input." };
+  return setVendorStatus(parsed.data.id, "active");
+}
+
 export async function archiveServiceVendorAction(
   _prev: ActionResult | null,
   formData: FormData,
@@ -233,7 +251,8 @@ export async function attachVendorToServiceAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const v = parsed.data;
-  if (!(await vendorAndServiceInOrg(db, v.vendorId, v.serviceId, await requireOrgId()))) {
+  const organizationId = await requireOrgId();
+  if (!(await vendorAndServiceInOrg(db, v.vendorId, v.serviceId, organizationId))) {
     return { ok: false, error: "Vendor or service not found." };
   }
   const [existing] = await db
@@ -250,6 +269,7 @@ export async function attachVendorToServiceAction(
     await db
       .update(serviceVendorServices)
       .set({
+        organizationId,
         status: "active",
         baseCostMinor: v.baseCostMinor != null ? BigInt(v.baseCostMinor) : null,
         currency: v.currency ?? null,
@@ -261,6 +281,7 @@ export async function attachVendorToServiceAction(
       .where(eq(serviceVendorServices.id, existing.id));
   } else {
     await db.insert(serviceVendorServices).values({
+      organizationId,
       vendorId: v.vendorId,
       serviceId: v.serviceId,
       status: "active",
@@ -357,7 +378,13 @@ export async function createFulfilmentForOrderAction(
     .from(guestServiceFulfilments)
     .where(eq(guestServiceFulfilments.orderId, v.orderId))
     .limit(1);
-  if (existing) return { ok: true, id: existing.id };
+  if (existing) {
+    // Jobs made before the company was written on them were missing from every list.
+    if (!existing.organizationId) {
+      await db.update(guestServiceFulfilments).set({ organizationId }).where(eq(guestServiceFulfilments.id, existing.id));
+    }
+    return { ok: true, id: existing.id };
+  }
 
   const fulfilmentCode = await pickUniqueFulfilmentCode(db);
   const [service] = await db
@@ -368,6 +395,7 @@ export async function createFulfilmentForOrderAction(
   const [row] = await db
     .insert(guestServiceFulfilments)
     .values({
+      organizationId,
       orderId: v.orderId,
       fulfilmentCode,
       vendorId: v.vendorId ?? null,
@@ -413,7 +441,7 @@ export async function assignFulfilmentVendorAction(
 ): Promise<ActionResult> {
   await requirePermission("service_fulfilment.dispatch");
   const parsed = assignFulfilmentVendorSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -428,6 +456,14 @@ export async function assignFulfilmentVendorAction(
   // vendor. A cross-org id reads as not-found.
   const owned = await loadFulfilmentInOrg(db, v.id, organizationId);
   if (!owned) return { ok: false, error: "Fulfilment not found." };
+  const [now] = await db
+    .select({ status: guestServiceFulfilments.status })
+    .from(guestServiceFulfilments)
+    .where(eq(guestServiceFulfilments.id, v.id))
+    .limit(1);
+  if (now?.status === "completed" || now?.status === "in_progress") {
+    return { ok: false, error: "The work has started already, the supplier cannot be changed." };
+  }
   const [vendor] = await db
     .select()
     .from(serviceVendors)
@@ -490,6 +526,12 @@ export async function assignFulfilmentStaffAction(
   if (!(await loadFulfilmentInOrg(db, parsed.data.id, organizationId))) {
     return { ok: false, error: "Fulfilment not found." };
   }
+  const [person] = await db
+    .select({ id: appUsers.id })
+    .from(appUsers)
+    .where(and(eq(appUsers.id, parsed.data.appUserId), eq(appUsers.organizationId, organizationId)))
+    .limit(1);
+  if (!person) return { ok: false, error: "This person is not in your team." };
   await db
     .update(guestServiceFulfilments)
     .set({
@@ -653,7 +695,7 @@ export async function transitionFulfilmentStatusAction(
   ) {
     return {
       ok: false,
-      error: `Cannot transition ${current.status} → ${parsed.data.to}`,
+      error: "This step is not possible now. Reload the page: the job has moved on.",
     };
   }
   const me = await getCurrentAppUser();
@@ -859,7 +901,7 @@ export async function completeFulfilmentAction(
 ): Promise<ActionResult> {
   await requirePermission("service_fulfilment.write");
   const parsed = completeFulfilmentSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const db = getDb();
@@ -873,7 +915,13 @@ export async function completeFulfilmentAction(
   // reads as not-found.
   const organizationId = await requireOrgId();
   const [owned] = await db
-    .select({ id: guestServiceFulfilments.id })
+    .select({
+      id: guestServiceFulfilments.id,
+      status: guestServiceFulfilments.status,
+      guestPriceMinor: guestServiceFulfilments.guestPriceMinor,
+      internalCostMinor: guestServiceFulfilments.internalCostMinor,
+      income: serviceFulfilmentFinanceLinks.status,
+    })
     .from(guestServiceFulfilments)
     .innerJoin(
       guestServiceOrders,
@@ -883,6 +931,7 @@ export async function completeFulfilmentAction(
       guestServices,
       eq(guestServices.id, guestServiceOrders.serviceId),
     )
+    .leftJoin(serviceFulfilmentFinanceLinks, eq(serviceFulfilmentFinanceLinks.fulfilmentId, guestServiceFulfilments.id))
     .where(
       and(
         eq(guestServiceFulfilments.id, v.id),
@@ -890,30 +939,38 @@ export async function completeFulfilmentAction(
       ),
     )
     .limit(1);
-  if (!owned) return { ok: false, error: "Fulfilment not found." };
+  if (!owned) return { ok: false, error: "This job is not there any more." };
+  // A supplier marks the job done without the money, so the sums can still be
+  // added later. The guest is told once, and posted sums stay as they are.
+  const already = owned.status === "completed";
+  if (already && owned.income === "bridged") {
+    return { ok: false, error: "The sums are already in the accounts. Change them there." };
+  }
+  if (!already && !canTransitionFulfilmentStatus(owned.status as FulfilmentStatus, "completed")) {
+    return { ok: false, error: "Plan the time first, then mark the job as done." };
+  }
   const guestPriceBig =
     v.guestPriceMinor != null ? BigInt(v.guestPriceMinor) : undefined;
   const internalCostBig =
     v.internalCostMinor != null ? BigInt(v.internalCostMinor) : undefined;
-  const updates: Record<string, unknown> = {
-    status: "completed",
-    completedAt: ts,
-    updatedAt: ts,
-  };
+  const updates: Record<string, unknown> = already
+    ? { updatedAt: ts }
+    : { status: "completed", completedAt: ts, updatedAt: ts };
   if (guestPriceBig !== undefined) updates.guestPriceMinor = guestPriceBig;
   if (internalCostBig !== undefined)
     updates.internalCostMinor = internalCostBig;
   if (v.currency) updates.currency = v.currency;
-  if (guestPriceBig !== undefined && internalCostBig !== undefined) {
-    updates.marginMinor = calculateServiceMargin(
-      guestPriceBig,
-      internalCostBig,
-    );
-  }
+  const price = guestPriceBig ?? owned.guestPriceMinor;
+  const cost = internalCostBig ?? owned.internalCostMinor;
+  if (price != null && cost != null) updates.marginMinor = calculateServiceMargin(price, cost);
   await db
     .update(guestServiceFulfilments)
     .set(updates)
     .where(eq(guestServiceFulfilments.id, v.id));
+  if (already) {
+    revalidatePath(`/dashboard/service-fulfilment/fulfilments/${v.id}`);
+    return { ok: true };
+  }
   await appendEvent(db, v.id, {
     eventType: "completed",
     actorType: "admin",
@@ -1346,7 +1403,7 @@ export async function createVendorInvoiceAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("service_invoice.write");
   const parsed = createVendorInvoiceSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -1431,7 +1488,7 @@ export async function createVendorInvoiceFromTokenAction(
   formData: FormData,
 ): Promise<ActionResult & { id?: string; invoiceNumber?: string | null }> {
   const parsed = createVendorInvoiceFromTokenSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return {
@@ -1640,12 +1697,14 @@ export async function submitGuestServiceRatingAction(
       orderTokenId: guestServiceOrders.guestStayTokenId,
       bookingId: guestServiceOrders.bookingId,
       orderId: guestServiceOrders.id,
+      organizationId: guestServices.organizationId,
     })
     .from(guestServiceFulfilments)
     .innerJoin(
       guestServiceOrders,
       eq(guestServiceOrders.id, guestServiceFulfilments.orderId),
     )
+    .innerJoin(guestServices, eq(guestServices.id, guestServiceOrders.serviceId))
     .where(eq(guestServiceFulfilments.id, v.fulfilmentId))
     .limit(1);
   if (!pair) return { ok: false, error: "Fulfilment not found." };
@@ -1678,6 +1737,7 @@ export async function submitGuestServiceRatingAction(
       .where(eq(guestServiceRatings.id, existing.id));
   } else {
     await db.insert(guestServiceRatings).values({
+      organizationId: pair.organizationId,
       orderId: pair.orderId,
       fulfilmentId: v.fulfilmentId,
       bookingId: pair.bookingId ?? null,

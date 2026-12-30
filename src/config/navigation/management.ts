@@ -92,7 +92,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/maintenance-intelligence/risks", label: "Risk feed", more: true },
       { href: "/dashboard/maintenance-intelligence/templates", label: "Maintenance templates", more: true },
       { href: "/dashboard/operations/checklists", label: "Checklist templates", more: true },
-      { href: "/dashboard/service-fulfilment", label: "Service fulfilment", more: true },
+      { href: "/dashboard/service-fulfilment", label: "Service jobs", more: true },
       { href: "/dashboard/utilities", label: "Utilities", more: true },
       { href: "/dashboard/utilities/month", label: "Meters and laundry", more: true },
       { href: "/dashboard/utilities/accounts", label: "Utility accounts", more: true },

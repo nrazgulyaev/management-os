@@ -1,185 +1,152 @@
 "use client";
 
-import { useActionState } from "react";
-import {
-  addOrderNoteAction,
-  bridgeOrderAction,
-  transitionOrderAction,
-} from "@/features/guest-services/actions";
-import {
-  ORDER_STATUS_LABELS,
-  nextAllowedStatuses,
-  type OrderStatus,
-} from "@/features/guest-services/status";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Field, inputCls, selectCls } from "@/components/admin/form-shell";
+import { ActButton } from "@/components/direct-booking/act-button";
+import { MoneyInput } from "@/components/finance/money-input";
+import { EntityModal } from "@/components/forms/entity-modal";
+import { addOrderNoteAction, bridgeOrderAction, transitionOrderAction } from "@/features/guest-services/actions";
+import { nextAllowedStatuses, type OrderStatus } from "@/features/guest-services/status";
 
-export function OrderTransitionForm({
-  orderId,
-  currentStatus,
-  currency,
-  pricingModel,
-}: {
-  orderId: string;
-  currentStatus: OrderStatus;
+export interface TeamMember {
+  id: string;
+  name: string;
+}
+
+interface OrderNow {
+  id: string;
+  status: OrderStatus;
   currency: string;
   pricingModel: string;
-}) {
-  const [state, dispatch] = useActionState(transitionOrderAction, null);
-  const allowed = nextAllowedStatuses(currentStatus);
-  if (allowed.length === 0) {
-    return (
-      <p className="text-xs text-ink-tertiary">
-        This order is in a terminal state ({ORDER_STATUS_LABELS[currentStatus]}).
-      </p>
-    );
-  }
+  guestPriceMinor: bigint;
+  internalCostMinor: bigint | null;
+  assignedTo: string | null;
+}
+
+/** Steps that open a window: the price and the person are checked once more. */
+const WINDOWS: Partial<Record<OrderStatus, { button: string; title: string; text: string }>> = {
+  confirmed: { button: "Confirm", title: "Confirm the order", text: "Check the price and choose who does it. The guest sees the order as confirmed." },
+  scheduled: { button: "It is planned", title: "The order is planned", text: "The day and the person are agreed." },
+  fulfilled: { button: "It is done", title: "The order is done", text: "The price goes into the income of the villa. Check it now." },
+};
+
+export function OrderTransitionForm({ order, team }: { order: OrderNow; team: TeamMember[] }) {
+  const [step, setStep] = React.useState<OrderStatus | null>(null);
+  const allowed = nextAllowedStatuses(order.status);
+  if (allowed.length === 0) return null;
+  const steps = allowed.filter((s) => WINDOWS[s] && !(s === "scheduled" && allowed.includes("confirmed")));
   return (
-    <form
-      action={dispatch}
-      className="rounded-md border border-line-soft bg-canvas p-4 grid grid-cols-1 md:grid-cols-2 gap-3"
-    >
-      <input type="hidden" name="id" value={orderId} />
-      <Field label="Move to">
-        <select
-          name="to"
-          required
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm"
-        >
-          {allowed.map((s) => (
-            <option key={s} value={s}>
-              {ORDER_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Assign to (staff ID, optional)">
-        <input
-          name="assignedTo"
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono"
-          placeholder="staff ID"
-        />
-      </Field>
-      <Field
-        label={`Quote price (${currency} minor, optional)${pricingModel === "quote_required" ? " — required for quoted orders" : ""}`}
-        className="md:col-span-2"
-      >
-        <input
-          name="guestPriceMinorOverride"
-          type="number"
-          min={0}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono tabular-nums"
-        />
-      </Field>
-      <Field
-        label={`Internal cost override (${currency} minor, optional)`}
-        className="md:col-span-2"
-      >
-        <input
-          name="internalCostMinorOverride"
-          type="number"
-          min={0}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono tabular-nums"
-        />
-      </Field>
-      <Field label="Visible note (logged on order)" className="md:col-span-2">
-        <textarea
-          name="message"
-          rows={2}
-          className="px-3 py-2 rounded-sm border border-line-soft bg-surface text-sm resize-none"
-        />
-      </Field>
-      <Field label="Internal-only note (optional)" className="md:col-span-2">
-        <textarea
-          name="internalNote"
-          rows={2}
-          className="px-3 py-2 rounded-sm border border-line-soft bg-surface text-sm resize-none"
-        />
-      </Field>
-      <div className="md:col-span-2 flex items-center gap-3">
-        <button
-          type="submit"
-          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-        >
-          Apply transition
+    <>
+      <div className="acts">
+      {steps.map((s, i) => (
+        <button key={s} type="button" className={`btn ${i === steps.length - 1 && steps.length > 1 ? "btn-secondary" : "btn-accent"}`} onClick={() => setStep(s)}>
+          {WINDOWS[s]?.button}
         </button>
-        {state?.ok && <span className="text-xs text-success">Updated.</span>}
-        {state && !state.ok && (
-          <span className="text-xs text-danger">{state.error}</span>
-        )}
+      ))}
+      {allowed.includes("reviewing") && <ActButton action={transitionOrderAction} values={{ id: order.id, to: "reviewing" }} label="Check first" />}
+      {allowed.includes("rejected") && (
+        <ActButton
+          action={transitionOrderAction}
+          values={{ id: order.id, to: "rejected" }}
+          label="Decline"
+          ask={{ text: "Decline this order?", name: "message", label: "Why, for the history", min: 0, danger: true }}
+        />
+      )}
+      {allowed.includes("cancelled") && (
+        <ActButton
+          action={transitionOrderAction}
+          values={{ id: order.id, to: "cancelled" }}
+          label="Cancel"
+          ask={{ text: "Cancel this order?", name: "message", label: "Why, for the history", min: 0, danger: true }}
+        />
+      )}
       </div>
-    </form>
+      {/* Outside the row: buttons in it are drawn without a fill. */}
+      {step && <StepWindow key={step} order={order} team={team} to={step} onClose={() => setStep(null)} />}
+    </>
+  );
+}
+
+function StepWindow({ order, team, to, onClose }: { order: OrderNow; team: TeamMember[]; to: OrderStatus; onClose: () => void }) {
+  const router = useRouter();
+  const [state, dispatch, pending] = React.useActionState(transitionOrderAction, null);
+  const words = WINDOWS[to];
+  const unpriced = order.guestPriceMinor === 0n && order.pricingModel !== "free";
+
+  React.useEffect(() => {
+    if (!state?.ok) return;
+    onClose();
+    router.refresh();
+  }, [state, onClose, router]);
+
+  return (
+    <EntityModal open onClose={onClose} title={words?.title} description={words?.text} size="md">
+      <form action={dispatch} className="pop-form">
+        <input type="hidden" name="id" value={order.id} />
+        <input type="hidden" name="to" value={to} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+          <MoneyInput
+            label="The guest pays"
+            name="guestPriceMinorOverride"
+            currency={order.currency}
+            defaultValue={unpriced ? null : order.guestPriceMinor}
+            required={unpriced && order.pricingModel === "quote_required"}
+            hint={unpriced ? "No price yet" : undefined}
+          />
+          <MoneyInput label="It costs us" name="internalCostMinorOverride" currency={order.currency} defaultValue={order.internalCostMinor} hint="Guests never see it" />
+        </div>
+        <Field label="Who does it">
+          <select name="assignedTo" defaultValue={order.assignedTo ?? ""} className={selectCls}>
+            <option value="">Nobody yet</option>
+            {team.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Note for the history">
+          <input name="message" maxLength={2000} className={inputCls} placeholder="Driver Wayan, white Avanza" />
+        </Field>
+        {state && !state.ok && (
+          <div className="pop-problem" role="alert">
+            {state.error}
+          </div>
+        )}
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} disabled={pending} className="btn btn-secondary">
+            Back
+          </button>
+          <button type="submit" disabled={pending} className="btn btn-primary">
+            {pending ? "Saving…" : words?.button}
+          </button>
+        </div>
+      </form>
+    </EntityModal>
   );
 }
 
 export function AddOrderNoteForm({ orderId }: { orderId: string }) {
-  const [state, dispatch] = useActionState(addOrderNoteAction, null);
+  const [state, dispatch, pending] = React.useActionState(addOrderNoteAction, null);
   return (
-    <form
-      action={dispatch}
-      className="rounded-md border border-line-soft bg-canvas p-4 flex flex-col gap-3"
-    >
+    <form action={dispatch} className="say-form">
       <input type="hidden" name="id" value={orderId} />
-      <textarea
-        name="message"
-        rows={2}
-        required
-        className="px-3 py-2 rounded-sm border border-line-soft bg-surface text-sm resize-none"
-        placeholder="Add a note to the timeline…"
-      />
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-        >
-          Add note
-        </button>
-        {state?.ok && <span className="text-xs text-success">Saved.</span>}
+      <textarea name="message" rows={2} required maxLength={2000} aria-label="A note for the team" placeholder="A note for the team. The guest does not see it." />
+      <div className="go">
         {state && !state.ok && (
-          <span className="text-xs text-danger">{state.error}</span>
+          <p className="said" data-bad role="alert">
+            {state.error}
+          </p>
         )}
+        <button type="submit" className="btn btn-secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save the note"}
+        </button>
       </div>
     </form>
   );
 }
 
 export function BridgeOrderForm({ orderId }: { orderId: string }) {
-  const [state, dispatch] = useActionState(bridgeOrderAction, null);
-  return (
-    <form action={dispatch} className="flex items-center gap-3">
-      <input type="hidden" name="id" value={orderId} />
-      <input
-        name="reason"
-        placeholder="Reason (optional)"
-        className="h-9 px-3 rounded-sm border border-line-soft bg-canvas text-sm flex-1"
-      />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-      >
-        Retry bridge
-      </button>
-      {state?.ok && <span className="text-xs text-success">Bridged.</span>}
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
-      )}
-    </form>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={`flex flex-col gap-1 ${className ?? ""}`}>
-      <span className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
+  return <ActButton action={bridgeOrderAction} values={{ id: orderId }} label="Add to income" />;
 }

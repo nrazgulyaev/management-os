@@ -1,7 +1,8 @@
 import "server-only";
 
 import { orgOfPlace } from "@/lib/tenancy/row-owner";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { serviceFulfilmentFinanceLinks } from "@/lib/db/schema/service-fulfilment";
 import { getDb } from "@/lib/db/client";
 import {
   guestServiceFinanceLinks,
@@ -99,6 +100,36 @@ export async function bridgeOrderToFinance(
       status: "skipped_no_charge",
       revenueLineId: null,
     };
+  }
+
+  // The job of this order may have put the price into the income first. The
+  // order then takes over that line, so one service never counts twice.
+  const [job] = await db
+    .select({ revenueLineId: serviceFulfilmentFinanceLinks.revenueLineId })
+    .from(serviceFulfilmentFinanceLinks)
+    .where(
+      and(
+        eq(serviceFulfilmentFinanceLinks.orderId, orderId),
+        eq(serviceFulfilmentFinanceLinks.status, "bridged"),
+        isNotNull(serviceFulfilmentFinanceLinks.revenueLineId),
+      ),
+    )
+    .limit(1);
+  if (job?.revenueLineId) {
+    await upsertFinanceLink({
+      orderId,
+      status: "bridged",
+      amountMinor: guestPrice,
+      currency: order.currency,
+      reason,
+      actorAppUserId,
+      revenueLineId: job.revenueLineId,
+    });
+    await db
+      .update(guestServiceOrders)
+      .set({ financeBridgeStatus: "bridged", linkedRevenueLineId: job.revenueLineId, updatedAt: new Date() })
+      .where(eq(guestServiceOrders.id, orderId));
+    return { ok: true, status: "skipped_already_bridged", revenueLineId: job.revenueLineId };
   }
 
   // Choose the service date for period-lock checks.

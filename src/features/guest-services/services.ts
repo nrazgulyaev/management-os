@@ -370,6 +370,9 @@ export async function listGuestVisibleServices(input: {
 // Orders (admin lists + detail + booking history)
 // -----------------------------------------------------------------------------
 
+/** Orders from the guest cabinet carry no guest of their own, only the booking. */
+const ORDER_GUEST = sql`coalesce(${guestServiceOrders.guestId}, ${bookings.guestId})`;
+
 export interface OrderListRow extends GuestServiceOrder {
   serviceName: string | null;
   serviceType: string | null;
@@ -413,7 +416,7 @@ export async function listGuestServiceOrders(opts?: {
     .leftJoin(guestServices, eq(guestServices.id, guestServiceOrders.serviceId))
     .leftJoin(villas, eq(villas.id, guestServiceOrders.villaId))
     .leftJoin(bookings, eq(bookings.id, guestServiceOrders.bookingId))
-    .leftJoin(guests, eq(guests.id, guestServiceOrders.guestId))
+    .leftJoin(guests, eq(guests.id, ORDER_GUEST))
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(desc(guestServiceOrders.createdAt))
     .limit(opts?.limit ?? 200);
@@ -479,7 +482,7 @@ export async function getOrderById(id: string): Promise<OrderDetail | null> {
     )
     .leftJoin(villas, eq(villas.id, guestServiceOrders.villaId))
     .leftJoin(bookings, eq(bookings.id, guestServiceOrders.bookingId))
-    .leftJoin(guests, eq(guests.id, guestServiceOrders.guestId))
+    .leftJoin(guests, eq(guests.id, ORDER_GUEST))
     .leftJoin(appUsers, eq(appUsers.id, guestServiceOrders.assignedTo))
     .where(
       and(
@@ -564,8 +567,8 @@ export interface OrderStats {
   fulfilled: number;
   cancelled: number;
   pendingFinanceBridge: number;
-  bridgedRevenueMinor: bigint;
-  currency: string | null;
+  /** Income already posted, one sum for each currency. */
+  bridged: { currency: string; minor: bigint }[];
 }
 
 export async function getOrderStats(): Promise<OrderStats> {
@@ -577,11 +580,16 @@ export async function getOrderStats(): Promise<OrderStats> {
       fulfilled: 0,
       cancelled: 0,
       pendingFinanceBridge: 0,
-      bridgedRevenueMinor: 0n,
-      currency: null,
+      bridged: [],
     };
   }
   const organizationId = await requireOrgId();
+  const sums = await db
+    .select({ currency: guestServiceOrders.currency, minor: sql<string>`sum(${guestServiceOrders.guestPriceMinor})` })
+    .from(guestServiceOrders)
+    .innerJoin(guestServices, eq(guestServices.id, guestServiceOrders.serviceId))
+    .where(and(eq(guestServices.organizationId, organizationId), eq(guestServiceOrders.financeBridgeStatus, "bridged")))
+    .groupBy(guestServiceOrders.currency);
   const [agg] = await db
     .select({
       total: sql<number>`count(*)`,
@@ -589,8 +597,6 @@ export async function getOrderStats(): Promise<OrderStats> {
       fulfilled: sql<number>`count(*) filter (where ${guestServiceOrders.status} = 'fulfilled')`,
       cancelled: sql<number>`count(*) filter (where ${guestServiceOrders.status} in ('cancelled','rejected'))`,
       pendingFinanceBridge: sql<number>`count(*) filter (where ${guestServiceOrders.status} = 'fulfilled' and ${guestServiceOrders.financeBridgeStatus} = 'pending')`,
-      bridgedRevenueMinor: sql<string>`coalesce(sum(${guestServiceOrders.guestPriceMinor}) filter (where ${guestServiceOrders.financeBridgeStatus} = 'bridged'), 0)`,
-      currency: sql<string | null>`max(${guestServiceOrders.currency})`,
     })
     .from(guestServiceOrders)
     .innerJoin(
@@ -604,7 +610,6 @@ export async function getOrderStats(): Promise<OrderStats> {
     fulfilled: Number(agg?.fulfilled ?? 0),
     cancelled: Number(agg?.cancelled ?? 0),
     pendingFinanceBridge: Number(agg?.pendingFinanceBridge ?? 0),
-    bridgedRevenueMinor: BigInt(agg?.bridgedRevenueMinor ?? "0"),
-    currency: agg?.currency ?? null,
+    bridged: sums.map((x) => ({ currency: x.currency, minor: BigInt(x.minor) })),
   };
 }

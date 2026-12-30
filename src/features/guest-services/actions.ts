@@ -11,6 +11,7 @@ import {
   guestServices,
   type GuestServiceOrder,
 } from "@/lib/db/schema/guest-services";
+import { appUsers } from "@/lib/db/schema/identity";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -121,7 +122,9 @@ export async function upsertCategoryAction(
       sortOrder: v.sortOrder,
       status: v.status,
     })
+    .onConflictDoNothing()
     .returning({ id: guestServiceCategories.id });
+  if (!row) return { ok: false, error: "There is already a group with this name." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_services.category.create",
@@ -253,7 +256,7 @@ export async function upsertServiceAction(
     .values({ ...values, organizationId, createdBy: me?.id ?? null })
     .onConflictDoNothing()
     .returning({ id: guestServices.id });
-  if (!row) return { ok: false, error: "That service key is already used in this scope." };
+  if (!row) return { ok: false, error: "A service with this name is already on the menu for the same villas." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_services.service.create",
@@ -349,7 +352,9 @@ export async function upsertServiceOptionAction(
   const [row] = await db
     .insert(guestServiceOptions)
     .values(values)
+    .onConflictDoNothing()
     .returning({ id: guestServiceOptions.id });
+  if (!row) return { ok: false, error: "This service already has a choice with this name." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_services.option.create",
@@ -657,6 +662,12 @@ export async function transitionOrderAction(
     updatedAt: now,
   };
   if (v.assignedTo !== undefined && v.assignedTo !== null) {
+    const [person] = await db
+      .select({ id: appUsers.id })
+      .from(appUsers)
+      .where(and(eq(appUsers.id, v.assignedTo), eq(appUsers.organizationId, organizationId)))
+      .limit(1);
+    if (!person) return { ok: false, error: "This person is not in your team." };
     updates.assignedTo = v.assignedTo;
   }
   if (v.internalNote) updates.internalNote = v.internalNote;

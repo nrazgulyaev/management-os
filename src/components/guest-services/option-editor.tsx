@@ -1,130 +1,81 @@
 "use client";
 
-import { useActionState } from "react";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Field, inputCls, selectCls } from "@/components/admin/form-shell";
+import { MoneyInput } from "@/components/finance/money-input";
+import { EntityModal } from "@/components/forms/entity-modal";
 import type { GuestServiceOption } from "@/lib/db/schema/guest-services";
 import { upsertServiceOptionAction } from "@/features/guest-services/actions";
+import { keyOf } from "@/features/guest-services/key-of";
 
-export function OptionEditorForm({
-  serviceId,
-  option,
-}: {
-  serviceId: string;
-  option?: GuestServiceOption;
-}) {
-  const [state, dispatch] = useActionState(upsertServiceOptionAction, null);
+/** Opens one choice of a service, or a new one. */
+export function OptionButton({ serviceId, currency, option }: { serviceId: string; currency: string; option?: GuestServiceOption }) {
+  const [open, setOpen] = React.useState(false);
+  const close = React.useCallback(() => setOpen(false), []);
   return (
-    <form
-      action={dispatch}
-      className="rounded-md border border-line-soft bg-canvas p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
-    >
-      {option && <input type="hidden" name="id" value={option.id} />}
-      <input type="hidden" name="serviceId" value={serviceId} />
-      <Field label="Key">
-        <input
-          name="optionKey"
-          required
-          pattern="[a-z0-9_\-]+"
-          defaultValue={option?.optionKey ?? ""}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono"
-          placeholder="60min"
-        />
-      </Field>
-      <Field label="Label">
-        <input
-          name="label"
-          required
-          defaultValue={option?.label ?? ""}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm"
-          placeholder="60 minutes"
-        />
-      </Field>
-      <Field label="Price delta (minor)">
-        <input
-          name="priceDeltaMinor"
-          type="number"
-          defaultValue={option ? option.priceDeltaMinor.toString() : "0"}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono tabular-nums"
-        />
-      </Field>
-      <Field label="Cost delta (minor, optional)">
-        <input
-          name="internalCostDeltaMinor"
-          type="number"
-          defaultValue={
-            option?.internalCostDeltaMinor != null
-              ? option.internalCostDeltaMinor.toString()
-              : ""
-          }
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono tabular-nums"
-        />
-      </Field>
-      <Field label="Sort">
-        <input
-          name="sortOrder"
-          type="number"
-          min={0}
-          defaultValue={option?.sortOrder ?? 0}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm"
-        />
-      </Field>
-      <Field label="Status">
-        <select
-          name="status"
-          defaultValue={option?.status ?? "active"}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm"
-        >
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-        </select>
-      </Field>
-      <label className="inline-flex items-center gap-2 text-xs text-ink-secondary">
-        <input
-          name="isDefault"
-          type="checkbox"
-          value="true"
-          defaultChecked={option?.isDefault ?? false}
-          className="w-4 h-4"
-        />
-        Default selection
-      </label>
-      <Field label="Description (optional)" className="md:col-span-3">
-        <input
-          name="description"
-          defaultValue={option?.description ?? ""}
-          className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm"
-        />
-      </Field>
-      <div className="md:col-span-3 flex items-center gap-3 mt-1">
-        <button
-          type="submit"
-          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-        >
-          {option ? "Save" : "Add option"}
-        </button>
-        {state?.ok && <span className="text-xs text-success">Saved.</span>}
-        {state && !state.ok && (
-          <span className="text-xs text-danger">{state.error}</span>
-        )}
-      </div>
-    </form>
+    <>
+      <button type="button" className={`btn btn-secondary${option ? " btn-sm" : ""}`} onClick={() => setOpen(true)}>
+        {option ? "Change" : "Add a choice"}
+      </button>
+      {open && <OptionWindow serviceId={serviceId} currency={currency} option={option} onClose={close} />}
+    </>
   );
 }
 
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+function OptionWindow({ serviceId, currency, option, onClose }: { serviceId: string; currency: string; option?: GuestServiceOption; onClose: () => void }) {
+  const router = useRouter();
+  const [state, dispatch, pending] = React.useActionState(upsertServiceOptionAction, null);
+  const [label, setLabel] = React.useState(option?.label ?? "");
+  React.useEffect(() => {
+    if (!state?.ok) return;
+    onClose();
+    router.refresh();
+  }, [state, onClose, router]);
+
   return (
-    <label className={`flex flex-col gap-1 ${className ?? ""}`}>
-      <span className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </span>
-      {children}
-    </label>
+    <EntityModal open onClose={onClose} title={option ? "Change the choice" : "New choice"} description="The guest picks one of the choices. Each can change the price." size="md">
+      <form action={dispatch} className="pop-form">
+        {option && <input type="hidden" name="id" value={option.id} />}
+        <input type="hidden" name="serviceId" value={serviceId} />
+        <input type="hidden" name="optionKey" value={option?.optionKey ?? keyOf(label)} />
+        <Field label="Name" required>
+          <input name="label" required maxLength={160} value={label} onChange={(e) => setLabel(e.target.value)} className={inputCls} placeholder="90 minutes" />
+        </Field>
+        <Field label="A few words for the guest">
+          <input name="description" maxLength={800} defaultValue={option?.description ?? ""} className={inputCls} />
+        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+          <MoneyInput label="Added to the price" name="priceDeltaMinor" currency={currency} defaultValue={option?.priceDeltaMinor} hint="With a minus it makes it cheaper" />
+          <MoneyInput label="Added to our cost" name="internalCostDeltaMinor" currency={currency} defaultValue={option?.internalCostDeltaMinor} hint="Guests never see it" />
+          <Field label="Place in the list" hint="1 comes first">
+            <input name="sortOrder" type="number" min={0} max={9999} defaultValue={option?.sortOrder ?? 0} className={inputCls} />
+          </Field>
+          <Field label="Guests can pick it">
+            <select name="status" defaultValue={option?.status ?? "active"} className={selectCls}>
+              <option value="active">Yes</option>
+              <option value="archived">No, removed</option>
+            </select>
+          </Field>
+        </div>
+        <label className="svc-tick">
+          <input type="checkbox" name="isDefault" value="true" defaultChecked={option?.isDefault ?? false} />
+          Picked from the start
+        </label>
+        {state && !state.ok && (
+          <div className="pop-problem" role="alert">
+            {state.error}
+          </div>
+        )}
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} disabled={pending} className="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={pending} className="btn btn-primary">
+            {pending ? "Saving…" : "Save the choice"}
+          </button>
+        </div>
+      </form>
+    </EntityModal>
   );
 }

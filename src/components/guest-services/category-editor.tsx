@@ -1,110 +1,66 @@
 "use client";
 
-import { useActionState } from "react";
+import * as React from "react";
+import { Field, FormShell, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
 import type { GuestServiceCategory } from "@/lib/db/schema/guest-services";
 import { upsertCategoryAction } from "@/features/guest-services/actions";
+import { keyOf } from "@/features/guest-services/key-of";
 
-export function CategoryEditorForm({
-  category,
-}: {
-  category?: GuestServiceCategory;
-}) {
-  const [state, dispatch] = useActionState(upsertCategoryAction, null);
+/** A group of the service menu. The code is made from the name and never shown. */
+export function CategoryEditorForm({ category, onSuccess, onCancel }: { category?: GuestServiceCategory; onSuccess?: () => void; onCancel?: () => void }) {
+  const [state, dispatch, pending] = React.useActionState(upsertCategoryAction, null);
+  const [name, setName] = React.useState(category?.name ?? "");
+  React.useEffect(() => {
+    if (state?.ok) onSuccess?.();
+  }, [state, onSuccess]);
+
   return (
-    <form
-      action={dispatch}
-      className="rounded-md border border-line-soft bg-surface p-6 grid grid-cols-1 md:grid-cols-2 gap-4"
-    >
+    <form action={dispatch}>
       {category && <input type="hidden" name="id" value={category.id} />}
-      <Field label="Name">
-        <input
-          name="name"
-          required
-          defaultValue={category?.name ?? ""}
-          className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-          placeholder="e.g. Wellness"
-        />
-      </Field>
-      <Field label="Key (lowercase, no spaces)">
-        <input
-          name="key"
-          required
-          pattern="[a-z0-9_\-]+"
-          defaultValue={category?.key ?? ""}
-          className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink font-mono"
-          placeholder="wellness"
-        />
-      </Field>
-      <Field label="Icon (lucide name)">
-        <input
-          name="icon"
-          defaultValue={category?.icon ?? ""}
-          className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-          placeholder="Sparkles"
-        />
-      </Field>
-      <Field label="Sort order">
-        <input
-          name="sortOrder"
-          type="number"
-          min={0}
-          max={9999}
-          defaultValue={category?.sortOrder ?? 0}
-          className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-        />
-      </Field>
-      <Field label="Description (optional)" className="md:col-span-2">
-        <textarea
-          name="description"
-          rows={2}
-          defaultValue={category?.description ?? ""}
-          className="px-3 py-2 rounded-sm border border-line-soft bg-canvas text-sm text-ink resize-none"
-          placeholder="Short blurb shown in admin only."
-        />
-      </Field>
-      <Field label="Status">
-        <select
-          name="status"
-          defaultValue={category?.status ?? "active"}
-          className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink"
-        >
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-        </select>
-      </Field>
-      <div className="md:col-span-2 flex items-center gap-3 mt-2">
-        <button
-          type="submit"
-          className="h-10 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 transition-colors"
-        >
-          {category ? "Save changes" : "Create category"}
-        </button>
-        {state?.ok && (
-          <span className="text-xs text-success">Saved.</span>
-        )}
+      <input type="hidden" name="key" value={category?.key ?? keyOf(name)} />
+      <input type="hidden" name="icon" value={category?.icon ?? ""} />
+      <FormShell
+        footer={
+          <>
+            {state?.ok && !onSuccess && (
+              <p className="said" role="status">
+                Saved
+              </p>
+            )}
+            {onCancel && (
+              <button type="button" className="btn btn-secondary" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : "Save the group"}
+            </button>
+          </>
+        }
+      >
         {state && !state.ok && (
-          <span className="text-xs text-danger">{state.error}</span>
+          <p role="alert" className="sheet-note sheet-problem">
+            {state.error}
+          </p>
         )}
-      </div>
+        <Field label="Name" required>
+          <input name="name" required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="Wellness" />
+        </Field>
+        <Field label="What is in it">
+          <textarea name="description" rows={2} defaultValue={category?.description ?? ""} className={textareaCls} />
+        </Field>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Field label="Place in the menu" hint="1 comes first">
+            <input name="sortOrder" type="number" min={0} max={9999} defaultValue={category?.sortOrder ?? 0} className={inputCls} />
+          </Field>
+          <Field label="Shown">
+            <select name="status" defaultValue={category?.status ?? "active"} className={selectCls}>
+              <option value="active">Yes</option>
+              <option value="archived">No, removed</option>
+            </select>
+          </Field>
+        </div>
+      </FormShell>
     </form>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={`flex flex-col gap-1.5 ${className ?? ""}`}>
-      <span className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </span>
-      {children}
-    </label>
   );
 }

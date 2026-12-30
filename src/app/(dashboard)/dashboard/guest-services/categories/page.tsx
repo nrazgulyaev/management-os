@@ -1,105 +1,55 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Badge } from "@/components/ui/badge";
-import { listCategories } from "@/features/guest-services/services";
+import { StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { CategoryAddButton } from "@/components/guest-services/category-add-button";
 import { isSuperAdminContext } from "@/features/auth/require-super-admin";
-import { CategoryEditorForm } from "@/components/guest-services/category-editor";
+import { listAllCatalogServices, listCategories } from "@/features/guest-services/services";
 
-export const metadata = { title: "Service categories" };
+export const metadata = { title: "Groups of the menu" };
 export const dynamic = "force-dynamic";
 
 export default async function CategoriesPage() {
-  // The category catalog is shared across all tenants (no organization_id), so
-  // only a PLATFORM super-admin (allowlist) may curate it — gate on
-  // isSuperAdminContext, not the raw super_admin role a tenant admin also holds.
-  const [categories, { ok: canManage }] = await Promise.all([
+  // The groups are shared by every company (no organization_id), so only a
+  // PLATFORM super-admin (allowlist) may change them: isSuperAdminContext, not
+  // the raw super_admin role that the admin of one company also holds.
+  const [categories, { ok: canManage }, services] = await Promise.all([
     listCategories({ includeArchived: true }),
     isSuperAdminContext(),
+    listAllCatalogServices({ status: "active", limit: 500 }),
   ]);
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-services">Guest services</Link> /{" "}
-            <span>Categories</span>
-          </div>
-          <h1>Categories</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Groups of services shown to guests. The sort order sets where they appear.
-          </p>
-        </div>
-      </div>
-
-      <div className="mb-3.5">
-        <h2 className="display text-[22px] font-normal">
-          {canManage ? "New category" : "Platform-managed catalog"}
-        </h2>
-        <p className="text-[13px] text-ink-3 mt-1 max-w-[760px]">
-          Categories are a single shared catalog — every tenant and every villa
-          sees the same list, so they are curated at the platform level. Use the
-          services catalog to scope individual services to your villa or project.
-        </p>
-      </div>
-      {canManage ? (
-        <div className="card px-5 py-[18px] mb-[18px]">
-          <CategoryEditorForm />
-        </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/guest-services/catalog", label: "Service menu" }}
+        title="Groups of the menu"
+        lead={canManage ? "The parts of the menu, in the order guests see them. All companies share the same groups." : "The parts of the menu, in the order guests see them. Arconique keeps them the same for everyone."}
+        actions={canManage && categories.length > 0 && <CategoryAddButton />}
+      />
+      {categories.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="There are no groups yet" actions={canManage && <CategoryAddButton />}>
+          Services stand in one list until the first group appears.
+        </WorkEmpty>
       ) : (
-        <div className="card px-5 py-[18px] mb-[18px] text-[13px] text-ink-3">
-          Service categories are shared across all tenants, so only a platform
-          super-admin can add or edit them. The list below is read-only for your
-          account.
-        </div>
+        <WorkCard title="Groups" count={categories.length}>
+          <ul className="stays lists">
+            {categories.map((c) => {
+              const names = services.filter((s) => s.categoryId === c.id).map((s) => s.name);
+              return (
+                <li key={c.id} data-past={c.status !== "active" || undefined}>
+                  <div className="who">
+                    {canManage ? <Link href={`/dashboard/guest-services/categories/${c.id}`}>{c.name}</Link> : <b>{c.name}</b>}
+                    {c.description && <small>{c.description}</small>}
+                  </div>
+                  <div className="when">
+                    <b>{names.length === 0 ? "Empty" : `${names.length} ${names.length === 1 ? "service" : "services"}`}</b>
+                    {names.length > 0 && <small>{names.slice(0, 3).join(", ") + (names.length > 3 ? " and more" : "")}</small>}
+                  </div>
+                  <StateDot tone={c.status === "active" ? "ok" : "quiet"}>{c.status === "active" ? "Shown" : "Removed"}</StateDot>
+                </li>
+              );
+            })}
+          </ul>
+        </WorkCard>
       )}
-
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5">
-        {categories.length} categories
-      </h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Key</th>
-              <th scope="col" className="num">Sort</th>
-              <th scope="col">Status</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {categories.length === 0 ? (
-              <TableEmpty colSpan={5}>No categories yet.</TableEmpty>
-            ) : (
-              categories.map((c) => (
-                <tr key={c.id}>
-                  <td className="font-medium">{c.name}</td>
-                  <td className="mono text-[12px] text-ink-3">{c.key}</td>
-                  <td className="num mono text-[12px]">{c.sortOrder}</td>
-                  <td>
-                    <Badge tone={c.status === "active" ? "success" : "neutral"}>
-                      {humanize(c.status)}
-                    </Badge>
-                  </td>
-                  <td className="num">
-                    {canManage ? (
-                      <Link
-                        href={`/dashboard/guest-services/categories/${c.id}`}
-                        className="btn btn-ghost btn-sm"
-                      >
-                        Edit
-                      </Link>
-                    ) : (
-                      <span className="text-ink-4">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+    </div>
   );
 }

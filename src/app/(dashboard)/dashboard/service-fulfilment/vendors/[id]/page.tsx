@@ -1,217 +1,157 @@
-import { humanize } from "@/lib/display";
-import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  getServiceVendorById,
-  listGuestServiceFulfilments,
-  listGuestServiceRatings,
-  listVendorInvoices,
-  listVendorServices,
-} from "@/features/service-fulfilment/services";
+import { notFound } from "next/navigation";
+import { FigureStrip, StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { PauseVendorServiceButton, VendorStatusButton } from "@/components/service-fulfilment/buttons";
+import { JobRows } from "@/components/service-fulfilment/job-rows";
+import { RatingList } from "@/components/service-fulfilment/rating-list";
+import { AttachVendorServiceButton } from "@/components/service-fulfilment/supplier-service-form";
+import { SupplierEditButton } from "@/components/service-fulfilment/vendor-add-button";
+import { sumsSaid } from "@/features/guest-services/service-words";
 import { listAllCatalogServices } from "@/features/guest-services/services";
-import {
-  formatFulfilmentAmountForAdmin,
-} from "@/features/service-fulfilment/pricing-pure";
-import {
-  AttachVendorServiceButton,
-  PauseVendorServiceButton,
-  VendorStatusButton,
-} from "@/components/service-fulfilment/buttons";
+import { CHANNELS, billSaid, supplierKind, supplierSaid } from "@/features/service-fulfilment/fulfilment-words";
+import { loadJobPictures } from "@/features/service-fulfilment/job-pictures";
+import { getServiceVendorById, listGuestServiceFulfilments, listGuestServiceRatings, listVendorInvoices, listVendorServices } from "@/features/service-fulfilment/services";
+import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Vendor detail" };
+export const metadata = { title: "Supplier" };
 export const dynamic = "force-dynamic";
 
-export default async function VendorDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const minutes = (n: number) => (n % 60 === 0 && n > 0 ? `${n / 60} ${n === 60 ? "hour" : "hours"}` : `${n} minutes`);
+
+export default async function VendorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const vendor = await getServiceVendorById(id);
-  if (!vendor) notFound();
-  const [services, fulfilments, invoices, ratings, catalogue] =
-    await Promise.all([
-      listVendorServices(id),
-      listGuestServiceFulfilments({ vendorId: id, limit: 20 }),
-      listVendorInvoices({ vendorId: id, limit: 20 }),
-      listGuestServiceRatings({ vendorId: id, limit: 20 }),
-      listAllCatalogServices({ status: "active", limit: 500 }),
-    ]);
-  const serviceOptions = catalogue.map((s) => ({
-    id: s.id,
-    label: s.villaCode ? `${s.name} · ${s.villaCode}` : s.name,
-  }));
+  const v = await getServiceVendorById(id);
+  if (!v) notFound();
+  const [services, jobs, bills, ratings, menu] = await Promise.all([
+    listVendorServices(id),
+    listGuestServiceFulfilments({ vendorId: id, limit: 50 }),
+    listVendorInvoices({ vendorId: id, limit: 50 }),
+    listGuestServiceRatings({ vendorId: id, limit: 20 }),
+    listAllCatalogServices({ status: "active", limit: 500 }),
+  ]);
+  const pictures = await loadJobPictures(jobs);
+  const state = supplierSaid(v.status);
+  const open = jobs.filter((j) => !["completed", "cancelled", "failed", "no_show"].includes(j.fulfilment.status)).length;
+  const owed = new Map<string, bigint>();
+  for (const { invoice: b } of bills) if (["received", "approved"].includes(b.invoiceStatus)) owed.set(b.currency, (owed.get(b.currency) ?? 0n) + b.amountMinor);
+  const digits = v.contactPhone?.replace(/\D/g, "").replace(/^0/, "62");
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/service-fulfilment/vendors">Suppliers</Link>
+        <span>{v.displayName}</span>
+      </nav>
+      <header className="page-header">
         <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/service-fulfilment">Service fulfilment</Link> /{" "}
-            <Link href="/dashboard/service-fulfilment/vendors">Vendors</Link> /{" "}
-            <span>{vendor.displayName}</span>
-          </div>
-          <h1>{vendor.displayName}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {humanize(vendor.vendorType)} · {vendor.serviceArea ?? "—"}
+          <h1>{v.displayName}</h1>
+          <p>
+            <StateDot tone={state.tone}>{state.label}</StateDot>
           </p>
         </div>
         <div className="actions">
-          <div className="flex items-center gap-3">
-            <HandoffBadge
-              tone={
-                vendor.status === "active"
-                  ? "ok"
-                  : vendor.status === "paused"
-                    ? "warn"
-                    : "soft"
-              }
-            >
-              {humanize(vendor.status)}
-            </HandoffBadge>
-            {vendor.status !== "paused" && (
-              <VendorStatusButton id={vendor.id} action="pause" />
-            )}
-            {vendor.status !== "archived" && (
-              <VendorStatusButton id={vendor.id} action="archive" />
-            )}
-          </div>
+          <SupplierEditButton supplier={v} />
+          {v.status === "active" ? <VendorStatusButton id={v.id} action="pause" /> : <VendorStatusButton id={v.id} action="resume" />}
+          {v.status !== "archived" && <VendorStatusButton id={v.id} action="archive" />}
         </div>
-      </div>
+      </header>
+      <FigureStrip
+        lead={{ label: "Guests rate them", value: v.ratingAverage === null || v.ratingCount === 0 ? "Not yet" : `${Number(v.ratingAverage).toFixed(1)} of 5`, sub: v.ratingCount === 1 ? "1 rating" : `${v.ratingCount} ratings`, share: v.ratingAverage === null || v.ratingCount === 0 ? undefined : Number(v.ratingAverage) / 5 }}
+        rest={[
+          { label: "Jobs now", value: open, sub: `${jobs.filter((j) => j.fulfilment.status === "completed").length} done` },
+          { label: "We owe them", value: owed.size === 0 ? "Nothing" : sumsSaid([...owed].map(([currency, minor]) => ({ currency, minor }))), sub: "Bills that are not paid" },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          <div>
-            <div className="mb-2.5 flex items-center justify-between gap-3">
-              <div className="label">Catalogue</div>
-              <AttachVendorServiceButton
-                vendorId={vendor.id}
-                services={serviceOptions}
-                defaultCurrency={vendor.defaultCurrency}
-              />
-            </div>
+      <div className="case-cols">
+        <main className="case-stack">
+          <WorkCard
+            title="What they do for us"
+            count={services.length}
+            aside={<AttachVendorServiceButton vendorId={v.id} currency={v.defaultCurrency} services={menu.map((s) => ({ id: s.id, label: s.villaCode ? `${s.name}, only ${s.villaCode}` : s.name }))} />}
+          >
             {services.length === 0 ? (
-              <p className="text-xs text-ink-tertiary">
-                No services mapped yet.
-              </p>
+              <p className="case-none">Nothing yet. Add a service and what they take for it.</p>
             ) : (
-              <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
+              <ul className="money-lines">
                 {services.map(({ link, service }) => (
-                  <li
-                    key={link.id}
-                    className="px-4 py-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex flex-col">
-                      <span className="text-sm text-ink">{service?.name ?? "—"}</span>
-                      <span className="text-[11px] text-ink-tertiary">
-                        Lead time: {link.leadTimeMinutes ?? "—"}m · base cost:
-                        {" "}
-                        {formatFulfilmentAmountForAdmin(link.baseCostMinor, link.currency)}
-                      </span>
+                  <li key={link.id} data-muted={link.status !== "active" || undefined}>
+                    <div>
+                      <b>{service?.name ?? "Service"}</b>
+                      <small>
+                        {[link.status !== "active" && "paused", link.minNoticeMinutes && `tell them ${minutes(link.minNoticeMinutes)} ahead`, link.leadTimeMinutes && `takes ${minutes(link.leadTimeMinutes)}`, link.notes].filter(Boolean).join(", ") || "Any time"}
+                      </small>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <HandoffBadge tone={link.status === "active" ? "ok" : "soft"}>
-                        {humanize(link.status)}
-                      </HandoffBadge>
-                      {link.status === "active" && (
-                        <PauseVendorServiceButton
-                          vendorId={vendor.id}
-                          serviceId={link.serviceId}
-                        />
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div>
-            <h2 className="section-title">Recent fulfilments</h2>
-            <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
-              {fulfilments.map(({ fulfilment: f, service }) => (
-                <li key={f.id} className="px-4 py-3 flex items-center justify-between">
-                  <Link
-                    href={`/dashboard/service-fulfilment/fulfilments/${f.id}`}
-                    className="text-sm text-ink hover:underline"
-                  >
-                    {f.fulfilmentCode} · {service?.name ?? "—"}
-                  </Link>
-                  <HandoffBadge tone="soft">{humanize(f.status)}</HandoffBadge>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="section-title">Recent invoices</h2>
-            {invoices.length === 0 ? (
-              <p className="text-xs text-ink-tertiary">No invoices yet.</p>
-            ) : (
-              <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
-                {invoices.map(({ invoice }) => (
-                  <li key={invoice.id} className="px-4 py-3 flex items-center justify-between">
-                    <span className="text-sm text-ink">
-                      {invoice.invoiceNumber ?? "(no number)"} ·
-                      {" "}
-                      {formatFulfilmentAmountForAdmin(invoice.amountMinor, invoice.currency)}
+                    <span className="svc-cost">
+                      {link.baseCostMinor === null ? "No price" : formatMoneyMinor(link.baseCostMinor, link.currency ?? v.defaultCurrency)}
+                      {link.status === "active" && <PauseVendorServiceButton vendorId={v.id} serviceId={link.serviceId} />}
                     </span>
-                    <HandoffBadge tone="soft">{humanize(invoice.invoiceStatus)}</HandoffBadge>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
-        </div>
-
-        <aside className="flex flex-col gap-6">
-          <div>
-            <h2 className="section-title">Ratings</h2>
-            <Card padding="default">
-              <div className="text-2xl text-ink font-medium">
-                {vendor.ratingAverage ?? "—"}
+          </WorkCard>
+          <WorkCard title="Jobs" count={jobs.length}>
+            {jobs.length === 0 ? <p className="case-none">No jobs yet.</p> : <JobRows jobs={jobs} {...pictures} />}
+          </WorkCard>
+          {ratings.length > 0 && (
+            <WorkCard title="What guests said" count={ratings.length}>
+              <RatingList rows={ratings.map((r) => ({ ...r, vendorName: null }))} />
+            </WorkCard>
+          )}
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>Contact</h2>
+            <b>{v.contactName ?? v.contactPhone ?? v.contactEmail ?? "Not added"}</b>
+            {v.contactPhone && v.contactName && <p>{v.contactPhone}</p>}
+            {v.preferredChannel && <p>Answers best by {v.preferredChannel === "whatsapp" ? "WhatsApp" : (CHANNELS[v.preferredChannel] ?? v.preferredChannel).toLowerCase()}</p>}
+            {(v.contactPhone || v.contactEmail) && (
+              <div className="ways">
+                {digits && (
+                  <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">
+                    WhatsApp
+                  </a>
+                )}
+                {v.contactPhone && <a href={`tel:${v.contactPhone.replace(/[^\d+]/g, "")}`}>Call</a>}
+                {v.contactEmail && <a href={`mailto:${v.contactEmail}`}>Email</a>}
               </div>
-              <div className="text-xs text-ink-tertiary">
-                {vendor.ratingCount} rating{vendor.ratingCount === 1 ? "" : "s"}
+            )}
+          </section>
+          <section>
+            <h2>What they do</h2>
+            <b>{supplierKind(v.vendorType)}</b>
+            {v.serviceArea && <p>{v.serviceArea}</p>}
+          </section>
+          {v.legalName && (
+            <section>
+              <h2>Company for bills</h2>
+              <b>{v.legalName}</b>
+            </section>
+          )}
+          {v.internalNotes && (
+            <section>
+              <h2>For the team</h2>
+              <p>{v.internalNotes}</p>
+            </section>
+          )}
+          {bills.length > 0 && (
+            <section>
+              <h2>Last bills</h2>
+              {bills.slice(0, 3).map(({ invoice: b }) => (
+                <p key={b.id}>
+                  {formatMoneyMinor(b.amountMinor, b.currency)}, {billSaid(b.invoiceStatus).label.toLowerCase()}
+                  {b.dueDate && b.invoiceStatus !== "paid" ? `, by ${stayDay(b.dueDate)}` : ""}
+                </p>
+              ))}
+              <div className="ways">
+                <Link href="/dashboard/service-fulfilment/invoices">All bills</Link>
               </div>
-              <ul className="mt-3 flex flex-col gap-2">
-                {ratings.slice(0, 5).map((r) => (
-                  <li
-                    key={r.id}
-                    className="rounded-md border border-line-soft bg-canvas px-3 py-2 text-xs"
-                  >
-                    {"★".repeat(r.rating)}
-                    {"☆".repeat(5 - r.rating)}
-                    {r.comment && (
-                      <p className="mt-1 text-ink-tertiary">{r.comment}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-
-          <div>
-            <h2 className="section-title">Contact</h2>
-            <Card padding="default">
-              <dl className="text-xs text-ink-tertiary flex flex-col gap-1">
-                <div>
-                  <dt className="inline text-ink">Contact:</dt> {vendor.contactName ?? "—"}
-                </div>
-                <div>
-                  <dt className="inline text-ink">Phone:</dt> {vendor.contactPhone ?? "—"}
-                </div>
-                <div>
-                  <dt className="inline text-ink">Email:</dt> {vendor.contactEmail ?? "—"}
-                </div>
-                <div>
-                  <dt className="inline text-ink">Channel:</dt> {humanize(vendor.preferredChannel) ?? "—"}
-                </div>
-              </dl>
-            </Card>
-          </div>
+            </section>
+          )}
         </aside>
       </div>
     </div>

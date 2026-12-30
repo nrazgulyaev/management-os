@@ -104,7 +104,7 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/guest-services", label: "Services" },
       { href: "/dashboard/guest-services/catalog", label: "Catalog" },
       { href: "/dashboard/guest-services/orders", label: "Orders" },
-      { href: "/dashboard/guest-services/finance-bridge", label: "Finance bridge" },
+      { href: "/dashboard/guest-services/finance-bridge", label: "Income from services" },
       { href: "/dashboard/guest-stays/security", label: "Security" },
       { href: "/dashboard/guest-stays/security/events", label: "Security events" },
       { href: "/dashboard/guest-stays/security/verifications", label: "Verifications" },
@@ -217,14 +217,14 @@ export const dashboardNav: NavGroup[] = [
     ],
   },
   {
-    label: "Service fulfilment",
+    label: "Service jobs",
     items: [
       { href: "/dashboard/service-fulfilment", label: "Overview", icon: KeyRound },
-      { href: "/dashboard/service-fulfilment/fulfilments", label: "Fulfilments" },
-      { href: "/dashboard/service-fulfilment/vendors", label: "Vendors" },
-      { href: "/dashboard/service-fulfilment/invoices", label: "Invoices" },
+      { href: "/dashboard/service-fulfilment/fulfilments", label: "Jobs" },
+      { href: "/dashboard/service-fulfilment/vendors", label: "Suppliers" },
+      { href: "/dashboard/service-fulfilment/invoices", label: "Bills" },
       { href: "/dashboard/service-fulfilment/ratings", label: "Ratings" },
-      { href: "/dashboard/service-fulfilment/finance-bridge", label: "Finance bridge" },
+      { href: "/dashboard/service-fulfilment/finance-bridge", label: "Sums in the accounts" },
     ],
   },
   {
