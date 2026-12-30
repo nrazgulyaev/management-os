@@ -51,3 +51,15 @@
   .asks .txt { padding: 16px 18px 10px; }
 }
 @media (max-width: 1080px) { .stays:is(.own-asks, .follows) .when small { display: block; } }
+
+/* Villa service: warnings */
+.stays.alarms > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.2fr) 150px 200px; }
+.stays.alarms > li > * { grid-area: auto; }
+.stays.alarms .said { margin: 0; font-size: 15px; line-height: 1.45; color: var(--t-ink-2); }
+.stays.alarms .acts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+@media (max-width: 1080px) {
+  .stays.alarms > li { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays.alarms > li > :nth-child(n + 3) { grid-column: 2; justify-self: start; justify-content: flex-start; }
+  .stays.alarms > li > :is(.said, .acts):empty { display: none; }
+  .stays.alarms .acts { margin-left: -12px; }
+}

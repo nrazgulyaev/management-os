@@ -98,10 +98,10 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/inventory/stock-by-location", destination: "/dashboard/inventory/stock" },
   // Maintenance namespace consolidation
   { source: "/dashboard/maintenance", destination: "/dashboard/maintenance-intelligence" },
-  { source: "/dashboard/maintenance/plans", destination: "/dashboard/maintenance-intelligence/plans" },
+  { source: "/dashboard/maintenance/plans", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance/risk-feed", destination: "/dashboard/maintenance-intelligence/risks" },
   { source: "/dashboard/maintenance/templates", destination: "/dashboard/maintenance-intelligence/templates" },
-  { source: "/dashboard/maintenance/windows", destination: "/dashboard/maintenance-intelligence/windows" },
+  { source: "/dashboard/maintenance/windows", destination: "/dashboard/maintenance-intelligence" },
   // Notifications + operations
   { source: "/dashboard/notifications/delivery-log", destination: "/dashboard/notifications/deliveries" },
   { source: "/dashboard/operations/command-center", destination: "/dashboard/operations" },
@@ -138,6 +138,10 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/owner-stays/requests", destination: "/dashboard/owner-stays" },
   { source: "/dashboard/owner-stays/policies/new", destination: "/dashboard/owner-stays/policies" },
   { source: "/dashboard/owner-stays/equivalence-groups/new", destination: "/dashboard/owner-stays/equivalence-groups" },
+  { source: "/dashboard/maintenance-intelligence/plans", destination: "/dashboard/maintenance-intelligence" },
+  { source: "/dashboard/maintenance-intelligence/plans/new", destination: "/dashboard/maintenance-intelligence" },
+  { source: "/dashboard/maintenance-intelligence/windows", destination: "/dashboard/maintenance-intelligence" },
+  { source: "/dashboard/maintenance-intelligence/templates/new", destination: "/dashboard/maintenance-intelligence/templates" },
   // Stage 10.M.3 — procurement aliased URLs from the operator spec
   { source: "/dashboard/procurement/purchase-orders", destination: "/dashboard/procurement/orders" },
   { source: "/dashboard/procurement/purchase-requests", destination: "/dashboard/procurement/requests" },

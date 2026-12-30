@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -9,15 +9,30 @@ import {
   villaMaintenancePlans,
 } from "@/lib/db/schema/maintenance-intelligence";
 import { villas } from "@/lib/db/schema/projects";
-import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { operationTasks } from "@/lib/db/schema/operations";
+import { loadOccupancyFacts } from "@/features/availability/occupancy";
+import { addDaysIso, baliDate, occupiedRanges, type OccupancyFacts, type OccupiedRange } from "@/features/availability/villa-availability";
 import {
+  type CalendarBlockLike,
   calculateNextDueAt,
   enumerateCandidateWindows,
   scoreWindowCandidates,
   type DisruptionLevel,
   type Frequency,
 } from "./scheduling-pure";
+
+const BALI_AHEAD_MS = 8 * 3_600_000;
+
+/** Nights taken in the villa as hours: guests leave in the morning and come in the afternoon. */
+function busyHours(r: OccupiedRange, t: OccupancyFacts["turnover"]): CalendarBlockLike {
+  const stay = r.reason === "guest_booking" || r.reason === "owner_stay";
+  return {
+    blockType: stay || r.reason === "maintenance_block" ? r.reason : "out_of_order",
+    status: "active",
+    startsAt: `${r.from}T${stay ? t.checkinTime.slice(0, 5) : "00:00"}:00+08:00`,
+    endsAt: `${r.to}T${stay ? t.checkoutTime.slice(0, 5) : "00:00"}:00+08:00`,
+  };
+}
 
 /**
  * V9D — DB-aware scheduling. Pure logic in `scheduling-pure.ts`.
@@ -69,27 +84,14 @@ export async function suggestMaintenanceWindows(
     .limit(1);
   if (!plan) return { planId, suggestions: [] };
 
-  const from = new Date();
-  from.setUTCHours(0, 0, 0, 0);
+  const now = new Date();
+  const today = baliDate(now);
+  const from = new Date(`${today}T00:00:00Z`);
   const until = new Date(from.getTime() + horizonDays * 24 * 60 * 60 * 1000);
 
-  // Pull villa blocks intersecting the horizon.
-  const blocks = await db
-    .select({
-      blockType: villaCalendarBlocks.blockType,
-      status: villaCalendarBlocks.status,
-      startsAt: villaCalendarBlocks.startsAt,
-      endsAt: villaCalendarBlocks.endsAt,
-    })
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        eq(villaCalendarBlocks.villaId, plan.p.villaId),
-        eq(villaCalendarBlocks.status, "active"),
-        lt(villaCalendarBlocks.startsAt, until),
-        gt(villaCalendarBlocks.endsAt, from),
-      ),
-    );
+  // Bookings, holds and owner stays themselves, not their copies in the calendar.
+  const facts = (await loadOccupancyFacts(db, [plan.p.villaId], today, addDaysIso(today, horizonDays + 1))).get(plan.p.villaId);
+  const blocks = facts ? occupiedRanges(facts, { now }).map((r) => busyHours(r, facts.turnover)) : [];
 
   // Pull same-category preventive tasks already scheduled across the
   // project — used to penalise clustering.
@@ -132,13 +134,12 @@ export async function suggestMaintenanceWindows(
     }, {});
   }
 
-  const candidates = enumerateCandidateWindows({
-    from,
-    until,
-    durationMinutes: plan.p.durationMinutes,
-    preferredTimeWindowStart:
-      (plan.p.preferredTimeWindowStart as unknown as string | null) ?? null,
-  });
+  // Morning, and the hours after a check-out. A plan may have its own hour. All are Bali hours.
+  const own = plan.p.preferredTimeWindowStart as unknown as string | null;
+  const candidates = (own ? [own] : ["09:00", "12:00"])
+    .flatMap((hour) => enumerateCandidateWindows({ from, until, durationMinutes: plan.p.durationMinutes, preferredTimeWindowStart: hour }))
+    .map((c) => ({ ...c, start: new Date(c.start.getTime() - BALI_AHEAD_MS), end: new Date(c.end.getTime() - BALI_AHEAD_MS) }))
+    .filter((c) => c.start > now);
 
   const scored = scoreWindowCandidates({
     candidates,
@@ -170,7 +171,8 @@ export async function suggestMaintenanceWindows(
         eq(maintenanceWindowSuggestions.status, "suggested"),
       ),
     );
-  const top = scored.slice(0, 5);
+  // One hour a day is enough to choose from.
+  const top = scored.filter((s, i) => scored.findIndex((o) => o.date === s.date) === i).slice(0, 5);
   if (top.length > 0) {
     await db.insert(maintenanceWindowSuggestions).values(
       top.map((s) => ({

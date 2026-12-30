@@ -126,13 +126,11 @@ export const dashboardNav: NavGroup[] = [
     ],
   },
   {
-    label: "Maintenance intelligence",
+    label: "Villa service",
     items: [
-      { href: "/dashboard/maintenance-intelligence", label: "Overview", icon: Wrench },
-      { href: "/dashboard/maintenance-intelligence/templates", label: "Templates" },
-      { href: "/dashboard/maintenance-intelligence/plans", label: "Plans" },
-      { href: "/dashboard/maintenance-intelligence/windows", label: "Windows" },
-      { href: "/dashboard/maintenance-intelligence/risks", label: "Risk feed" },
+      { href: "/dashboard/maintenance-intelligence", label: "Plans", icon: Wrench },
+      { href: "/dashboard/maintenance-intelligence/risks", label: "Warnings" },
+      { href: "/dashboard/maintenance-intelligence/templates", label: "Kinds of service" },
     ],
   },
   {

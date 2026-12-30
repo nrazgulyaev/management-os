@@ -1,214 +1,158 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { QueryWarningCard } from "@/components/system/query-warning-card";
+import { DateTile, FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { AllTasksButton, FindTimeButton, StartAgainButton, TakeTimeButton } from "@/components/maintenance-intelligence/service-buttons";
+import { PlanButton } from "@/components/maintenance-intelligence/service-forms";
+import { WARNINGS, guestsWord, inDays, lasts, whyTime } from "@/components/maintenance-intelligence/words";
 import {
-  listMaintenanceTemplates,
   listMaintenanceRiskEvents,
+  listMaintenanceTemplates,
   listOpenSuggestions,
   listVillaMaintenancePlans,
+  type VillaMaintenancePlanRow,
 } from "@/features/maintenance-intelligence/services";
-import { safeList } from "@/features/system/db-health";
+import { everySaid } from "@/features/operations/ops-words";
+import { baliDate, nightsBetween, stayMoment } from "@/lib/stay-dates";
+import { HOME, ServiceHead, loadService } from "./_parts";
 
-export const metadata = { title: "Maintenance intelligence" };
+export const metadata = { title: "Villa service" };
 export const dynamic = "force-dynamic";
 
-const SEVERITY_TONE: Record<string, "neutral" | "info" | "warning" | "danger"> = {
-  low: "neutral",
-  medium: "info",
-  high: "warning",
-  critical: "danger",
-};
-const DISRUPTION_TONE: Record<string, "neutral" | "info" | "warning"> = {
-  none: "neutral",
-  low: "neutral",
-  medium: "info",
-  high: "warning",
-};
+const CARDS = 6;
 
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
+export default async function VillaServicePage() {
+  const [plans, kinds, times, warnings, { photos, nameOf, places, canWrite, canPlan }] = await Promise.all([
+    listVillaMaintenancePlans(),
+    listMaintenanceTemplates({ status: "active" }),
+    listOpenSuggestions(500),
+    listMaintenanceRiskEvents({ status: ["open", "acknowledged"], limit: 500 }),
+    loadService(),
+  ]);
+  const now = new Date().toISOString();
+  const today = baliDate();
+  const dayOf = (p: VillaMaintenancePlanRow) => (p.nextDueAt ? baliDate(new Date(p.nextDueAt)) : today);
+  const left = (p: VillaMaintenancePlanRow) => nightsBetween(today, dayOf(p));
+  // The best one comes first.
+  const timeOf = (p: VillaMaintenancePlanRow) => times.find((t) => t.planId === p.id && t.suggestedStart > now);
+  const on = plans.filter((p) => p.status === "active");
+  const due = on.filter((p) => left(p) <= 0);
+  const month = on.filter((p) => left(p) > 0 && left(p) <= 30);
+  const later = on.filter((p) => left(p) > 30);
+  const mine = warnings.filter((w) => WARNINGS[w.riskType]);
+  const add = canWrite && <PlanButton villas={places} kinds={kinds} />;
 
-export default async function MaintenanceIntelligenceHub() {
-  const now = new Date();
-  const [templatesResult, plansResult, suggestionsResult, openRisksResult] =
-    await Promise.all([
-      safeList("maintenance_templates", () =>
-        listMaintenanceTemplates({ status: "active" }),
-      ),
-      safeList("villa_maintenance_plans", () =>
-        listVillaMaintenancePlans({ status: "active" }),
-      ),
-      safeList("maintenance_window_suggestions", () => listOpenSuggestions(50)),
-      safeList("maintenance_risk_events", () =>
-        listMaintenanceRiskEvents({ status: "open", limit: 200 }),
-      ),
-    ]);
-  const templates = templatesResult.value;
-  const plans = plansResult.value;
-  const suggestions = suggestionsResult.value;
-  const openRisks = openRisksResult.value;
-  const overduePlans = plans.filter(
-    (p) => p.nextDueAt && new Date(p.nextDueAt).getTime() <= now.getTime(),
-  );
-  const criticalRisks = openRisks.filter(
-    (r) => r.severity === "critical" || r.severity === "high",
-  ).length;
+  const row = (p: VillaMaintenancePlanRow) => {
+    const days = left(p);
+    const time = timeOf(p);
+    const works = p.status === "active";
+    return (
+      <li key={p.id} data-past={!works || undefined}>
+        <VillaThumb url={photos[p.villaId]} code={p.villaCode} />
+        <div className="who">
+          <Link href={`${HOME}/plans/${p.id}`}>{p.planName}</Link>
+          <small>{nameOf(p.villaId, p.villaCode)}</small>
+        </div>
+        <div className="when">
+          <b>{everySaid(p.frequency, p.intervalDays)}</b>
+          <small>{works && time ? `Good time: ${stayMoment(time.suggestedStart)}` : guestsWord(p)}</small>
+        </div>
+        <StateDot tone={!works ? "quiet" : days < 0 ? "danger" : days === 0 ? "warn" : "ok"}>{works ? inDays(days) : p.status === "paused" ? "On pause" : "Removed"}</StateDot>
+        <div className="menu">{!works && canWrite && <StartAgainButton id={p.id} small />}</div>
+      </li>
+    );
+  };
 
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Maintenance intelligence</span>
-          </div>
-          <h1>Maintenance intelligence</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Stop failures before guests see them. Per-villa preventive plans,
-            smart windows scheduled around stays, and a risk feed aggregating
-            overdue maintenance, low balances, repeat tickets and arrival-not-ready.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/maintenance-intelligence/templates"
-            className="btn btn-secondary btn-sm"
-          >
-            Templates
-          </Link>
-          <Link
-            href="/dashboard/maintenance-intelligence/risks"
-            className="btn btn-accent btn-sm"
-          >
-            Risk feed
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Active plans" value={String(plans.length)} sub="preventive" />
-        <Kpi
-          label="Overdue plans"
-          value={String(overduePlans.length)}
-          sub={overduePlans.length > 0 ? "past due" : "on schedule"}
-          tone={overduePlans.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Risks open"
-          value={String(openRisks.length)}
-          sub={`${criticalRisks} critical / high`}
-          tone={openRisks.length > 0 ? "accent" : undefined}
-        />
-        <Kpi label="Templates" value={String(templates.length)} sub="Bali catalog" />
-        <Kpi label="Window suggestions" value={String(suggestions.length)} sub="open" tone="gold" />
-      </div>
-
-      <QueryWarningCard result={templatesResult} tableName="maintenance_templates" />
-      <QueryWarningCard result={plansResult} tableName="villa_maintenance_plans" />
-      <QueryWarningCard result={openRisksResult} tableName="maintenance_risk_events" />
-
-      {/* Templates */}
-      <div className="flex items-end justify-between mt-2 mb-3.5">
-        <h2 className="display text-[22px] font-normal" id="templates">Templates</h2>
-        <Link
-          href="/dashboard/maintenance-intelligence/plans"
-          className="text-[12px] text-ink-3 hover:text-ink underline"
-        >
-          Plans
-        </Link>
-      </div>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Template</th>
-              <th scope="col">Category</th>
-              <th scope="col">Cadence</th>
-              <th scope="col">Disruption</th>
-              <th scope="col">Priority</th>
-            </tr>
-          </thead>
-          <tbody>
-            {templates.length === 0 ? (
-              <TableEmpty colSpan={5}>No active templates.</TableEmpty>
-            ) : (
-              templates.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td>
-                    <Badge tone="outline">{humanize(t.category)}</Badge>
-                  </td>
-                  <td className="mono text-[12px] text-ink-3">
-                    {t.defaultFrequency.replace(/_/g, " ")}
-                  </td>
-                  <td>
-                    <Badge tone={DISRUPTION_TONE[t.guestDisruptionLevel] ?? "neutral"}>
-                      {t.guestDisruptionLevel}
-                    </Badge>
-                  </td>
-                  <td className="text-[12px] text-ink-3">{humanize(t.defaultPriority)}</td>
-                </tr>
-              ))
+    <div className="work">
+      <ServiceHead
+        on=""
+        title="Villa service"
+        lead="AC, pumps, wiring, pest control. Each villa has its own plan, and we look for hours when nobody is disturbed."
+        actions={
+          plans.length > 0 && (
+            <>
+              {canPlan && due.length > 1 && <AllTasksButton count={due.length} />}
+              {add}
+            </>
+          )
+        }
+      />
+      {plans.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="No villa has a plan yet" actions={add}>
+          Choose a villa and a kind of service. When the day comes, we find a free hour between the guests.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Time to do", value: due.length, sub: due.length === 0 ? "Nothing is late" : due.some((p) => left(p) < 0) ? `The oldest is ${inDays(left(due[0]!)).toLowerCase()}` : "All of them are for today" }}
+            rest={[
+              { label: "In the next 30 days", value: month.length, sub: month.length === 1 ? "visit" : "visits" },
+              { label: "Villas with a plan", value: new Set(on.map((p) => p.villaId)).size, sub: `of ${places.length}` },
+              { label: "Warnings", value: mine.length, sub: <Link href={`${HOME}/risks`}>{mine.length > 0 ? "Look at them" : "All is calm"}</Link>, tone: mine.length > 0 ? "warn" : undefined },
+            ]}
+          />
+          {due.length > 0 && (
+            <WorkCard title="Time to do" count={due.length} note="Take a time, and a task appears in the list for the team">
+              <ul className="near asks">
+                {due.slice(0, CARDS).map((p) => {
+                  const time = timeOf(p);
+                  return (
+                    <li key={p.id}>
+                      <div className="pic" style={photos[p.villaId] ? { backgroundImage: `url(${JSON.stringify(photos[p.villaId])})` } : undefined}>
+                        <DateTile iso={dayOf(p)} tone={left(p) < 0 ? "danger" : undefined} />
+                      </div>
+                      <div className="txt">
+                        <h3>
+                          <Link href={`${HOME}/plans/${p.id}`}>{p.planName}</Link>
+                        </h3>
+                        <p className="far">{[nameOf(p.villaId, p.villaCode), lasts(p.durationMinutes), guestsWord(p).toLowerCase()].join(", ")}</p>
+                        <StateDot tone={left(p) < 0 ? "danger" : "warn"}>{inDays(left(p))}</StateDot>
+                        {time && (
+                          <p className="pays">
+                            <b>{stayMoment(time.suggestedStart)}</b>
+                            <span>{whyTime(time.reason)}</span>
+                          </p>
+                        )}
+                        <footer>
+                          {canPlan && (time ? <TakeTimeButton id={time.id} label="Take this time" main /> : <FindTimeButton planId={p.id} main />)}
+                          <Link href={`${HOME}/plans/${p.id}`} className={canPlan ? "btn btn-ghost" : "btn"}>
+                            {time ? "Other times" : "Open"}
+                          </Link>
+                        </footer>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {due.length > CARDS && <ul className="stays repairs">{due.slice(CARDS).map(row)}</ul>}
+            </WorkCard>
+          )}
+          <WorkCard title="All plans" count={plans.length - Math.min(due.length, CARDS)} aside={<Link href="/dashboard/operations/preventive/calendar?source=plan">See in the calendar</Link>}>
+            {[
+              { title: "In the next 30 days", rows: month },
+              { title: "Later", rows: later },
+              { title: "On pause", rows: plans.filter((p) => p.status === "paused") },
+            ]
+              .filter((g) => g.rows.length > 0)
+              .map((g) => (
+                <section key={g.title} className="work-group">
+                  <h3>
+                    {g.title} <span>{g.rows.length}</span>
+                  </h3>
+                  <ul className="stays repairs">{g.rows.map(row)}</ul>
+                </section>
+              ))}
+            {plans.some((p) => p.status === "archived") && (
+              <details className="work-group">
+                <summary>
+                  Removed <span>{plans.filter((p) => p.status === "archived").length}</span>
+                </summary>
+                <ul className="stays repairs">{plans.filter((p) => p.status === "archived").map(row)}</ul>
+              </details>
             )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Risk feed */}
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5" id="risks">
-        Risk feed
-      </h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Risk</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Severity</th>
-              <th scope="col">Source</th>
-              <th scope="col">First seen</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {openRisks.length === 0 ? (
-              <TableEmpty colSpan={6}>No open risks. The scanner surfaces overdue maintenance, low
-                  balances and repeat tickets here.</TableEmpty>
-            ) : (
-              openRisks.slice(0, 14).map((r) => (
-                <tr key={r.id}>
-                  <td>{r.title}</td>
-                  <td className="mono">{r.villaCode ?? "—"}</td>
-                  <td>
-                    <Badge tone={SEVERITY_TONE[r.severity] ?? "neutral"}>{humanize(r.severity)}</Badge>
-                  </td>
-                  <td className="text-[12px] text-ink-3">{humanize(r.sourceType)}</td>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {fmtDate(r.createdAt)}
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href="/dashboard/maintenance-intelligence/risks"
-                      className="text-xs text-ink-secondary hover:text-terra"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+            {plans.length === due.length && <p className="case-none">Every plan is due now.</p>}
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

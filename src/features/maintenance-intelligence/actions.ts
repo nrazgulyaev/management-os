@@ -275,7 +275,7 @@ export async function createVillaMaintenancePlanAction(
     },
   });
 
-  revalidatePath("/dashboard/maintenance-intelligence/plans");
+  revalidatePath("/dashboard/maintenance-intelligence");
   return { ok: true, planId: row!.id };
 }
 
@@ -304,7 +304,7 @@ export async function pauseVillaMaintenancePlanAction(
     entityType: "villa_maintenance_plan",
     entityId: parsed.data.id,
   });
-  revalidatePath("/dashboard/maintenance-intelligence/plans");
+  revalidatePath("/dashboard/maintenance-intelligence");
   return { ok: true };
 }
 
@@ -333,7 +333,37 @@ export async function archiveVillaMaintenancePlanAction(
     entityType: "villa_maintenance_plan",
     entityId: parsed.data.id,
   });
-  revalidatePath("/dashboard/maintenance-intelligence/plans");
+  revalidatePath("/dashboard/maintenance-intelligence");
+  return { ok: true };
+}
+
+/** A plan on pause, or one taken off by mistake, works again. */
+export async function resumeVillaMaintenancePlanAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requirePermission("maintenance_intelligence.write");
+  const parsed = planIdSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: "Missing plan id." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
+  // TENANCY: scope the update so a foreign plan id is a no-op (not a leak).
+  await db
+    .update(villaMaintenancePlans)
+    .set({ status: "active", updatedAt: new Date() })
+    .where(and(
+      eq(villaMaintenancePlans.id, parsed.data.id),
+      eq(villaMaintenancePlans.organizationId, organizationId),
+    ));
+  await recordAuditEvent({
+    actorUserId: me?.id ?? null,
+    action: "maintenance_intelligence.plan.resume",
+    entityType: "villa_maintenance_plan",
+    entityId: parsed.data.id,
+  });
+  revalidatePath("/dashboard/maintenance-intelligence");
   return { ok: true };
 }
 
@@ -366,7 +396,7 @@ export async function suggestMaintenanceWindowsAction(
     after: { count: out.suggestions.length },
   });
   revalidatePath(`/dashboard/maintenance-intelligence/plans/${parsed.data.planId}`);
-  revalidatePath("/dashboard/maintenance-intelligence/windows");
+  revalidatePath("/dashboard/maintenance-intelligence");
   return { ok: true, suggestions: out.suggestions.length };
 }
 
@@ -400,7 +430,7 @@ export async function acceptMaintenanceWindowSuggestionAction(
   if (s.status !== "suggested")
     return {
       ok: false,
-      error: `Suggestion is ${s.status}, can't accept.`,
+      error: "This time is already taken. Find new times.",
     };
 
   // Generate the task at the suggested start (org-scoped: refuses a plan in
@@ -434,7 +464,7 @@ export async function acceptMaintenanceWindowSuggestionAction(
   revalidatePath(
     `/dashboard/maintenance-intelligence/plans/${s.villaMaintenancePlanId}`,
   );
-  revalidatePath("/dashboard/maintenance-intelligence/windows");
+  revalidatePath("/dashboard/maintenance-intelligence");
   return { ok: true, taskId: result.taskId };
 }
 
@@ -480,13 +510,13 @@ async function generateTaskFromPlan(
     .limit(1);
   if (!plan) return { ok: false, reason: "plan not found" };
   if (plan.status !== "active")
-    return { ok: false, reason: `plan is ${plan.status}` };
+    return { ok: false, reason: "This plan is not in use. Start it again first." };
 
   const start = suggestedStartIso
     ? new Date(suggestedStartIso)
     : (plan.nextDueAt ?? new Date());
   const end = new Date(start.getTime() + plan.durationMinutes * 60_000);
-  const scheduledFor = start.toISOString().slice(0, 10);
+  const scheduledFor = baliDate(start);
 
   // Mint a task code via the existing counter helper (MNT-YYYYMMDD-NNN).
   const seq = await nextDailyCounter("MNT");
@@ -500,8 +530,8 @@ async function generateTaskFromPlan(
       taskCode,
       villaId: plan.villaId,
       projectId: plan.projectId,
-      title: `Preventive · ${plan.planName}`,
-      description: `Generated from plan ${plan.id.slice(0, 8)}.`,
+      title: plan.planName,
+      description: "Planned service of the villa.",
       category: "maintenance",
       priority: plan.priority,
       status: "open",
@@ -533,7 +563,7 @@ async function generateTaskFromPlan(
         await tx
           .update(operationTasks)
           .set({
-            description: `Generated from plan ${plan.id.slice(0, 8)}. ${unavailableMessage(unavailableReason(taken[0]))} The villa was not blocked: agree a time or move the task.`,
+            description: `Planned service of the villa. ${unavailableMessage(unavailableReason(taken[0]))} The villa was not blocked: agree a time or move the task.`,
           })
           .where(eq(operationTasks.id, task!.id));
         return;
@@ -547,7 +577,7 @@ async function generateTaskFromPlan(
         sourceId: task!.id,
         startsAt: start,
         endsAt: end,
-        title: `Preventive · ${plan.planName}`,
+        title: plan.planName,
         status: "active",
         ownerVisible: true,
         guestVisible: false,
@@ -650,7 +680,7 @@ export async function generateDueMaintenanceTasksAction(
     entityId: null,
     after: { checked: due.length, generated },
   });
-  revalidatePath("/dashboard/maintenance-intelligence/plans");
+  revalidatePath("/dashboard/maintenance-intelligence");
   revalidatePath("/dashboard/operations/tasks");
   return { ok: true, generated };
 }

@@ -269,7 +269,8 @@ export function scoreWindowCandidates(input: {
       if (!isBlocking(b.blockType, b.status)) continue;
       if (!intervalsOverlap(b.startsAt, b.endsAt, c.start, c.end)) continue;
       conflictCount++;
-      if (b.blockType === "guest_booking") blockedByGuestStay = true;
+      // An owner on holiday is a guest too.
+      if (b.blockType === "guest_booking" || b.blockType === "owner_stay") blockedByGuestStay = true;
       else if (
         b.blockType === "out_of_order" ||
         b.blockType === "internal_hold"

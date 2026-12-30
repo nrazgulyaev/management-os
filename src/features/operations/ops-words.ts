@@ -52,6 +52,7 @@ export const prioritySaid = (code: string) => PRIORITY[code] ?? severitySaid(cod
 
 const EVERY: Record<string, string> = {
   daily: "Every day",
+  twice_weekly: "Twice a week",
   weekly: "Every week",
   biweekly: "Every two weeks",
   monthly: "Every month",
