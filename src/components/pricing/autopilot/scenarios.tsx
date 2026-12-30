@@ -13,6 +13,7 @@ const nights = (n: number) => `${n} ${n === 1 ? "night" : "nights"}`;
 
 export function Scenarios({ list, villas, mode, canEdit }: { list: Scenario[]; villas: { id: string; name: string }[]; mode: "off" | "suggest" | "auto"; canEdit: boolean }) {
   const [editing, setEditing] = React.useState<string | "new" | null>(null);
+  const [removing, setRemoving] = React.useState<string | null>(null);
   const { act, busy, error } = useAct();
   const close = () => setEditing(null);
   const sold = list.some((s) => s.sold > 0);
@@ -46,7 +47,7 @@ export function Scenarios({ list, villas, mode, canEdit }: { list: Scenario[]; v
             </li>
           ) : (
             <li key={s.id} data-off={!s.isOn || undefined}>
-              <span className="fig" data-long={effectFigure(s.draft.effect).length > 5 || undefined}>
+              <span className="amount" data-long={effectFigure(s.draft.effect).length > 5 || undefined}>
                 {effectFigure(s.draft.effect)}
               </span>
               <div className="what">
@@ -73,8 +74,8 @@ export function Scenarios({ list, villas, mode, canEdit }: { list: Scenario[]; v
                   <button type="button" className="ap-link" onClick={() => setEditing(s.id)}>
                     Edit
                   </button>
-                  <button type="button" className="ap-link" disabled={busy} onClick={() => act(() => setScenarioAction({ id: s.id, to: "removed" }))}>
-                    Remove
+                  <button type="button" className="ap-link" disabled={busy} onBlur={() => setRemoving(null)} onClick={() => (removing === s.id ? act(() => setScenarioAction({ id: s.id, to: "removed" })) : setRemoving(s.id))}>
+                    {removing === s.id ? "Yes, remove" : "Remove"}
                   </button>
                 </div>
               )}

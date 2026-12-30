@@ -49,7 +49,7 @@ export function Limits({ initial, noFloor, canManage }: { initial: Settings; noF
           </p>
           <label className="words">
             <span>What the assistant should know</span>
-            <textarea rows={6} maxLength={6000} value={s.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Which villas matter most, what you never want to do, how you treat holidays, which competitors to trust" />
+            <textarea rows={4} maxLength={6000} value={s.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Which villas matter most, what you never want to do, how you treat holidays, which competitors to trust" />
           </label>
           <label className="often">
             <span>It reviews prices</span>

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { pricingAiNotes, pricingAiProposals, pricingAutopilotLog, pricingCompetitorRates, pricingCompetitors, villaPriceMoves } from "@/lib/db/schema/price-autopilot";
 import { appUsers } from "@/lib/db/schema/identity";
-import { formatMoneyMinor } from "@/lib/money";
+import { formatWholeMoney } from "@/lib/money";
 import { loadSettings, whyNoAssistant } from "./assistant";
 import { competitorKeyPresent } from "./competitors";
 import { loadPriceFacts } from "./facts";
@@ -115,8 +115,8 @@ export async function loadAutopilotPage(organizationId: string, villaId: string 
         villas: s.villaIds === null ? null : s.villaIds.map((v) => names.get(v)).filter((n) => n !== undefined),
         now: r?.now ?? 0,
         sold: r?.sold ?? 0,
-        paid: r?.money.filter((m) => m.paidMinor > 0).map((m) => formatMoneyMinor(Math.round(m.paidMinor), m.currency, { compact: true })) ?? [],
-        versus: r?.money.filter((m) => m.versusRulesMinor !== 0).map((m) => formatMoneyMinor(Math.round(m.versusRulesMinor), m.currency, { signDisplay: "always", compact: true })) ?? [],
+        paid: r?.money.filter((m) => m.paidMinor > 0).map((m) => formatWholeMoney(m.paidMinor, m.currency)) ?? [],
+        versus: r?.money.filter((m) => m.versusRulesMinor !== 0).map((m) => formatWholeMoney(m.versusRulesMinor, m.currency, { signDisplay: "always" })) ?? [],
       };
     }),
     notes: notes.map((n) => ({
@@ -151,7 +151,7 @@ export async function loadAutopilotPage(organizationId: string, villaId: string 
         reads: c.listingId !== null,
         error: c.checkError,
         nights: mineRates?.nights ?? 0,
-        average: mineRates ? formatMoneyMinor(Math.round(mineRates.average / 100) * 100, mineRates.currency) : null,
+        average: mineRates ? formatWholeMoney(mineRates.average, mineRates.currency) : null,
         averageValue: mineRates ? mineRates.average / 100 : 0,
         currency: mineRates?.currency ?? null,
         seen: mineRates ? new Date(mineRates.seen).toISOString() : null,

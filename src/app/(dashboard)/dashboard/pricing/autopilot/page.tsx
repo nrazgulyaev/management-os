@@ -14,7 +14,7 @@ import { requireCabinetAccess } from "@/features/keystone/access";
 import { signed } from "@/features/price-autopilot/scenario";
 import { loadAutopilotPage } from "@/features/price-autopilot/view";
 import { safeQuery } from "@/lib/development/safe-query";
-import { formatMoneyMinor } from "@/lib/money";
+import { formatWholeMoney } from "@/lib/money";
 import { stayMoment } from "@/lib/stay-dates";
 
 /** Price scenarios, the pricing assistant, what they brought, competitors and limits. */
@@ -87,7 +87,7 @@ export default async function PriceAutopilotPage({ searchParams }: { searchParam
             <p>
               {mode === "off"
                 ? page.scenarios.length === 0 ? "scenarios so far" : "scenarios ready to work"
-                : `${moved.nights === 1 ? "night" : "nights"} ${mode === "auto" ? "at a changed price" : "would get another price"}, of ${moved.free} free in the next half year`}
+                : `${moved.nights === 1 ? "night" : "nights"} ${mode === "auto" ? "at a changed price" : "would get another price"}, of ${moved.free.toLocaleString("en-US")} free in the next half year`}
             </p>
           </div>
           {mode !== "off" && moved.average !== null && (
@@ -141,17 +141,17 @@ export default async function PriceAutopilotPage({ searchParams }: { searchParam
               </p>
             </div>
             <div>
-              <b>{pickup.last.averageMinor === null ? "–" : formatMoneyMinor(pickup.last.averageMinor, pickup.currency, { compact: true })}</b>
+              <b>{pickup.last.averageMinor === null ? "–" : formatWholeMoney(pickup.last.averageMinor, pickup.currency)}</b>
               <p>
                 average night{averageChange !== null && averageChange !== 0 && `, ${signed(averageChange)}`}
-                <small>{pickup.before.averageMinor === null ? "no bookings before" : `${formatMoneyMinor(pickup.before.averageMinor, pickup.currency, { compact: true })} before`}</small>
+                <small>{pickup.before.averageMinor === null ? "no bookings before" : `${formatWholeMoney(pickup.before.averageMinor, pickup.currency)} before`}</small>
               </p>
             </div>
             <div>
-              <b>{formatMoneyMinor(pickup.last.revenueMinor, pickup.currency, { compact: true })}</b>
+              <b>{formatWholeMoney(pickup.last.revenueMinor, pickup.currency)}</b>
               <p>
                 for these stays
-                <small>{formatMoneyMinor(pickup.before.revenueMinor, pickup.currency, { compact: true })} before</small>
+                <small>{formatWholeMoney(pickup.before.revenueMinor, pickup.currency)} before</small>
               </p>
             </div>
           </div>
