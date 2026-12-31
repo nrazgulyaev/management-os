@@ -39,7 +39,7 @@ export default async function RateManagementPage({
     );
   }
   const connection = await getChannelConnectionById(connectionId);
-  if (!connection) notFound();
+  if (!connection?.villaId) notFound();
 
   const [villa] = await db
     .select({

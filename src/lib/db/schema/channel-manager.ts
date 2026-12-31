@@ -32,6 +32,7 @@ import {
 import { organizations } from "./saas";
 import { appUsers } from "./identity";
 import { villas } from "./projects";
+import { villaSalesTypes } from "./sales-types";
 import { bookings } from "./bookings";
 import { contacts } from "./contacts";
 
@@ -52,9 +53,11 @@ export const channelConnections = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    villaId: uuid("villa_id")
-      .notNull()
-      .references(() => villas.id, { onDelete: "cascade" }),
+    /** Null when the connection sells a type of identical villas. */
+    villaId: uuid("villa_id").references(() => villas.id, { onDelete: "cascade" }),
+    salesTypeId: uuid("sales_type_id").references(() => villaSalesTypes.id, { onDelete: "cascade" }),
+    /** The type, or else the villa. */
+    unitId: uuid("unit_id").generatedAlwaysAs(sql`coalesce(sales_type_id, villa_id)`).notNull(),
 
     /** ChannelName: 'booking_com' | 'airbnb' | 'trip_com' | 'agoda' | 'expedia' | 'vrbo' | 'hotels_com' | 'direct' */
     channel: text("channel").notNull(),

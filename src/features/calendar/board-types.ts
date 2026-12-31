@@ -57,6 +57,10 @@ export interface BoardStay {
   locked?: string;
   /** Only the check-out may move (the guest is in the villa). */
   onlyCheckout?: boolean;
+  /** Sold as a type of identical villas: which one, and may the system still change the villa by itself. */
+  type?: { name: string; villaIds: string[]; pinned: boolean };
+  /** A platform booking of a type: another villa of the type may be chosen, the dates belong to the platform. */
+  onlyVilla?: boolean;
   /** A block a person made here, so it can be removed here. */
   removable?: boolean;
 }
@@ -118,6 +122,8 @@ export interface MovePlan {
   to: { villaId: string; villa: string; checkIn: string; checkOut: string; nights: number };
   /** What the booking costs now. */
   totalMinor: number;
+  /** The price was agreed on a platform and is not changed here. */
+  priceFixed: boolean;
   /** By today's calendar prices; null when they cannot be compared. */
   priceOldDatesMinor: number | null;
   priceNewDatesMinor: number | null;

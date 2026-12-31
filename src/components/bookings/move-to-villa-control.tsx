@@ -6,6 +6,8 @@ import { assignBookingToVillaAction } from "@/features/availability/actions";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { selectCls } from "@/components/admin/form-shell";
 import type { ActionResult } from "@/features/projects/actions";
+import { ActButton } from "@/components/finance/finance-form";
+import { letSystemChooseVillaAction } from "@/features/calendar/actions";
 
 /**
  * Safe villa reassignment for a booking. Posts `{ bookingId, villaId }` to
@@ -69,4 +71,9 @@ export function MoveToVillaControl({
       </SubmitButton>
     </form>
   );
+}
+
+/** Takes back a person's choice of villa for a booking sold as a type. */
+export function LetSystemChooseVilla({ bookingId }: { bookingId: string }) {
+  return <ActButton label="Let the system choose the villa" className="btn btn-secondary btn-sm" act={() => letSystemChooseVillaAction({ bookingId })} />;
 }

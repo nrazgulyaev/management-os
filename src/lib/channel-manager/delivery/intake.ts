@@ -2,18 +2,20 @@ import "server-only";
 
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { requireDb, rowsOf } from "@/lib/db/client";
-import { channelConnections } from "@/lib/db/schema/channel-manager";
+import { channelConnections, channelReservations } from "@/lib/db/schema/channel-manager";
 import {
   channelRevisions,
   channelTransportAccounts,
   channelVillaLinks,
   type ChannelRevision,
   type ChannelTransportAccount,
+  type ChannelVillaLink,
 } from "@/lib/db/schema/channel-delivery";
 import { logger } from "@/lib/observability/logger";
 import { handleIncomingReservation } from "../service";
 import { openTransport, type TransportFor } from "./accounts";
 import { raiseAlert, resolveAlert } from "./alerts";
+import { isPartOf, splitBooking, type KnownPart, type Part } from "./rooms";
 import type { ChannelTransport } from "./transport";
 import { safeErrorText } from "./transport";
 
@@ -155,13 +157,14 @@ async function applyOne(
   }
 
   try {
-    const [link] = r.externalPropertyId
+    const links = r.externalPropertyId
       ? await db
           .select()
           .from(channelVillaLinks)
           .where(and(eq(channelVillaLinks.accountId, account.id), eq(channelVillaLinks.externalPropertyId, r.externalPropertyId)))
       : [];
-    if (!link) {
+    const parts = links.length > 0 ? await partsOf(account, transport, r, links) : null;
+    if (!parts) {
       await mark({ state: "unmapped" });
       totals.unmapped++;
       await raiseAlert({
@@ -174,30 +177,38 @@ async function applyOne(
       });
       return;
     }
-    const connectionId = await connectionFor(account, link.villaId, link.externalPropertyId, r.channel ?? "direct");
-    const result = await handleIncomingReservation(connectionId, transport.readReservation((r.payload ?? {}) as Record<string, unknown>));
-    if (result.outcome === "failed") throw new Error(result.error ?? "The booking could not be saved.");
+    const results = [];
+    for (const p of parts) {
+      const result = await handleIncomingReservation(p.connectionId, p.reservation);
+      if (result.outcome === "failed") throw new Error(result.error ?? "The booking could not be saved.");
+      results.push({ ...result, link: p.link });
+    }
+    // The rest of the system finds the booking through its first live part.
+    const first = results.find((x) => x.outcome !== "cancelled") ?? results[0];
     await mark({
       state: "applied",
-      outcome: result.outcome,
-      villaId: link.villaId,
-      channelReservationId: result.channelReservationId ?? null,
+      outcome: results.find((x) => x.outcome === "conflict_pending")?.outcome ?? first.outcome,
+      villaId: first.link.villaId ?? first.villaId ?? null,
+      channelReservationId: first.channelReservationId ?? null,
       appliedAt: new Date(),
       lastError: null,
     });
     totals.applied++;
     await resolveAlert(account.organizationId, "booking_failed", r.externalBookingId);
     await resolveAlert(account.organizationId, "unmapped_booking", r.externalBookingId);
-    if (result.outcome === "conflict_pending") {
+    for (const result of results.filter((x) => x.outcome === "conflict_pending")) {
       totals.conflicts++;
       await raiseAlert({
         organizationId: account.organizationId,
-        villaId: link.villaId,
+        villaId: result.link.villaId,
+        salesTypeId: result.link.salesTypeId,
         channel: r.channel,
         kind: "double_booking",
         key: result.channelReservationId!,
-        title: "Two bookings for the same nights",
-        detail: "A channel booking overlaps with your calendar. Its nights are closed on the other platforms. Decide which one stays.",
+        title: result.link.salesTypeId ? "A booking found no free villa of its type" : "Two bookings for the same nights",
+        detail: result.link.salesTypeId
+          ? "No villa of the type is free for the whole stay, not even after moving other bookings. One villa less is offered on these nights. Decide which booking stays."
+          : "A channel booking overlaps with your calendar. Its nights are closed on the other platforms. Decide which one stays.",
       });
     }
   } catch (err) {
@@ -221,21 +232,98 @@ async function applyOne(
   }
 }
 
-/** The villa's connection for this channel. A booking is proof enough that one exists. */
-async function connectionFor(account: ChannelTransportAccount, villaId: string, propertyId: string, channel: string): Promise<string> {
+/**
+ * What to write down: one reservation per villa the guest booked. A listing of one
+ * villa always gives one. Null = a room of the booking is not linked to anything here.
+ */
+async function partsOf(
+  account: ChannelTransportAccount,
+  transport: ChannelTransport,
+  r: ChannelRevision,
+  links: ChannelVillaLink[],
+): Promise<Array<Part & { link: ChannelVillaLink }> | null> {
+  const payload = (r.payload ?? {}) as Record<string, unknown>;
+  const whole = transport.readReservation(payload);
+  const channel = r.channel ?? "direct";
+  const single = links.find((l) => l.villaId);
+  if (single) return [{ connectionId: await connectionFor(account, single, channel), reservation: whole, link: single }];
+
+  const rooms = transport.readRooms(payload);
+  if (rooms.length === 0) rooms.push({ roomTypeId: null, from: null, to: null, amountMinor: null, adults: null, children: null });
+  const linkOfRoom = rooms.map((room) => links.find((l) => l.externalRoomTypeId === room.roomTypeId) ?? (links.length === 1 ? links[0] : undefined));
+
+  const code = whole.externalReservationId;
+  const linkByConnection = new Map(
+    (
+      await requireDb()
+        .select({ id: channelConnections.id, unitId: channelConnections.unitId })
+        .from(channelConnections)
+        .where(and(eq(channelConnections.organizationId, account.organizationId), eq(channelConnections.channel, channel), inArray(channelConnections.unitId, links.map((l) => l.unitId))))
+    ).map((c) => [c.id, links.find((l) => l.unitId === c.unitId)!]),
+  );
+  const stored =
+    linkByConnection.size === 0
+      ? []
+      : await requireDb()
+          .select({
+            id: channelReservations.externalReservationId,
+            connectionId: channelReservations.channelConnectionId,
+            from: channelReservations.checkIn,
+            to: channelReservations.checkOut,
+            state: channelReservations.reservationState,
+          })
+          .from(channelReservations)
+          .where(
+            and(
+              inArray(channelReservations.channelConnectionId, [...linkByConnection.keys()]),
+              sql`(${channelReservations.externalReservationId} = ${code} or starts_with(${channelReservations.externalReservationId}, ${`${code}_`}))`,
+            ),
+          )
+          .orderBy(asc(channelReservations.externalReservationId));
+  const known = stored.filter((k) => isPartOf(code, k.id));
+  const gone = (k: KnownPart) => ({
+    connectionId: k.connectionId,
+    reservation: { ...whole, externalReservationId: k.id, externalStatus: "cancelled" },
+    link: linkByConnection.get(k.connectionId)!,
+  });
+  // Cancelled as a whole: every part we know, whatever the platform still lists.
+  if (whole.externalStatus === "cancelled" && known.length > 0) return known.map(gone);
+  if (linkOfRoom.some((l) => !l)) return null;
+
+  const placed = [];
+  for (const [i, room] of rooms.entries()) placed.push({ ...room, connectionId: await connectionFor(account, linkOfRoom[i]!, channel) });
+  const { parts, dropped } = splitBooking(whole, placed, known);
+  const byConnection = new Map(placed.map((p, i) => [p.connectionId, linkOfRoom[i]!]));
+  return [
+    // First what is no longer booked, so that its nights are free for the rest.
+    ...dropped.filter((k) => stored.find((s) => s.id === k.id && s.connectionId === k.connectionId)!.state !== "cancelled").map(gone),
+    ...parts.map((p) => ({ ...p, link: byConnection.get(p.connectionId)! })),
+  ];
+}
+
+/** Which row an "on conflict" means: one connection per villa and channel, or per type and channel. */
+export function connectionKey(unit: { salesTypeId: string | null }) {
+  return unit.salesTypeId
+    ? { target: [channelConnections.salesTypeId, channelConnections.channel], targetWhere: sql`${channelConnections.salesTypeId} is not null` }
+    : { target: [channelConnections.organizationId, channelConnections.villaId, channelConnections.channel] };
+}
+
+/** The listing's connection for this channel. A booking is proof enough that one exists. */
+async function connectionFor(account: ChannelTransportAccount, link: ChannelVillaLink, channel: string): Promise<string> {
   const db = requireDb();
   const [row] = await db
     .insert(channelConnections)
     .values({
       organizationId: account.organizationId,
-      villaId,
+      villaId: link.villaId,
+      salesTypeId: link.salesTypeId,
       channel,
-      externalPropertyId: propertyId,
+      externalPropertyId: link.externalPropertyId,
       status: "connecting",
       transportAccountId: account.id,
     })
     .onConflictDoUpdate({
-      target: [channelConnections.organizationId, channelConnections.villaId, channelConnections.channel],
+      ...connectionKey(link),
       set: { updatedAt: new Date() },
     })
     .returning({ id: channelConnections.id });

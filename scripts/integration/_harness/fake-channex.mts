@@ -10,6 +10,7 @@ export class FakeChannex {
   key = "test-key-0123456789";
   calls: Array<{ method: string; path: string; body: Json | null; at: number }> = [];
   properties = new Map<string, Json>();
+  roomTypes = new Map<string, Json>();
   availability = new Map<string, Map<string, number>>(); // room type → date → units
   restrictions = new Map<string, Map<string, Json>>(); // rate plan → date → values
   channels = new Map<string, Json>();
@@ -20,6 +21,8 @@ export class FakeChannex {
   platformSyncs: Array<{ channelId: string; availability: Json; at: number }> = [];
   down = false;
   busySeconds = 0;
+  /** Kinds of room the hotel has at Booking.com. */
+  hotelRooms = 1;
   /** A price under this is refused as a warning inside a 200 answer. */
   minRate = 1;
   dropWrites = false;
@@ -88,7 +91,9 @@ export class FakeChannex {
     if (path === "/groups") return ok({ data: [{ type: "group", id: "g-1", attributes: { id: "g-1", title: "Main" } }] });
     if (path === "/webhooks" && method === "POST") return created("webhook", body.webhook).answer;
     if (path === "/properties" && method === "POST") { const c = created("property", body.property); this.properties.set(c.id, body.property); return c.answer; }
-    if (path === "/room_types" && method === "POST") { const c = created("room_type", body.room_type); this.availability.set(c.id, new Map()); return c.answer; }
+    if (path === "/room_types" && method === "POST") { const c = created("room_type", body.room_type); this.availability.set(c.id, new Map()); this.roomTypes.set(c.id, body.room_type); return c.answer; }
+    const room = /^\/room_types\/([^/]+)$/.exec(path);
+    if (room && method === "PUT") { Object.assign(this.roomTypes.get(room[1])!, body.room_type); return ok({ data: { type: "room_type", id: room[1], attributes: {} } }); }
     if (path === "/rate_plans" && method === "POST") { const c = created("rate_plan", body.rate_plan); this.restrictions.set(c.id, new Map()); return c.answer; }
 
     if (path === "/availability" && method === "POST") {
@@ -127,12 +132,13 @@ export class FakeChannex {
       return ok({ data: { type: "connection_link", attributes: { url: `https://www.airbnb.com/oauth2/auth?channel=${id}` } } });
     }
     if (path === "/channels/test_connection") return ok({ data: { success: body.settings.hotel_id === "6519420", errors: null } });
-    if (path === "/channels/mapping_details") return ok({ data: { pricing_type: "Standard", rooms: [{ id: 1001, title: "Villa", rates: [{ id: 501, title: "Standard", max_persons: 4, occupancies: [4], pricing: "Standard", readonly: false }] }] } });
+    if (path === "/channels/mapping_details") return ok({ data: { pricing_type: "Standard", rooms: [1001, 1002].slice(0, this.hotelRooms).map((id) => ({ id, title: `Villa ${id}`, rates: [{ id: id - 500, title: "Standard", max_persons: 4, occupancies: [4], pricing: "Standard", readonly: false }] })) } });
     if (path === "/channels" && method === "POST") { const c = created("channel", body.channel); this.channels.set(c.id, { ...body.channel, is_active: false, mappings: body.channel.rate_plans }); return c.answer; }
     const ch = /^\/channels\/([^/]+)(\/.*)?$/.exec(path);
     if (ch) {
       const c = this.channels.get(ch[1]);
       if (!c) return err(404, "not_found");
+      if (!ch[2] && method === "PUT" && body.channel.rate_plans) c.mappings = body.channel.rate_plans;
       if (!ch[2]) return ok({ data: { type: "channel", id: ch[1], attributes: { ...c, rate_plans: c.mappings } } });
       if (ch[2] === "/action/listings") return ok({ data: { listing_id_dictionary: { values: this.listings } } });
       if (ch[2] === "/action/listing_details") return ok({ data: { pricing_settings: { default_daily_price: 180, currency: "USD" }, availability_rules: { default_min_nights: 2 } } });

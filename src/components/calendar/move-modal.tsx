@@ -83,7 +83,7 @@ export function MoveModal({
                 </strong>
               </dd>
             </dl>
-            <fieldset>
+            {plan.priceFixed ? <p>The price agreed on the platform stays the same.</p> : <fieldset>
               <legend>Price of the stay</legend>
               <label>
                 <input type="radio" name="price" checked={price === "keep"} onChange={() => setPrice("keep")} />
@@ -107,7 +107,7 @@ export function MoveModal({
                 <span>Another total, {plan.currency}</span>
               </label>
               {price === "own" && <input className="input" inputMode="decimal" aria-label={`Total in ${plan.currency}`} aria-invalid={ownBad} value={own} onChange={(e) => setOwn(e.target.value)} />}
-            </fieldset>
+            </fieldset>}
             {plan.warnings.map((w) => (
               <p key={w} className="lc-warn">
                 {w}

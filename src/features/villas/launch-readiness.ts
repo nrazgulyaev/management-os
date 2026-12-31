@@ -11,6 +11,7 @@ import { bookingAutomationRules } from "@/lib/db/schema/integrations";
 import { villaPhotos } from "@/lib/db/schema/villa-photos";
 import { villaListingProfiles } from "@/lib/db/schema/channel-delivery";
 import { channelConnections } from "@/lib/db/schema/channel-manager";
+import { typesOfVillas } from "@/features/sales-types/calendar";
 import { baliDate } from "@/features/availability/villa-availability";
 import { automationRuleAppliesToOrg } from "@/features/booking-automation/rule-scope";
 import { getApplicablePricingRuleSet } from "@/features/dynamic-pricing/services";
@@ -51,6 +52,7 @@ export async function villaLaunchReadiness(organizationId: string, villaId: stri
     .where(and(eq(villas.id, villaId), eq(projects.organizationId, organizationId)));
   if (!villa) return null;
   const today = baliDate();
+  const types = await typesOfVillas(db, [villaId]);
   /** Records that belong to this villa, or to its whole project. */
   const here = (t: typeof villaWifiCredentials | typeof villaGuideSections) =>
     or(eq(t.villaId, villaId), and(isNull(t.villaId), eq(t.projectId, villa.projectId)));
@@ -92,7 +94,7 @@ export async function villaLaunchReadiness(organizationId: string, villaId: stri
     db
       .select({ status: channelConnections.status, listing: channelConnections.platformListing, plan: channelConnections.externalRatePlanId })
       .from(channelConnections)
-      .where(and(eq(channelConnections.organizationId, organizationId), eq(channelConnections.villaId, villaId), inArray(channelConnections.status, ["connecting", "active", "error"]))),
+      .where(and(eq(channelConnections.organizationId, organizationId), or(eq(channelConnections.villaId, villaId), types.length ? inArray(channelConnections.salesTypeId, types) : undefined), inArray(channelConnections.status, ["connecting", "active", "error"]))),
   ]);
 
   // Shares of the villa itself replace those of the project pool.

@@ -12,6 +12,7 @@ import { appUsers } from "./identity";
 import { villas } from "./projects";
 import { organizations } from "./saas";
 import { channelReservations } from "./channel-manager";
+import { villaSalesTypes } from "./sales-types";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -19,6 +20,10 @@ const orgId = () =>
   uuid("organization_id")
     .notNull()
     .references(() => organizations.id, { onDelete: "cascade" });
+/** Set when it is not one villa but a type of identical villas (migration 0315). */
+const salesTypeId = () => uuid("sales_type_id").references(() => villaSalesTypes.id, { onDelete: "cascade" });
+/** The type, or else the villa. */
+const unitId = () => uuid("unit_id").generatedAlwaysAs(sql`coalesce(sales_type_id, villa_id)`).notNull();
 const person = (name: string) => uuid(name).references(() => appUsers.id, { onDelete: "set null" });
 
 export const channelTransportAccounts = pgTable("channel_transport_accounts", {
@@ -55,10 +60,12 @@ export const channelTransportAccounts = pgTable("channel_transport_accounts", {
 export const channelVillaLinks = pgTable("channel_villa_links", {
   id: id(),
   organizationId: orgId(),
+  /** Null for a type. */
   villaId: uuid("villa_id")
-    .notNull()
     .unique()
     .references(() => villas.id, { onDelete: "cascade" }),
+  salesTypeId: salesTypeId(),
+  unitId: unitId(),
   accountId: uuid("account_id")
     .notNull()
     .references(() => channelTransportAccounts.id, { onDelete: "cascade" }),
@@ -90,9 +97,9 @@ export const channelOutbox = pgTable("channel_outbox", {
   id: id(),
   version: bigint("version", { mode: "number" }).generatedAlwaysAsIdentity(),
   organizationId: orgId(),
-  villaId: uuid("villa_id")
-    .notNull()
-    .references(() => villas.id, { onDelete: "cascade" }),
+  villaId: uuid("villa_id").references(() => villas.id, { onDelete: "cascade" }),
+  salesTypeId: salesTypeId(),
+  unitId: unitId(),
   channel: text("channel"),
   kind: text("kind").$type<OutboxKind>().notNull(),
   dateFrom: date("date_from"),
@@ -160,6 +167,7 @@ export const channelAlerts = pgTable("channel_alerts", {
   id: id(),
   organizationId: orgId(),
   villaId: uuid("villa_id").references(() => villas.id, { onDelete: "cascade" }),
+  salesTypeId: salesTypeId(),
   channel: text("channel"),
   kind: text("kind").$type<ChannelAlertKind>().notNull(),
   dedupeKey: text("dedupe_key").notNull(),

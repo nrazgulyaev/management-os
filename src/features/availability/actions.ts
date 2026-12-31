@@ -27,6 +27,7 @@ import {
 import {
   syncBookingCalendarBlock,
 } from "./services";
+import { followVilla } from "@/features/sales-types/calendar";
 import type { ActionResult } from "@/features/projects/actions";
 
 export async function createVillaCalendarBlockAction(
@@ -224,13 +225,19 @@ export async function assignBookingToVillaAction(
     if (conflict) return unavailableMessage(unavailableReason(conflict));
     await tx
       .update(bookings)
-      .set({ villaId: parsed.data.villaId, updatedAt: new Date() })
+      .set({
+        villaId: parsed.data.villaId,
+        // Sold as a type: from now on the villa is this person's choice.
+        ...(booking.salesTypeId ? { villaPinnedAt: new Date() } : {}),
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(bookings.id, parsed.data.bookingId),
           eq(bookings.organizationId, organizationId),
         ),
       );
+    await followVilla(tx, organizationId, booking.id, parsed.data.villaId);
     return null;
   });
   if (refused) return { ok: false, error: refused };

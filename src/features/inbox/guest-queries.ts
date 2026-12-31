@@ -223,7 +223,12 @@ export async function automaticAnswerVillas(org: string): Promise<VillaTopics[]>
   const [villas, rules] = await Promise.all([
     db.execute(sql`
       select v.id::text as id, v.project_id::text as "projectId", coalesce(v.name, v.unit_code) as name, v.unit_code as code, v.coordinates,
-             exists (select 1 from channel_villa_links l where l.villa_id = v.id and l.organization_id = ${org} and l.messages_enabled_at is not null) as "messagesOn"
+             exists (
+               select 1 from channel_villa_links l left join villa_sales_types t on t.id = l.sales_type_id
+                where l.organization_id = ${org} and l.messages_enabled_at is not null
+                  and (l.villa_id = v.id
+                    or exists (select 1 from villa_sales_type_villas m where t.villa_pool_id is null and m.sales_type_id = t.id and m.villa_id = v.id)
+                    or exists (select 1 from villa_pool_members m where m.pool_id = t.villa_pool_id and m.villa_id = v.id))) as "messagesOn"
         from villas v join projects p on p.id = v.project_id
        where p.organization_id = ${org} order by 6 desc, 3 limit 100`),
     db.execute(sql`

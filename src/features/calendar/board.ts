@@ -13,6 +13,7 @@ import { baliDate, occupiedRanges, villaNights } from "@/features/availability/v
 import { channelNights } from "@/features/dynamic-pricing/quote-pure";
 import { loadVillaPricing } from "@/features/dynamic-pricing/services";
 import { readyDot } from "@/features/readiness/lifecycle";
+import { listSalesTypes, typeMembers } from "@/features/sales-types/calendar";
 import { FLAG, type BoardData, type BoardNights, type BoardStay, type BoardVilla } from "./board-types";
 
 /**
@@ -24,7 +25,7 @@ import { FLAG, type BoardData, type BoardNights, type BoardStay, type BoardVilla
 const NOT_RENTED = ["archived", "out_of_service"];
 
 export async function listBoardVillas(db: DB, organizationId: string): Promise<BoardVilla[]> {
-  const [rows, live] = await Promise.all([
+  const [rows, live, types] = await Promise.all([
     db
       .select({
         id: villas.id,
@@ -38,9 +39,9 @@ export async function listBoardVillas(db: DB, organizationId: string): Promise<B
       .innerJoin(projects, eq(projects.id, villas.projectId))
       .where(and(eq(projects.organizationId, organizationId), notInArray(villas.status, NOT_RENTED))),
     db
-      .select({ villaId: channelVillaLinks.villaId, channel: channelConnections.channel })
+      .select({ villaId: channelVillaLinks.villaId, salesTypeId: channelVillaLinks.salesTypeId, channel: channelConnections.channel })
       .from(channelVillaLinks)
-      .innerJoin(channelConnections, eq(channelConnections.villaId, channelVillaLinks.villaId))
+      .innerJoin(channelConnections, eq(channelConnections.unitId, channelVillaLinks.unitId))
       .where(
         and(
           eq(channelVillaLinks.organizationId, organizationId),
@@ -49,14 +50,16 @@ export async function listBoardVillas(db: DB, organizationId: string): Promise<B
           eq(channelConnections.status, "active"),
         ),
       ),
+    listSalesTypes(db, organizationId),
   ]);
+  const members = await typeMembers(db, types.filter((t) => live.some((l) => l.salesTypeId === t.id)));
   const natural = new Intl.Collator("en", { numeric: true });
   rows.sort((a, b) => natural.compare(a.project, b.project) || natural.compare(a.code, b.code)); // A2 before A10
   return rows.map((v) => ({
     ...v,
     name: v.name ?? v.code,
     currency: null,
-    liveOn: [...new Set(live.filter((l) => l.villaId === v.id).map((l) => l.channel as string))],
+    liveOn: [...new Set(live.filter((l) => l.villaId === v.id || members.some((m) => m.villaId === v.id && m.salesTypeId === l.salesTypeId)).map((l) => l.channel as string))],
   }));
 }
 
@@ -157,6 +160,8 @@ async function describe(
           .select({
             id: bookings.id,
             code: bookings.bookingCode,
+            salesTypeId: bookings.salesTypeId,
+            pinnedAt: bookings.villaPinnedAt,
             guest: guests.fullName,
             channelKey: bookingChannels.key,
             channelName: bookingChannels.name,
@@ -174,6 +179,7 @@ async function describe(
           .where(inArray(villaCalendarBlocks.id, blockIds)),
   ]);
   const booking = new Map(bookingRows.map((b) => [b.id, b]));
+  const soldAs = await boardTypes(db, organizationId, bookingRows.flatMap((b) => b.salesTypeId ?? []));
   const block = new Map(blockRows.map((b) => [b.id, b]));
 
   return taken.map(({ villaId, range }): BoardStay => {
@@ -182,7 +188,9 @@ async function describe(
       case "booking": {
         const b = booking.get(range.sourceId!);
         const status = range.bookingStatus!;
-        const lock = moveLock(status, platformRows.get(range.sourceId!) ?? null);
+        const platform = platformRows.get(range.sourceId!) ?? null;
+        const lock = moveLock(status, platform, b?.salesTypeId ?? null);
+        const type = soldAs.get(b?.salesTypeId ?? "");
         return {
           ...base,
           kind: "booking",
@@ -191,7 +199,8 @@ async function describe(
           code: b?.code,
           channelKey: b?.channelKey ?? null,
           channelName: b?.channelName ?? null,
-          ...(lock ? { locked: lock } : status === "checked_in" ? { onlyCheckout: true } : {}),
+          ...(type ? { type: { ...type, pinned: b!.pinnedAt !== null } } : {}),
+          ...(lock ? { locked: lock } : status === "checked_in" ? { onlyCheckout: true } : platform ? { onlyVilla: true } : {}),
         };
       }
       case "block": {
@@ -258,11 +267,18 @@ export async function platformBookings(
   ]);
 }
 
-/** Why the dates of a booking cannot be changed here, or null. */
-export function moveLock(status: string, platform: string | null): string | null {
+async function boardTypes(db: DB, organizationId: string, ids: string[]): Promise<Map<string, { name: string; villaIds: string[] }>> {
+  if (ids.length === 0) return new Map();
+  const types = (await listSalesTypes(db, organizationId)).filter((t) => ids.includes(t.id));
+  const members = await typeMembers(db, types);
+  return new Map(types.map((t) => [t.id, { name: t.name, villaIds: [...new Set(members.filter((m) => m.salesTypeId === t.id).map((m) => m.villaId))] }]));
+}
+
+/** Why a booking cannot be changed here at all, or null. A platform booking of a type may still change its villa. */
+export function moveLock(status: string, platform: string | null, salesTypeId: string | null): string | null {
   if (status === "checked_out") return "The guest has already left, so the dates are final.";
   if (status === "cancelled" || status === "no_show") return "This booking is cancelled.";
-  if (platform) {
+  if (platform && (!salesTypeId || status === "checked_in")) {
     return `This is a ${platform} booking. ${platform} does not let other systems change its dates. Change it in ${platform}, and the calendar follows. For extra nights paid to you directly, add a separate booking.`;
   }
   return null;

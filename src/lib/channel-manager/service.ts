@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { requireDb, rowsOf } from "@/lib/db/client";
 import {
   channelConnections,
@@ -12,10 +12,12 @@ import {
 } from "@/lib/db/schema/channel-manager";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
+import type { VillaSalesType } from "@/lib/db/schema/sales-types";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
-import { addDaysIso, baliDate, villaNights } from "@/features/availability/villa-availability";
+import { addDaysIso, baliDate, villaNights, type OccupiedRange } from "@/features/availability/villa-availability";
+import { afterMoves, followVilla, getSalesType, mayChangeVilla, placeInType, typeVillaIds } from "@/features/sales-types/calendar";
 import {
   findVillaConflicts,
   loadOccupancyFacts,
@@ -102,6 +104,10 @@ export interface HandleIncomingReservationResult {
   channelReservationId?: string;
   internalBookingId?: string;
   conflictWithIds?: string[];
+  /** The villa the booking is in. */
+  villaId?: string;
+  /** Other bookings of the type that changed villa to make room. */
+  movedBookingIds?: string[];
   changes?: Array<{ field: string; oldValue: unknown; newValue: unknown }>;
   error?: string;
 }
@@ -132,18 +138,19 @@ export async function handleIncomingReservation(
 
   const channel = connection.channel as ChannelName;
   const orgId = connection.organizationId;
-  const villaId = connection.villaId;
+  const type = connection.salesTypeId ? await getSalesType(db, orgId, connection.salesTypeId) : null;
+  const locked = type ? await villasToLock(db, type, connectionId, reservation.externalReservationId) : [connection.villaId!];
 
   // Everything that decides about the villa's nights happens under one lock and
   // in one transaction: the check, the booking and the channel's own record are
   // written together or not at all. The same reservation delivered twice at the
   // same moment waits here and then finds itself already recorded.
-  const result = await withVillaLock(villaId, (tx) =>
+  const result = await withVillaLock(locked, (tx) =>
     applyReservation(tx, {
       connectionId,
       channel,
       orgId,
-      villaId,
+      place: type ? { type, locked } : { villaId: connection.villaId! },
       reservation,
       policy: options.cancellationPolicy,
       replacesCalendarImport: connection.transportAccountId !== null,
@@ -155,6 +162,7 @@ export async function handleIncomingReservation(
   if (result.internalBookingId && result.outcome !== "conflict_pending") {
     await followUpBooking(result.internalBookingId);
   }
+  if (result.movedBookingIds) await afterMoves(result.movedBookingIds);
   if (result.outcome === "created" || result.outcome === "updated" || result.outcome === "cancelled" || result.outcome === "conflict_pending") {
     await recordAuditEvent({
       organizationId: orgId,
@@ -165,7 +173,8 @@ export async function handleIncomingReservation(
       after: {
         channel,
         externalReservationId: reservation.externalReservationId,
-        villaId,
+        villaId: result.villaId ?? connection.villaId,
+        ...(type ? { salesTypeId: type.id } : {}),
         checkIn: isoDate(reservation.checkIn),
         checkOut: isoDate(reservation.checkOut),
         changedFields: result.changes?.map((c) => c.field) ?? [],
@@ -198,20 +207,76 @@ async function followUpBooking(bookingId: string): Promise<void> {
   }
 }
 
+/** One villa, or a type of identical ones, all of them locked by the caller. */
+type Place = { villaId: string } | { type: VillaSalesType; locked: string[] };
+
+/** All villas of the type, and the one this booking is in even if it has left the type since. */
+async function villasToLock(db: DbExecutor, type: VillaSalesType, connectionId: string, externalReservationId: string): Promise<string[]> {
+  const [own] = await db
+    .select({ villaId: bookings.villaId })
+    .from(channelReservations)
+    .innerJoin(bookings, eq(bookings.id, channelReservations.internalBookingId))
+    .where(and(eq(channelReservations.channelConnectionId, connectionId), eq(channelReservations.externalReservationId, externalReservationId)));
+  return [...new Set([...(await typeVillaIds(db, type)), ...(own ? [own.villaId] : [])])];
+}
+
+interface Spot {
+  villaId: string;
+  conflicts: OccupiedRange[];
+  movedBookingIds: string[];
+}
+
+/** Where the stay goes. With conflicts nothing has been written: `villaId` is then the villa with the least in the way. */
+async function findSpot(
+  tx: DbExecutor,
+  place: Place,
+  stay: { from: string; to: string; bookingId: string | null; reservationId: string | null },
+): Promise<Spot> {
+  const exclude = { bookingId: stay.bookingId ?? undefined, channelReservationId: stay.reservationId ?? undefined };
+  const inVilla = (villaId: string) => findVillaConflicts(tx, { villaId, from: stay.from, to: stay.to, exclude });
+  if ("villaId" in place) return { villaId: place.villaId, conflicts: await inVilla(place.villaId), movedBookingIds: [] };
+
+  const { type, locked } = place;
+  const [own] = stay.bookingId
+    ? await tx.select({ villaId: bookings.villaId, from: bookings.checkIn, to: bookings.checkOut, status: bookings.status }).from(bookings).where(eq(bookings.id, stay.bookingId))
+    : [];
+  const standing = own && own.status !== "cancelled" && own.status !== "no_show" ? own : null;
+  // The guest is in the villa, or a person put them there: only that villa will do.
+  if (standing && !(await mayChangeVilla(tx, type, stay.bookingId!, stay.reservationId))) {
+    return { villaId: standing.villaId, conflicts: await inVilla(standing.villaId), movedBookingIds: [] };
+  }
+  const placed = await placeInType(tx, type, {
+    from: stay.from,
+    to: stay.to,
+    lockedVillaIds: locked,
+    ...exclude,
+    current: standing ?? undefined,
+  });
+  if (placed) return { ...placed, conflicts: [] };
+  if (locked.length === 0) throw new Error(`The type "${type.name}" has no villas.`);
+  const ways = await Promise.all(locked.map(async (villaId) => ({ villaId, conflicts: await inVilla(villaId), movedBookingIds: [] })));
+  // A villa outside its time in the type can look free, but it is not for this guest.
+  const taken = ways.filter((w) => w.conflicts.length > 0);
+  if (taken.length === 0) return { ...ways[0], conflicts: [{ from: stay.from, to: stay.to, reason: "unavailable", source: "block", sourceId: null }] };
+  const others = (w: Spot) => w.conflicts.filter((c) => c.source !== "booking").length;
+  return taken.sort((a, b) => others(a) - others(b) || a.conflicts.length - b.conflicts.length)[0];
+}
+
 async function applyReservation(
   tx: DbExecutor,
   input: {
     connectionId: string;
     channel: ChannelName;
     orgId: string;
-    villaId: string;
+    place: Place;
     reservation: ChannelReservationData;
     policy?: CancellationPolicy;
     /** The channel used to come in as a calendar link and is now connected for real. */
     replacesCalendarImport?: boolean;
   },
 ): Promise<HandleIncomingReservationResult> {
-  const { connectionId, channel, orgId, villaId, reservation } = input;
+  const { connectionId, channel, orgId, place, reservation } = input;
+  const type = "type" in place ? place.type : null;
   const [existing] = await tx
     .select()
     .from(channelReservations)
@@ -229,15 +294,23 @@ async function applyReservation(
       : recordCancelledOnArrival(tx, { connectionId, orgId, reservation });
   }
 
-  const imported = input.replacesCalendarImport
-    ? await takeOverCalendarImport(tx, { orgId, villaId, channel, reservation })
+  const changes = existing
+    ? detectChanges(reviveReservation(existing.rawPayload), reservation)
+    : [];
+  const revived = existing?.reservationState === "cancelled" || existing?.conflictPending === true;
+  const unchanged = existing?.internalBookingId && changes.length === 0 && !revived ? existing : null;
+  // The same news again must not send a guest of a type to another villa.
+  if (type && unchanged) return noChange(tx, unchanged, reservation);
+
+  const imported = "villaId" in place && input.replacesCalendarImport
+    ? await takeOverCalendarImport(tx, { orgId, villaId: place.villaId, channel, reservation })
     : null;
   const ourBookingId = existing ? existing.internalBookingId : imported;
-  const conflicts = await findVillaConflicts(tx, {
-    villaId,
+  const { villaId, conflicts, movedBookingIds } = await findSpot(tx, place, {
     from: isoDate(reservation.checkIn),
     to: isoDate(reservation.checkOut),
-    exclude: { bookingId: ourBookingId ?? undefined, channelReservationId: existing?.id },
+    bookingId: ourBookingId,
+    reservationId: existing?.id ?? null,
   });
   const row = {
     ...buildChannelReservationInsert({
@@ -275,37 +348,26 @@ async function applyReservation(
     return {
       outcome: "conflict_pending",
       channelReservationId: id,
+      villaId,
       conflictWithIds: conflicts.flatMap((c) => (c.sourceId ? [c.sourceId] : [])),
     };
   }
 
-  const changes = existing
-    ? detectChanges(reviveReservation(existing.rawPayload), reservation)
-    : [];
-  const revived = existing?.reservationState === "cancelled" || existing?.conflictPending === true;
-  if (existing?.internalBookingId && changes.length === 0 && !revived) {
-    await tx
-      .update(channelReservations)
-      .set({ rawPayload: row.rawPayload, updatedAt: new Date() })
-      .where(eq(channelReservations.id, existing.id));
-    return {
-      outcome: "no_change",
-      channelReservationId: existing.id,
-      internalBookingId: existing.internalBookingId,
-    };
-  }
+  if (unchanged) return noChange(tx, unchanged, reservation);
 
   // No booking of ours yet (new, or a conflict that has cleared) → create it.
   const bookingId =
     ourBookingId ??
-    (await projectIntoInternalBooking(tx, { reservation, villaId, channelKey: channel, organizationId: orgId })).bookingId;
+    (await projectIntoInternalBooking(tx, { reservation, villaId, salesTypeId: type?.id ?? null, channelKey: channel, organizationId: orgId })).bookingId;
 
   if (ourBookingId) {
     const gross = reservation.totalAmountMinor;
     const fee = reservation.commissionMinor;
+    if (type) await followVilla(tx, orgId, bookingId, villaId);
     await tx
       .update(bookings)
       .set({
+        ...(type ? { villaId } : {}),
         checkIn: isoDate(reservation.checkIn),
         checkOut: isoDate(reservation.checkOut),
         nights: nightsBetween(reservation),
@@ -353,8 +415,22 @@ async function applyReservation(
     outcome: existing?.internalBookingId ? "updated" : "created",
     channelReservationId: reservationId,
     internalBookingId: bookingId,
+    villaId,
+    movedBookingIds,
     changes,
   };
+}
+
+async function noChange(
+  tx: DbExecutor,
+  existing: typeof channelReservations.$inferSelect,
+  reservation: ChannelReservationData,
+): Promise<HandleIncomingReservationResult> {
+  await tx
+    .update(channelReservations)
+    .set({ rawPayload: storeReservation(reservation) as never, updatedAt: new Date() })
+    .where(eq(channelReservations.id, existing.id));
+  return { outcome: "no_change", channelReservationId: existing.id, internalBookingId: existing.internalBookingId! };
 }
 
 /**
@@ -521,17 +597,22 @@ export async function resolveConflictByConfirmingNew(
   }
 
   const [connection] = await db
-    .select({ villaId: channelConnections.villaId, channel: channelConnections.channel })
+    .select({ villaId: channelConnections.villaId, salesTypeId: channelConnections.salesTypeId, channel: channelConnections.channel })
     .from(channelConnections)
     .where(and(eq(channelConnections.id, row.channelConnectionId), eq(channelConnections.organizationId, orgId)))
     .limit(1);
   if (!connection) return { ok: false, error: "connection not found" };
   const reservation = reviveReservation(row.rawPayload);
 
-  const outcome = await withVillaLock(connection.villaId, async (tx) => {
+  const channel = connection.channel as ChannelName;
+  const type = connection.salesTypeId ? await getSalesType(db, orgId, connection.salesTypeId) : null;
+  const outcome = type
+    ? await acceptIntoType(type, { row, orgId, channel, reservation })
+    : await withVillaLock(connection.villaId!, async (tx): Promise<AcceptOutcome> => {
+    const villaId = connection.villaId!;
     // Look again now: the villa may have changed since the conflict was found.
     const conflicts = await findVillaConflicts(tx, {
-      villaId: connection.villaId,
+      villaId,
       from: isoDate(reservation.checkIn),
       to: isoDate(reservation.checkOut),
       exclude: { bookingId: row.internalBookingId ?? undefined, channelReservationId: row.id },
@@ -546,23 +627,7 @@ export async function resolveConflictByConfirmingNew(
       return { error: "The guest of the other booking has already arrived. Move them to another villa first." };
     }
     if (old?.sourceId) {
-      await tx
-        .update(bookings)
-        .set({
-          status: "cancelled",
-          notes: appendedNote(`Cancelled to resolve conflict with channel reservation ${row.externalReservationId}`),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(bookings.id, old.sourceId), eq(bookings.organizationId, orgId)));
-      await tx
-        .update(channelReservations)
-        .set({
-          reservationState: "cancelled",
-          cancellationDate: new Date(),
-          cancellationReason: "Manual conflict resolution",
-          updatedAt: new Date(),
-        })
-        .where(and(eq(channelReservations.internalBookingId, old.sourceId), eq(channelReservations.organizationId, orgId)));
+      await cancelForConflict(tx, orgId, old.sourceId, row.externalReservationId);
     }
     await tx
       .update(channelReservations)
@@ -571,9 +636,9 @@ export async function resolveConflictByConfirmingNew(
     // The nights are free now, so this writes our booking the normal way.
     const applied = await applyReservation(tx, {
       connectionId: row.channelConnectionId,
-      channel: connection.channel as ChannelName,
+      channel,
       orgId,
-      villaId: connection.villaId,
+      place: { villaId },
       reservation,
     });
     return { cancelledBookingId: old?.sourceId ?? null, bookingId: applied.internalBookingId ?? null };
@@ -582,6 +647,7 @@ export async function resolveConflictByConfirmingNew(
 
   if (outcome.cancelledBookingId) await followUpBooking(outcome.cancelledBookingId);
   if (outcome.bookingId) await followUpBooking(outcome.bookingId);
+  if (outcome.movedBookingIds) await afterMoves(outcome.movedBookingIds);
   const me = await getCurrentAppUser();
   await recordAuditEvent({
     organizationId: orgId,
@@ -592,6 +658,63 @@ export async function resolveConflictByConfirmingNew(
     after: outcome,
   });
   return { ok: true };
+}
+
+type AcceptOutcome = { error: string } | { cancelledBookingId: string | null; bookingId: string | null; movedBookingIds?: string[] };
+
+async function cancelForConflict(tx: DbExecutor, orgId: string, bookingId: string, externalReservationId: string): Promise<void> {
+  await tx
+    .update(bookings)
+    .set({
+      status: "cancelled",
+      notes: appendedNote(`Cancelled to resolve conflict with channel reservation ${externalReservationId}`),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, orgId)));
+  await tx
+    .update(channelReservations)
+    .set({
+      reservationState: "cancelled",
+      cancellationDate: new Date(),
+      cancellationReason: "Manual conflict resolution",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(channelReservations.internalBookingId, bookingId), eq(channelReservations.organizationId, orgId)));
+}
+
+/** Room may have appeared since; only when it has not, the booking in the way is cancelled. */
+async function acceptIntoType(
+  type: VillaSalesType,
+  input: { row: typeof channelReservations.$inferSelect; orgId: string; channel: ChannelName; reservation: ChannelReservationData },
+): Promise<AcceptOutcome> {
+  const { row, orgId, channel, reservation } = input;
+  const locked = await villasToLock(requireDb(), type, row.channelConnectionId, row.externalReservationId);
+  const undo = new Error("still in the way");
+  try {
+    return await withVillaLock(locked, async (tx): Promise<AcceptOutcome> => {
+      const apply = () => applyReservation(tx, { connectionId: row.channelConnectionId, channel, orgId, place: { type, locked }, reservation });
+      let applied = await apply();
+      let cancelledBookingId: string | null = null;
+      if (applied.outcome === "conflict_pending") {
+        const [now] = await tx.select({ against: channelReservations.conflictWithBookingId }).from(channelReservations).where(eq(channelReservations.id, row.id));
+        const [old] = now?.against ? await tx.select({ id: bookings.id, status: bookings.status }).from(bookings).where(and(eq(bookings.id, now.against), eq(bookings.organizationId, orgId))) : [];
+        if (!old) return { error: "No villa of this type is free for the whole stay, and what is in the way is not a booking. Free a villa in the calendar first." };
+        // The person agreed to cancel the booking they were shown, not another one.
+        if (old.id !== row.conflictWithBookingId) return { error: "Another booking is in the way now. Reload the page and look again." };
+        if (!["confirmed", "tentative", "inquiry"].includes(old.status)) {
+          return { error: "The guest of the other booking has already arrived. Move them to another villa first." };
+        }
+        await cancelForConflict(tx, orgId, old.id, row.externalReservationId);
+        cancelledBookingId = old.id;
+        applied = await apply();
+        if (applied.outcome === "conflict_pending") throw undo;
+      }
+      return { cancelledBookingId, bookingId: applied.internalBookingId ?? null, movedBookingIds: applied.movedBookingIds };
+    });
+  } catch (err) {
+    if (err === undo) return { error: "More than one booking is in the way in every villa of this type. Move or cancel them one by one first." };
+    throw err;
+  }
 }
 
 export async function resolveConflictByRejectingNew(
@@ -657,6 +780,7 @@ interface BookingProjection {
 async function projectIntoInternalBooking(db: DbExecutor, input: {
   reservation: ChannelReservationData;
   villaId: string;
+  salesTypeId: string | null;
   channelKey: string;
   organizationId: string;
 }): Promise<BookingProjection> {
@@ -678,6 +802,7 @@ async function projectIntoInternalBooking(db: DbExecutor, input: {
     .values({
       organizationId: input.organizationId,
       villaId: draft.villaId,
+      salesTypeId: input.salesTypeId,
       guestId: draft.guestId,
       channelId: draft.channelId,
       bookingCode: draft.bookingCode,
@@ -714,7 +839,7 @@ async function projectIntoInternalBooking(db: DbExecutor, input: {
       // booking of another company or another villa.
       setWhere: and(
         eq(bookings.organizationId, input.organizationId),
-        eq(bookings.villaId, input.villaId),
+        input.salesTypeId ? eq(bookings.salesTypeId, input.salesTypeId) : eq(bookings.villaId, input.villaId),
       ),
     })
     .returning({ id: bookings.id });
@@ -896,7 +1021,8 @@ export async function listConflictPendingReservations(): Promise<
     id: string;
     channelConnectionId: string;
     channel: ChannelName;
-    villaId: string;
+    /** Null: sold as a type, no villa yet. */
+    villaId: string | null;
     externalReservationId: string;
     guestFirstName: string | null;
     guestLastName: string | null;
@@ -940,7 +1066,8 @@ export async function listConflictPendingReservations(): Promise<
     id: string;
     channelConnectionId: string;
     channel: ChannelName;
-    villaId: string;
+    /** Null: sold as a type, no villa yet. */
+    villaId: string | null;
     externalReservationId: string;
     guestFirstName: string | null;
     guestLastName: string | null;
@@ -1004,6 +1131,9 @@ export async function syncInventoryForConnection(
       error: `connection status ${connection.status} — skipping`,
     });
   }
+  const { villaId } = connection;
+  // A type of villas has direct connections only; its numbers go out through the queue.
+  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a type of villas and is sent by itself." });
 
   const horizon = opts.horizonMonths ?? 18;
   // Channels work in the villa's own dates: "today" is today in Bali.
@@ -1018,7 +1148,7 @@ export async function syncInventoryForConnection(
 
   const availabilityPerDay = await availabilityToSend(
     db,
-    connection.villaId,
+    villaId,
     connection.channel,
     connection.organizationId,
     isoDate(startDate),
@@ -1026,7 +1156,7 @@ export async function syncInventoryForConnection(
   );
 
   const availabilityInput: AvailabilityInput = {
-    villaId: connection.villaId,
+    villaId,
     externalPropertyId: connection.externalPropertyId,
     startDate,
     endDate,
@@ -1127,6 +1257,9 @@ export async function syncRatesForConnection(
       error: `connection status ${connection.status} — skipping`,
     });
   }
+  const { villaId } = connection;
+  // A type of villas has direct connections only; its numbers go out through the queue.
+  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a type of villas and is sent by itself." });
 
   const horizon = opts.horizonMonths ?? 18;
   // Channels work in the villa's own dates: "today" is today in Bali.
@@ -1140,7 +1273,7 @@ export async function syncRatesForConnection(
   );
 
   const ratesPerDay = await ratesToSend(
-    connection.villaId,
+    villaId,
     connection.channel,
     connection.organizationId,
     isoDate(startDate),
@@ -1155,7 +1288,7 @@ export async function syncRatesForConnection(
   }
 
   const ratesInput: RatesInput = {
-    villaId: connection.villaId,
+    villaId,
     externalPropertyId: connection.externalPropertyId,
     ratePlanId: connection.externalPropertyId,
     startDate,
@@ -1686,15 +1819,18 @@ export async function detectAndFlagConflicts(opts: {
       conflictPending: channelReservations.conflictPending,
       internalBookingId: channelReservations.internalBookingId,
       reservationState: channelReservations.reservationState,
-      villaId: channelConnections.villaId,
+      // A booking of a type is in whichever villa it was given.
+      villaId: sql<string>`coalesce(${channelConnections.villaId}, ${bookings.villaId})`,
     })
     .from(channelReservations)
     .innerJoin(
       channelConnections,
       eq(channelConnections.id, channelReservations.channelConnectionId),
     )
+    .leftJoin(bookings, eq(bookings.id, channelReservations.internalBookingId))
     .where(
       and(
+        isNotNull(sql`coalesce(${channelConnections.villaId}, ${bookings.villaId})`),
         gte(channelReservations.receivedAt, since),
         eq(channelReservations.conflictPending, false),
       ),

@@ -12,6 +12,8 @@ import { safeErrorText } from "./transport";
 export interface AlertInput {
   organizationId: string;
   villaId?: string | null;
+  /** Instead of a villa: the type of identical villas it is about. */
+  salesTypeId?: string | null;
   channel?: string | null;
   kind: ChannelAlertKind;
   /** What the problem is about; the kind is added in front. */
@@ -26,6 +28,7 @@ export async function raiseAlert(a: AlertInput): Promise<void> {
     .values({
       organizationId: a.organizationId,
       villaId: a.villaId ?? null,
+      salesTypeId: a.salesTypeId ?? null,
       channel: a.channel ?? null,
       kind: a.kind,
       dedupeKey: `${a.kind}:${a.key}`,

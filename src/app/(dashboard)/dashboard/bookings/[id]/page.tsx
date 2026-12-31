@@ -38,7 +38,8 @@ import {
 } from "@/features/bookings/booking-detail-queries";
 import { listDocuments, type DocumentRow } from "@/features/documents/services";
 import { listVillas } from "@/features/villas/services";
-import { MoveToVillaControl } from "@/components/bookings/move-to-villa-control";
+import { villaSettled, settledOn } from "@/features/sales-types/settled";
+import { LetSystemChooseVilla, MoveToVillaControl } from "@/components/bookings/move-to-villa-control";
 import {
   listBookingAutomationRuns,
   type AutomationRunRow,
@@ -525,6 +526,21 @@ export default async function BookingDetailPage({
           <Link href={`/dashboard/villas/${b.villaId}`}>{b.villaName ?? b.villaCode ?? "Villa"}</Link>
         </b>
         <p>{[b.villaCode, b.projectName].filter(Boolean).join(", ")}</p>
+        {b.salesType && (
+          <p>
+            Sold as {b.salesType.name}.{" "}
+            {b.salesType.pinned
+              ? "A person chose this villa, so it stays."
+              : villaSettled({ salesTypeId: b.salesType.id, villaPinnedAt: null, status: b.status, checkIn: b.checkIn }, b.salesType.settleDays, baliDate())
+                ? "The system chose this villa, and it is final."
+                : `The system chose this villa and may change it until ${dateLong(settledOn(b.checkIn, b.salesType.settleDays))}. The guest is told then.`}
+          </p>
+        )}
+        {b.salesType?.pinned && ["confirmed", "tentative"].includes(b.status) && hasPermission(ctx, "bookings.write") && (
+          <div className="mt-3">
+            <LetSystemChooseVilla bookingId={b.id} />
+          </div>
+        )}
         {villaOptions.length > 1 && (
           <details>
             <summary>Move to another villa</summary>
