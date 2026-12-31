@@ -6,7 +6,8 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { ArchiveButton } from "@/components/admin/archive-button";
 import { getVillaById, listVillaStays, shownState, villasWithGuests } from "@/features/villas/services";
 import { listVillaPhotos } from "@/features/villas/get-villa-photos";
-import { MODEL_WORDS, VILLA_STATE } from "@/features/villas/state-words";
+import { VILLA_STATE } from "@/features/villas/state-words";
+import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { acOfVillas } from "@/features/villas/ac";
 import { acText } from "@/features/villas/ac-pure";
 import { getDb } from "@/lib/db/client";
@@ -56,6 +57,7 @@ export default async function VillaDetailPage({
     : [[], [], new Set<string>()];
   const db = getDb();
   const ac = (db && real ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined) ?? [];
+  const pool = real ? (await poolsOfVillas([villa.id])).get(villa.id) : null;
   const state = VILLA_STATE[shownState(villa, withGuests)];
   const today = baliDate();
   const path = `/dashboard/villas/${villa.id}`;
@@ -188,7 +190,7 @@ export default async function VillaDetailPage({
                   ["Land", area(villa.landAreaSqm)],
                   ["Pool", area(villa.poolAreaSqm)],
                   ["View", villa.viewType ? humanize(villa.viewType) : "Not filled in"],
-                  ["Income", MODEL_WORDS[villa.managementModel] ?? villa.managementModel],
+                  ["Income", pool ? `Shared in the pool ${pool.name}` : "Stays with its owner"],
                   ["Owner's cabinet", villa.ownerVisible ? "Shown" : "Hidden"],
                 ] as const
               ).map(([k, v]) => (

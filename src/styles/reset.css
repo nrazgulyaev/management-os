@@ -59,3 +59,16 @@
    layouts; `main { min-width: 0 }` lets flex/grid children shrink). */
 html, body { overflow-x: hidden; max-width: 100vw; }
 main { min-width: 0; }
+
+/* iPhone and iPad draw a date field by their own rules: content-box, so it grows
+   past its card and stands taller than its neighbours. Without the native look
+   it follows the form. The picker still opens. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]) {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value { min-height: 1.45em; margin: 0; text-align: left; }
+}

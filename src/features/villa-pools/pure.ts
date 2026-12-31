@@ -81,3 +81,18 @@ export function suggestPools(free: PoolableVilla[]): { key: string; name: string
     .filter(([, villas]) => villas.length > 1)
     .map(([key, villas]) => ({ key, name: `${villas[0]!.bedrooms}-bedroom villas`, projectId: villas[0]!.projectId, projectName: villas[0]!.projectName, villas }));
 }
+
+// ── words ────────────────────────────────────────────────────────────────────
+
+export interface VillaPool {
+  name: string;
+  /** Villas in the pool besides this one. */
+  others: number;
+}
+
+export function poolSentence(pool: VillaPool | null | undefined): string {
+  if (pool === undefined) return "Villas share income only inside a rental pool.";
+  if (pool === null) return "This villa is in no rental pool, so its income stays with its owner.";
+  if (pool.others < 1) return `This villa is in the pool ${pool.name}, alone so far.`;
+  return `This villa is in the pool ${pool.name} and shares income equally with ${pool.others} other ${pool.others === 1 ? "villa" : "villas"}.`;
+}

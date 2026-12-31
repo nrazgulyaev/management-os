@@ -51,7 +51,6 @@ export interface DirectBookingDetail {
   villaCode: string | null;
   projectName: string | null;
   /** management_model: individual | pooled | hybrid — drives owner-statement context. */
-  managementModel: string | null;
   /** Stay-window nights (YYYY-MM-DD), check-in inclusive → check-out exclusive. */
   nights: string[];
   /** Cross-channel coverage matrix (rows = block sources). */
@@ -104,7 +103,6 @@ export async function getDirectBookingDetailByHoldId(
       hold: directBookingHolds,
       villaName: villas.name,
       villaCode: villas.unitCode,
-      managementModel: villas.managementModel,
       projectName: projects.name,
     })
     .from(directBookingHolds)
@@ -218,7 +216,6 @@ export async function getDirectBookingDetailByHoldId(
     villaName: row.villaName ?? null,
     villaCode: row.villaCode ?? null,
     projectName: row.projectName ?? null,
-    managementModel: row.managementModel ?? null,
     nights,
     coverage,
     blockedSourceCount: blockedSources,

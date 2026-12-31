@@ -1,7 +1,7 @@
 import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listOwners } from "@/features/owners/services";
-import { listProjects } from "@/features/projects/services";
+import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { listVillas } from "@/features/villas/services";
 import { ShareForm } from "./form";
 
@@ -14,11 +14,11 @@ export default async function NewSharePage({
   searchParams: Promise<{ villaId?: string; ownerId?: string }>;
 }) {
   const { villaId, ownerId } = await searchParams;
-  const [owners, projects, villas] = await Promise.all([
+  const [owners, villas] = await Promise.all([
     listOwners(),
-    listProjects(),
     listVillas(),
   ]);
+  const pools = await poolsOfVillas(villas.map((v) => v.id));
   return (
     <div className="work">
       <WorkHead crumb={{ href: "/dashboard/shares", label: "Shares in the villas" }} title="New share" lead="Who owns which part of a villa. All shares of one villa together make 100%." />
@@ -28,10 +28,10 @@ export default async function NewSharePage({
           defaultOwnerId={owners.some((o) => o.id === ownerId) ? ownerId : undefined}
           defaultVillaId={villas.some((v) => v.id === villaId) ? villaId : undefined}
           owners={owners.map((o) => ({ id: o.id, label: o.displayName }))}
-          projects={projects.map((p) => ({ id: p.id, label: p.name }))}
           villas={villas.map((v) => ({
             id: v.id,
             label: `${v.unitCode} · ${v.projectName}`,
+            pool: pools.get(v.id),
           }))}
         />
       </div>

@@ -72,9 +72,9 @@ const OWNER_STATUSES = [
 ];
 
 const SHARE_STATUSES = [
-  { value: "active", label: "Active" },
-  { value: "scheduled", label: "Scheduled" },
-  { value: "ended", label: "Ended" },
+  { value: "active", label: "Yes, they own it now" },
+  { value: "scheduled", label: "Not yet, they will own it later" },
+  { value: "ended", label: "No, they owned it before" },
 ];
 
 const COMPENSATION_MODELS = [
@@ -108,14 +108,14 @@ function fieldsFor(kind: OwnersEntityKind): EntityFormField<Record<string, unkno
     return [
       {
         name: "sharePercent",
-        label: "Share %",
+        label: "Part of the villa they own, %",
         type: "number",
         required: true,
-        helper: "Owner / villa / pool identifiers stay immutable post-create.",
+        helper: "The owner and the villa cannot be changed. End this share and add a new one instead.",
       },
-      { name: "status", label: "Status", type: "select", options: SHARE_STATUSES },
-      { name: "startsOn", label: "Starts on (YYYY-MM-DD)", required: true },
-      { name: "endsOn", label: "Ends on (optional)" },
+      { name: "status", label: "Does this share count now?", type: "select", options: SHARE_STATUSES },
+      { name: "startsOn", label: "Owner since", type: "date", required: true },
+      { name: "endsOn", label: "Owner until", type: "date", helper: "Leave empty while they own it." },
     ];
   }
   if (kind === "policy") {
