@@ -72,6 +72,11 @@ export async function createShareAction(
     };
   }
 
+  // A share of a whole project pays out every villa in it. What villas share is a rental pool.
+  if (!parsed.data.villaId) {
+    return { ok: false, error: "Pick the villa. Villas share income in Finance, Rental pools.", fieldErrors: { villaId: ["Pick a villa"] } };
+  }
+
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
 

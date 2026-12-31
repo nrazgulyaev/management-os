@@ -17,7 +17,6 @@ export const VILLA_STATE: Record<VillaStatus, { label: string; tone: Tone }> = {
 
 export const NOT_FOR_RENT = new Set<VillaStatus>(["maintenance_blocked", "out_of_service", "archived"]);
 
-export const MODEL_WORDS: Record<string, string> = { individual: "One owner's income", pooled: "Shared income pool", hybrid: "Own and shared income" };
 
 /** Words for what a project is at now. */
 export const PROJECT_STATE: Record<string, { label: string; tone: Tone }> = {

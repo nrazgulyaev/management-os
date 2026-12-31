@@ -6,6 +6,8 @@ import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
 import { AcFormFields } from "@/components/villas/villa-facts";
+import { VillaPoolNote } from "@/components/villas/villa-pool-note";
+import type { VillaPool } from "@/features/villa-pools/pure";
 import type { AcCount } from "./ac-pure";
 import { createVillaAction, updateVillaAction } from "./actions";
 import type { ActionResult } from "@/features/projects/actions";
@@ -24,7 +26,8 @@ export interface VillaFormDefaults {
   poolAreaSqm?: number | null;
   ac?: AcCount[];
   viewType?: string | null;
-  managementModel?: string;
+  /** Its rental pool today; left out when the caller does not know it. */
+  pool?: VillaPool | null;
   currentNightlyRateUsd?: number | null;
   /** "lat, lng" string for the location input. */
   coordinates?: string;
@@ -229,21 +232,6 @@ export function VillaForm({
             />
           </Field>
           )}
-          <Field
-            label="How the income is shared"
-            required
-            hint="Shared pool: all villas of the project divide the income. Mixed: own income, shared costs."
-          >
-            <select
-              name="managementModel"
-              defaultValue={v.managementModel ?? "individual"}
-              className={selectCls}
-            >
-              <option value="individual">The villa keeps its own income</option>
-              <option value="pooled">Shared pool</option>
-              <option value="hybrid">Mixed</option>
-            </select>
-          </Field>
           <Field label="Price per night, USD">
             <input
               name="currentNightlyRateUsd"
@@ -255,6 +243,8 @@ export function VillaForm({
             />
           </Field>
         </div>
+
+        <VillaPoolNote pool={v.pool} />
 
         {!basicOnly && (
           <Field

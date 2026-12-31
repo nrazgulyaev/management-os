@@ -4,6 +4,7 @@ import { WorkCard } from "@/components/dashboard/work-page";
 import { CancelHoldButton } from "@/components/direct-booking/admin-buttons";
 import { CoverageStrip } from "@/components/direct-booking/coverage-strip";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getDirectBookingDetailByHoldId } from "@/features/direct-booking/direct-booking-detail";
 import { moneyState } from "@/features/direct-booking/stay-money-pure";
@@ -16,20 +17,15 @@ import { Crumbs, CRUMB, HOME, PriceLines, StayCase } from "../_rows";
 export const metadata = { title: "Held dates" };
 export const dynamic = "force-dynamic";
 
-const INCOME: Record<string, string> = {
-  individual: "Goes to the owner of this villa.",
-  pooled: "Goes to the pool and is shared between its owners.",
-  hybrid: "Partly to the owner, partly to the pool.",
-};
-
 export default async function DirectBookingDetailPage({ params }: { params: Promise<{ holdId: string }> }) {
   const { holdId } = await params;
   notFoundUnlessUuid(holdId);
   const organizationId = await requireOrgId();
   const [detail, ctx] = await Promise.all([getDirectBookingDetailByHoldId(holdId, organizationId), getCurrentUserContext()]);
   if (!detail) notFound();
-  const { hold, request, villaName, villaCode, managementModel, nights, coverage, blockedSourceCount, deposit, booking } = detail;
+  const { hold, request, villaName, villaCode, nights, coverage, blockedSourceCount, deposit, booking } = detail;
   const photos = await getVillaHeroUrls([hold.villaId]).catch((): Record<string, string> => ({}));
+  const pool = (await poolsOfVillas([hold.villaId])).get(hold.villaId);
   const canSeeMoney = hasPermission(ctx, "direct_booking.deposit.read");
   const active = hold.status === "active";
   const canRelease = active && hasPermission(ctx, "direct_booking.write");
@@ -110,7 +106,7 @@ export default async function DirectBookingDetailPage({ params }: { params: Prom
           )}
           <section>
             <h2>Income</h2>
-            <p>{INCOME[managementModel ?? ""] ?? "The villa has no income scheme yet."}</p>
+            <p>{pool ? `Goes to the pool ${pool.name} and is shared equally between its villas.` : "Goes to the owner of this villa."}</p>
           </section>
         </aside>
       </div>

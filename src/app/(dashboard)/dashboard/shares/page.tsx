@@ -7,8 +7,8 @@ import { ShareAddButton } from "@/components/shares/share-add-button";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listOwners, listOwnershipShares, type OwnershipShareRow } from "@/features/owners/services";
-import { listProjects } from "@/features/projects/services";
 import { computeShareTotals } from "@/features/shares/totals";
+import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { listVillas } from "@/features/villas/services";
 import { stayDay } from "@/lib/stay-dates";
 
@@ -22,7 +22,8 @@ const day = (iso: string) => `${stayDay(iso)} ${iso.slice(0, 4)}`;
 export default async function SharesPage() {
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Ownership shares" />;
-  const [shares, owners, projects, villas] = await Promise.all([listOwnershipShares(), listOwners(), listProjects(), listVillas()]);
+  const [shares, owners, villas] = await Promise.all([listOwnershipShares(), listOwners(), listVillas()]);
+  const pools = await poolsOfVillas(villas.map((v) => v.id));
   const totals = computeShareTotals(shares);
   const totalOf = new Map(totals.map((t) => [`${t.scope}:${t.scopeId}`, t]));
   const wrong = totals.filter((t) => t.exceedsHundred || t.underAllocated).length;
@@ -36,7 +37,7 @@ export default async function SharesPage() {
   const photos = await getVillaHeroUrls(groups.flatMap((g) => g.villa?.id ?? [])).catch(() => ({}) as Record<string, string>);
   const without = villas.filter((v) => v.status !== "archived" && !shares.some((s) => s.status === "active" && (s.villaId === v.id || (!s.villaId && s.projectId === v.projectId)))).length;
   const add = (
-    <ShareAddButton owners={owners.map((o) => ({ id: o.id, label: o.displayName }))} projects={projects.map((p) => ({ id: p.id, label: p.name }))} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))} />
+    <ShareAddButton owners={owners.map((o) => ({ id: o.id, label: o.displayName }))} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}`, pool: pools.get(v.id) }))} />
   );
 
   return (
@@ -67,7 +68,7 @@ export default async function SharesPage() {
                     <VillaThumb url={g.villa ? photos[g.villa.id] : undefined} code={g.villa?.unitCode ?? null} />
                     <div>
                       <h2>{g.name}</h2>
-                      <small>{g.villa ? g.villa.projectName : "Shared pool of the project"}</small>
+                      <small>{g.villa ? [g.villa.projectName, pools.get(g.villa.id) && `pool ${pools.get(g.villa.id)!.name}`].filter(Boolean).join(", ") : "The whole complex, not one villa"}</small>
                     </div>
                     <b data-wrong={bad}>{percent(total)}</b>
                   </header>
@@ -80,6 +81,9 @@ export default async function SharesPage() {
                   </div>
                   {g.total?.exceedsHundred && <p className="say">{percent(total - 100)} too much. Make one of the shares smaller.</p>}
                   {g.total?.underAllocated && <p className="say">{percent(100 - total)} belongs to nobody. Is an owner missing?</p>}
+                  {!g.villa && g.rows.some((s) => s.status === "active") && (
+                    <p className="say">This share gives the income of every villa in the complex and shows the owner no villa. If they own one villa, end this share and add one for the villa.</p>
+                  )}
                   <dl>
                     {g.rows.map((s) => (
                       <div key={s.id}>

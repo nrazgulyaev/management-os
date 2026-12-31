@@ -136,4 +136,15 @@ const cancelled = await act(() => stays.cancelStayAction(requestId));
 check("the owner cancels before it begins", ok(cancelled), text(cancelled));
 check("the nights are free again", ok(await ask(va, 25, 28)));
 
+const shares = await import("../../src/features/shares/actions");
+loginAs(A);
+const base = { ownerId: ben.ownerId, sharePercent: "100", startsOn: "2026-01-01", status: "active" };
+const whole = await act(() => shares.createShareAction(null, fd({ ...base, model: "pooled", projectId: pa })));
+check("a share of a whole complex is refused", !ok(whole), text(whole));
+const vc = await villa(pa, "vc");
+await act(() => shares.createShareAction(null, fd({ ...base, villaId: vc })));
+const [saved] = await sql`select model, project_id, share_percent::float as pct from ownership_shares where villa_id = ${vc}`;
+check("a share of a villa is saved", saved?.model === "individual" && saved.project_id === null && saved.pct === 100, JSON.stringify(saved));
+check("the new share brings the villa to the owner's calendar", (await cal.getStayCalendar(ben.ownerId)).villas.some((v) => v.id === vc));
+
 await done();

@@ -192,3 +192,6 @@
 /* A bar too short for its label stays plain; the name is in its title and for screen readers. */
 .own-row li { container-type: inline-size; }
 @container (max-width: 68px) { .own-row li > span:first-child { opacity: 0; } }
+
+.pool-note { margin: 0; padding: 14px 18px; border-radius: 16px; background: var(--t-canvas); font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
+.pool-note a { font-weight: 500; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; }

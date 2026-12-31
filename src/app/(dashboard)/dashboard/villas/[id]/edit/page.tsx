@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { formatCoordinates } from "@/features/villas/geo";
 import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { VillaForm } from "@/features/villas/form";
 import { acOfVillas } from "@/features/villas/ac";
 import { getDb } from "@/lib/db/client";
@@ -27,6 +28,7 @@ export default async function EditVillaPage({
     listVillaPhotos(id),
   ]);
   if (!villa) notFound();
+  const pool = (await poolsOfVillas([villa.id])).get(villa.id);
   const db = getDb();
   const ac = db ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined;
 
@@ -52,7 +54,7 @@ export default async function EditVillaPage({
             landAreaSqm: villa.landAreaSqm,
             poolAreaSqm: villa.poolAreaSqm,
             viewType: villa.viewType,
-            managementModel: villa.managementModel,
+            pool,
             currentNightlyRateUsd: villa.currentNightlyRateUsd,
             coordinates: formatCoordinates(villa.coordinates),
           }}
