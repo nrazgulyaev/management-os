@@ -19,9 +19,8 @@ import {
   taskChecklists,
 } from "@/lib/db/schema/operations";
 import { recordAuditEvent } from "@/features/audit/services";
-import { buildTaskCode } from "@/features/operations/codes";
+import { buildOpsCodeRandom, TASK_CODE_PREFIX } from "@/features/operations/codes";
 import { templateItemRequiresPhoto } from "@/features/operations/checklists";
-import { nextDailyCounter } from "@/features/operations/services";
 import { villaListingProfiles } from "@/lib/db/schema/channel-delivery";
 import { getTurnoverPolicy, TURNOVER_POLICY_DEFAULTS } from "@/features/operations/turnover-policy";
 import { listStaff } from "@/features/inbox/inbox-queries";
@@ -458,8 +457,8 @@ async function materialiseRule(
     booking_code: booking.bookingCode,
   });
 
-  const counter = await nextDailyCounter("OPS");
-  const taskCode = buildTaskCode(counter);
+  // Not a count of the day's tasks: after one is deleted the next number is taken, and the cleaning would be lost.
+  const taskCode = buildOpsCodeRandom(TASK_CODE_PREFIX);
 
   const [task] = await db
     .insert(operationTasks)

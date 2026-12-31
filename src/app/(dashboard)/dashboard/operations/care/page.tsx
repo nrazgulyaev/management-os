@@ -1,6 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { CommonAreasForm } from "@/components/villa-care/common-areas-form";
+import { NormsForm } from "@/components/villa-care/norms-form";
+import { TeamWeek } from "@/components/villa-care/team-week";
 import { CareRulesForm } from "@/components/villa-care/care-rules-form";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -11,6 +14,9 @@ import { listCommonAreas } from "@/features/villa-care/common-areas";
 import { listCarePlans } from "@/features/villa-care/board";
 import { CARE, CARE_KINDS } from "@/features/villa-care/care-plan";
 import { daysOf } from "@/features/villa-care/rhythm";
+import { listTeamDaysOff } from "@/features/operations/team-week";
+import { DEFAULT_NORMS } from "@/features/operations/workday-pure";
+import { loadWorkNorms } from "@/features/operations/work-norms";
 import { getDb } from "@/lib/db/client";
 import { baliDate } from "@/lib/stay-dates";
 
@@ -23,7 +29,7 @@ export default async function VillaCarePage() {
   const organizationId = await requireOrgId();
   const ctx = await getCurrentUserContext();
   const db = getDb();
-  const [villas, plans, complexes] = await Promise.all([getNext14NightsTimeline(baliDate(), 1), db ? listCarePlans(db, organizationId) : [], db ? listCommonAreas(db, organizationId) : []]);
+  const [villas, plans, complexes, { saved: _saved, ...norms }, staff] = await Promise.all([getNext14NightsTimeline(baliDate(), 1), db ? listCarePlans(db, organizationId) : [], db ? listCommonAreas(db, organizationId) : [], db ? loadWorkNorms(db, organizationId) : { ...DEFAULT_NORMS, saved: false }, listTeamDaysOff(organizationId)]);
   const photos = await getVillaHeroUrls(villas.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
 
   const rules = Object.fromEntries(
@@ -48,7 +54,7 @@ export default async function VillaCarePage() {
       <WorkHead
         crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
         title="Villa care"
-        lead="Say how often. The bookings calendar then finds the days: empty villas first, then the hours between two stays."
+        lead="How often each villa is looked after and how much one person does in a day. The calendar finds the days: empty villas first, then the hours between two stays."
       />
       {villas.length === 0 ? (
         <WorkEmpty
@@ -63,8 +69,16 @@ export default async function VillaCarePage() {
         </WorkEmpty>
       ) : hasPermission(ctx, "maintenance_intelligence.write") ? (
         <>
+        <WorkCard title="The team in the next 7 days">
+          <Suspense fallback={<p className="tw-none">Counting the days of the team…</p>}>
+            <TeamWeek />
+          </Suspense>
+        </WorkCard>
+        <WorkCard title="What one person does in a day" note="For cleaning, pools and gardens alike. When the work does not fit, the guest who arrives comes first and the managers are told ahead.">
+          <NormsForm initial={norms} staff={staff} />
+        </WorkCard>
         {complexes.length > 0 && (
-          <WorkCard title="Common areas" note="The gardener gets a task on the phone at 08:00. A visit nobody started moves to the next day.">
+          <WorkCard title="Common areas" note="The gardener gets a task on the phone for the start of the day, nothing on a day off. A visit nobody started moves to the next day.">
             <CommonAreasForm complexes={complexes.map((c) => ({ id: c.id, name: c.name, everyDays: c.everyDays ?? 1 }))} />
           </WorkCard>
         )}

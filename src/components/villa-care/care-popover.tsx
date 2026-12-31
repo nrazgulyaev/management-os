@@ -11,6 +11,7 @@ import { stayDay } from "@/lib/stay-dates";
 import { CareIcon } from "./care-kind";
 
 const WIDTH = 340;
+const WHY = { guests: "It cannot be done on this day.", full: "It does not fit in the working day.", off: "The person has a day off." };
 const FAILED = "That did not work. Try again.";
 
 /** Runs a care action, then shows the calendar as it now is. */
@@ -104,22 +105,22 @@ export function CarePopover({
               <small>
                 {[
                   v.time,
-                  v.state === "suggested" ? (v.late ? "later than usual, guests are in the way" : "suggested") : v.state === "done" ? "done" : (v.assignee ?? "nobody assigned yet"),
+                  v.state === "suggested" ? (v.late === "full" ? "later than usual, no room sooner" : v.late ? "later than usual, guests are in the way" : "suggested") : v.state === "done" ? "done" : (v.assignee ?? "nobody assigned yet"),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </small>
               {v.clash && (
                 <small className="warn">
-                  {v.clash === "nowhere" ? "It cannot be done on this day, and there is no other day soon." : `It cannot be done on this day. ${stayDay(v.clash.to)} suits.`}
+                  {`${WHY[v.clash.why]} ${v.clash.to === null ? "There is no other day soon." : v.clash.to === date ? "Somebody else has room." : `${stayDay(v.clash.to)} suits.`}`}
                 </small>
               )}
               {v.taskId && (
                 <div className="acts">
                   <Link href={`/dashboard/operations/tasks/${v.taskId}`}>Open task</Link>
-                  {canPlan && v.clash && v.clash !== "nowhere" && (
+                  {canPlan && v.clash?.to && (
                     <button type="button" disabled={busy} onClick={() => act(() => moveCareVisitAction({ taskId: v.taskId! }))}>
-                      Move to {stayDay(v.clash.to)}
+                      {v.clash.to === date ? "Give to them" : `Move to ${stayDay(v.clash.to)}`}
                     </button>
                   )}
                   {canPlan && v.state === "planned" && (

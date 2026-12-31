@@ -18,4 +18,4 @@ export const commonDays = (row: { status: string; frequency: string; intervalDay
   row.status !== "active" ? 0 : row.frequency === "daily" ? 1 : row.frequency === "weekly" ? 7 : (row.intervalDays ?? 1);
 
 /** The hours a task is planned for: it is due when they end. */
-export const commonDue = (date: string) => new Date(Date.parse(`${date}T${COMMON_AREAS.from}:00+08:00`) + COMMON_AREAS.minutes * 60_000);
+export const commonDue = (date: string, from: string = COMMON_AREAS.from) => new Date(Date.parse(`${date}T${from}:00+08:00`) + COMMON_AREAS.minutes * 60_000);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { CareBoard, CareVisit } from "@/features/villa-care/board";
-import { planCareVisitsAction } from "@/features/villa-care/actions";
+import { arrangeCareVisitsAction, planCareVisitsAction } from "@/features/villa-care/actions";
 import { CARE, CARE_KINDS } from "@/features/villa-care/care-plan";
 import { CareIcon } from "./care-kind";
 import { useCareAction } from "./care-popover";
@@ -28,7 +28,9 @@ export function CareBar({
 }) {
   const { act, busy, error } = useCareAction();
   const free = visits.filter((v) => v.state === "suggested");
-  const clashes = visits.filter((v) => v.clash).length;
+  const clashes = visits.filter((v) => v.clash?.why === "guests").length;
+  const crowded = visits.filter((v) => v.clash && v.clash.why !== "guests").length;
+  const movable = visits.some((v) => v.clash?.to);
 
   if (!setUp) {
     return canSetUp ? (
@@ -69,6 +71,12 @@ export function CareBar({
             {clashes} planned {clashes === 1 ? "visit has" : "visits have"} to move: guests are in the way.
           </strong>
         )}
+        {crowded > 0 && (
+          <strong>
+            {" "}
+            {crowded} planned {crowded === 1 ? "visit does" : "visits do"} not fit in the working day.
+          </strong>
+        )}
         {stuck.length > 0 && (
           <strong>
             {" "}
@@ -83,6 +91,11 @@ export function CareBar({
         <Link href={RULES} className="btn btn-secondary btn-sm">
           Care rules
         </Link>
+      )}
+      {movable && (
+        <button type="button" className={`btn btn-sm ${free.length > 0 ? "btn-secondary" : "btn-primary"}`} disabled={busy} onClick={() => act(() => arrangeCareVisitsAction())}>
+          Put in order
+        </button>
       )}
       {free.length > 0 && (
         <button

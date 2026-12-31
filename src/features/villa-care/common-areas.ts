@@ -7,6 +7,8 @@ import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
 import { operationTasks, operationTaskTypes, preventiveSchedules } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { COMMON_AREAS, commonDays, commonDue, commonFrequency } from "./common-areas-pure";
+import { loadDaysOff, loadWorkNorms } from "@/features/operations/work-norms";
+import { isOff } from "@/features/operations/workday-pure";
 import { groundskeepers } from "./keepers";
 
 /**
@@ -91,9 +93,23 @@ export async function commonAreaTask(
   if (!s.taskTypeId || !s.projectId || !organizationId) return null;
   const [type] = await db.select({ key: operationTaskTypes.key }).from(operationTaskTypes).where(eq(operationTaskTypes.id, s.taskTypeId)).limit(1);
   if (type?.key !== COMMON_AREAS.taskTypeKey) return null;
+  const [norms, daysOff, keepers] = await Promise.all([loadWorkNorms(db, organizationId), loadDaysOff(db, organizationId), groundskeepers(db, organizationId)]);
+  const onDuty = keepers.filter((k) => !isOff(daysOff.get(k.id), today));
+  // Everybody who does this rests today: it waits for the next day.
+  if (keepers.length > 0 && onDuty.length === 0) return "moved";
+  const busy = await db
+    .select({ assignedTo: operationTasks.assignedTo, dueAt: operationTasks.dueAt })
+    .from(operationTasks)
+    .where(and(eq(operationTasks.organizationId, organizationId), eq(operationTasks.taskTypeId, s.taskTypeId), eq(operationTasks.scheduledFor, today), inArray(operationTasks.status, ["open", "scheduled", "in_progress"])));
+  // One complex after another, the way between them included.
+  const dueFor = (id: string | null) => {
+    const before = busy.filter((b) => b.assignedTo === id && b.dueAt).map((b) => b.dueAt!.getTime());
+    const first = commonDue(today, norms.opens);
+    return before.length > 0 ? new Date(Math.max(first.getTime(), Math.max(...before) + (norms.driveMinutes + COMMON_AREAS.minutes) * 60_000)) : first;
+  };
   const waiting = await db
     .update(operationTasks)
-    .set({ scheduledFor: today, dueAt: commonDue(today), updatedAt: new Date() })
+    .set({ scheduledFor: today, dueAt: dueFor(onDuty.length === 1 ? onDuty[0]!.id : null), updatedAt: new Date() })
     .where(
       and(
         eq(operationTasks.organizationId, organizationId),
@@ -106,6 +122,6 @@ export async function commonAreaTask(
     )
     .returning({ id: operationTasks.id });
   if (waiting.length > 0) return "moved";
-  const [keeper] = s.assignedTo ? [{ id: s.assignedTo }] : (await groundskeepers(db, organizationId)).sort((a, b) => a.load - b.load);
-  return { assignedTo: keeper?.id ?? null, dueAt: commonDue(today), estimatedMinutes: COMMON_AREAS.minutes };
+  const [keeper] = s.assignedTo && !isOff(daysOff.get(s.assignedTo), today) ? [{ id: s.assignedTo }] : onDuty.sort((a, b) => a.load - b.load);
+  return { assignedTo: keeper?.id ?? null, dueAt: dueFor(keeper?.id ?? null), estimatedMinutes: COMMON_AREAS.minutes };
 }

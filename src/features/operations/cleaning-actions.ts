@@ -14,14 +14,15 @@ import { cleaningNotes, cleaningProgress } from "@/lib/db/schema/cleaning";
 import { operationTasks, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
 import { villas } from "@/lib/db/schema/projects";
 import { later } from "@/lib/later";
-import { baliDate } from "@/lib/stay-dates";
+import { addDaysIso } from "@/features/availability/villa-availability";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import { updateChecklistItemAction, updateOperationTaskStatusAction } from "./actions";
 import { attachCheckoutChecklist } from "./cleaning-checklist";
-import { applyCleaningPlan, loadCleaningPlan, syncBoardAssignee, tellCleaner, tellManagers } from "./cleaning-plan";
+import { applyCleaningPlan, loadCleaningPlan, syncBoardAssignee, tellCleaner, tellManagers, withComingCleanings } from "./cleaning-plan";
 import { makeFollowUps, readNote } from "./cleaning-report";
 import { followUpOfReason } from "./cleaning-report-pure";
-import { cleanerFits, type CleanerFit } from "./cleaning-plan-pure";
+import { cleanerFits, planCleaning, type CleanerFit } from "./cleaning-plan-pure";
 import { buildTaskCode } from "./codes";
 import { nextDailyCounter } from "./services";
 
@@ -135,7 +136,7 @@ export async function orderCleaningAction(input: z.input<typeof orderSchema>): P
   const plan = await loadCleaningPlan(organizationId, d.day);
   const slot = plan.slots.find((s) => s.taskId === taskId);
   const name = plan.cleaners.find((c) => c.id === slot?.cleanerId)?.name;
-  return { ok: true, message: slot && name ? `${name} has the task and starts at ${hhmm(slot.start)}.` : "The task is made. No cleaner is on the team yet, so nobody has it." };
+  return { ok: true, message: slot && name ? `${name} has the task and starts at ${hhmm(slot.start)}.` : plan.roster.length > 0 ? "The task is made. The cleaners' day is full, so nobody has it yet: choose a cleaner or another day." : "The task is made. No cleaner is on the team yet, so nobody has it." };
 }
 
 const hhmm = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(11, 16);
@@ -199,6 +200,43 @@ export async function giveCleaningAction(input: { taskId: string; cleanerId: str
   if (slot) await tellCleaner({ organizationId, taskId: task.id, cleanerId: cleaner.id, villa, day: plan.day, start: slot.start, end: slot.end });
   refresh();
   return { ok: true, message: `${cleaner.name} cleans ${villa}${slot ? `, ${hhmm(slot.start)} to ${hhmm(slot.end)}` : ""}.` };
+}
+
+/** Days ahead to look for room. */
+const LOOK_AHEAD = 5;
+
+/** A cleaning nobody has room for goes to the first day when somebody does, before the next guest. */
+export async function moveCleaningAction(input: { taskId: string }): Promise<CleaningResult> {
+  await mayOrder();
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const organizationId = await requireOrgId();
+  const found = await loadForTask(input.taskId);
+  if (!found) return { ok: false, error: "This task is already finished or its day is over." };
+  const { plan: today, task } = found;
+  if (today.villas.find((v) => v.villaId === task.villaId)?.arriving?.here === false) return { ok: false, error: "A guest arrives in this villa that day, so the cleaning cannot wait." };
+  for (let n = 1; n <= LOOK_AHEAD; n++) {
+    const day = addDaysIso(today.day, n);
+    const plan = await loadCleaningPlan(organizationId, day);
+    const { tasks } = withComingCleanings(plan);
+    const slot = planCleaning(plan.input, [...tasks.filter((t) => t.villaId !== task.villaId), { ...task, cleanerId: null }], plan.roster, plan.clock).find((s) => s.taskId === task.id);
+    if (slot?.cleanerId && !slot.over && !slot.overtime && slot.late === 0) {
+      const [row] = await db
+        .update(operationTasks)
+        .set({ scheduledFor: day, assignedTo: null, status: "open", dueAt: slot.end, updatedAt: new Date() })
+        .where(and(eq(operationTasks.id, task.id), eq(operationTasks.organizationId, organizationId), inArray(operationTasks.status, ["open", "scheduled"])))
+        .returning({ id: operationTasks.id });
+      if (!row) return { ok: false, error: "The cleaning has already started." };
+      const me = await getCurrentAppUser();
+      await recordAuditEvent({ organizationId, actorUserId: me?.id ?? null, action: "operations.task.reschedule", entityType: "operation_task", entityId: task.id, before: { scheduledFor: today.day }, after: { scheduledFor: day, by: "cleaning_plan" } });
+      await applyCleaningPlan(organizationId, day, { actorUserId: me?.id, also: task.id });
+      refresh();
+      return { ok: true, message: `Moved to ${stayDay(day)}, ${plan.roster.find((c) => c.id === slot.cleanerId)?.name ?? "a cleaner"} has room.` };
+    }
+    // The villa has to be ready for this guest: there is no later day.
+    if (plan.villas.find((v) => v.villaId === task.villaId)?.arriving) break;
+  }
+  return { ok: false, error: "Nobody has room before the next guest. Give it to somebody on top of their day, or call extra help." };
 }
 
 async function loadForTask(taskId: string) {

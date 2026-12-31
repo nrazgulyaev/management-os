@@ -26,6 +26,11 @@ export interface AllocCleaner {
   currentLoad: number;
 }
 
+/** What one cleaner does in a day; without it there is no limit. */
+export interface AllocLimit {
+  perDay: number;
+}
+
 export interface AllocTurnover {
   id: string;
   /** ISO timestamp/date used only to order ties; optional. */
@@ -58,6 +63,7 @@ interface Bucket {
 export function allocateTurnovers(
   turnovers: AllocTurnover[],
   cleaners: AllocCleaner[],
+  limit?: AllocLimit,
 ): AllocationResult {
   if (cleaners.length === 0) {
     return {
@@ -79,9 +85,14 @@ export function allocateTurnovers(
   const queue = [...turnovers].sort(byDeadlineThenId);
 
   const assigned: AllocationDecision[] = [];
+  const unassignable: AllocationResult["unassignable"] = [];
   for (const t of queue) {
     // Pick the least-loaded bucket (buckets stays sorted below).
     const pick = buckets[0];
+    if (limit && pick.load >= limit.perDay) {
+      unassignable.push({ turnoverId: t.id, reason: "Every cleaner's day is full." });
+      continue;
+    }
     pick.load += 1;
     assigned.push({
       turnoverId: t.id,
@@ -93,7 +104,7 @@ export function allocateTurnovers(
     buckets.sort(byLoadThenId);
   }
 
-  return { assigned, unassignable: [] };
+  return { assigned, unassignable };
 }
 
 function byLoadThenId(a: Bucket, b: Bucket): number {

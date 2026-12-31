@@ -49,7 +49,7 @@ const pick = { planId: first.planId!, date: first.date };
 const [one, two] = await Promise.all([A.planCareVisitsAction({ visits: [pick] }), A.planCareVisitsAction({ visits: [pick] })]);
 check("two people planning the same visit make one task", [one, two].filter((r) => r.ok).length === 1);
 const [task] = await sql`select id, title, category, source, status, scheduled_for::text as d, due_at, estimated_minutes as m from operation_tasks where organization_id = ${M.orgId}`;
-check("the task has the day, the Bali hour and the length", task.title === "AC service" && task.source === "preventive" && task.d === first.date && +task.due_at === Date.parse(`${first.date}T${first.time}:00+08:00`) && task.m === 90, JSON.stringify(task));
+check("the task has the day, the Bali hour and the length", task.title === "AC service" && task.source === "preventive" && task.d === first.date && +task.due_at === Date.parse(`${first.date}T${first.time}:00+08:00`) + 90 * 60_000 && task.m === 90, JSON.stringify(task));
 check("planning does not close the villa for sale", (await sql`select 1 from villa_calendar_blocks where villa_id = ${v2}`).length === 0);
 b = await board();
 check("the visit is planned and the next one is a month away", of(v2, "ac", "planned").length === 1 && of(v2, "ac")[0].date > day(20));
@@ -64,14 +64,14 @@ const off = Math.round((Date.parse(first.date) - Date.parse(day(0))) / 86_400_00
 await booking(v2, off - 1, off + 2);
 b = await board();
 const clash = of(v2, "ac", "planned")[0].clash;
-check("a new booking over the visit is noticed", !!clash && clash !== "nowhere");
+check("a new booking over the visit is noticed", !!clash?.to);
 loginAs(O);
 check("another company cannot move or cancel it", !(await A.moveCareVisitAction({ taskId: task.id })).ok && !(await A.cancelCareVisitAction({ taskId: task.id })).ok);
 check("another company cannot plan it", !(await A.planCareVisitsAction({ visits: [{ planId: of(v1, "ac")[0].planId!, date: of(v1, "ac")[0].date }] })).ok);
 loginAs(M);
 const moved = await A.moveCareVisitAction({ taskId: task.id });
 b = await board();
-check("it moves to the offered day", moved.ok && clash !== "nowhere" && moved.date === clash!.to && !of(v2, "ac", "planned")[0].clash);
+check("it moves to the offered day", moved.ok && moved.date === clash!.to && !of(v2, "ac", "planned")[0].clash);
 check("a cancelled visit is suggested again", (await A.cancelCareVisitAction({ taskId: task.id })).ok && ((b = await board()), of(v2, "ac")[0].date < day(14)) && of(v2, "ac", "planned").length === 0);
 check("started work cannot be cancelled from the calendar", await (async () => {
   const p = of(v2, "pool", "planned")[0];

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanerFits, nextStep, planCleaning, usualMinutes, type Cleaner, type CleaningTask, type DayClock, type VillaDay } from "@/features/operations/cleaning-plan-pure";
+import { cleanerFits, dayTrouble, nextStep, planCleaning, workedMinutes, usualMinutes, type Cleaner, type CleaningTask, type DayClock, type VillaDay } from "@/features/operations/cleaning-plan-pure";
 
 const at = (hhmm: string) => new Date(`2026-12-25T${hhmm}:00+08:00`);
 const hm = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(11, 16);
@@ -107,4 +107,49 @@ test("an important villa put first moves the rest of the cleaner's day", () => {
 test("the usual time needs three real cleanings", () => {
   assert.equal(usualMinutes([100, 110], 180), 180);
   assert.equal(usualMinutes([100, 112, 95, 3, 900], 180), 100);
+});
+
+const ruled = (now: string, more: Partial<NonNullable<DayClock["rules"]>> = {}): DayClock => ({ now: at(now), opens: at("08:00"), closes: at("16:00"), rules: { minutes: 420, visits: 4, way: () => 10, ...more } });
+
+test("a full day stops there: a villa without a guest waits, one with a guest is cleaned all the same", () => {
+  const villas = [villa("V1", "09:00"), villa("V2", "09:00"), villa("V3", "09:00"), villa("V4", "09:00", "16:00")];
+  const tasks = villas.map((v) => task(v.villaId, 150));
+  const slots = planCleaning(villas, tasks, [wayan], ruled("08:00"));
+  const of = (id: string) => slots.find((s) => s.villaId === id)!;
+  assert.deepEqual([of("V4").cleanerId, hm(of("V4").start), of("V4").late], ["a", "09:00", 0]);
+  assert.deepEqual([of("V1").cleanerId, of("V1").noRoom], ["a", false]);
+  assert.deepEqual([of("V2"), of("V3")].map((s) => [s.cleanerId, s.noRoom]), [[null, true], [null, true]]);
+  assert.equal(nextStep(villas[1], tasks, slots, at("08:00")).kind, "no_room");
+  assert.deepEqual(dayTrouble(villas, slots, ruled("08:00")).waiting.map((w) => w.villaId), ["V2", "V3"]);
+});
+
+test("guests in every villa: nobody is left out, and the day says who is late and who has too much", () => {
+  const villas = ["V1", "V2", "V3"].map((c) => villa(c, "11:00", "14:00"));
+  const tasks = villas.map((v) => task(v.villaId, 120));
+  const slots = planCleaning(villas, tasks, [wayan, ketut], ruled("08:00", { visits: 1 }));
+  assert.ok(slots.every((s) => s.cleanerId));
+  const trouble = dayTrouble(villas, slots, ruled("08:00", { visits: 1 }));
+  assert.equal(trouble.late.length, 1);
+  assert.deepEqual(trouble.over.map((o) => o.why), ["full"]);
+});
+
+test("a day off: nothing new, and work already given is pointed out", () => {
+  const v = villa("V1", "11:00");
+  const resting = { ...wayan, off: true };
+  assert.equal(planCleaning([v], [task("V1")], [resting, ketut], ruled("08:00"))[0].cleanerId, "b");
+  assert.equal(planCleaning([v], [task("V1", 120, { cleanerId: "a" })], [resting, ketut], ruled("08:00"))[0].over, "off");
+  assert.equal(cleanerFits([v], [task("V1")], [resting, ketut], ruled("08:00"), "t-V1").at(-1)!.verdict, "off");
+});
+
+test("a villa whose guest leaves after the next one comes is not the team's fault", () => {
+  const v = villa("V1", "13:30", "14:00");
+  const slots = planCleaning([v], [task("V1")], [wayan], ruled("08:00"));
+  assert.equal(slots[0].late, 90);
+  assert.deepEqual(dayTrouble([v], slots, ruled("08:00")).late, []);
+});
+
+test("a cleaning nobody finished on the phone does not fill the whole day", () => {
+  const at = (iso: string) => new Date(iso).getTime();
+  assert.equal(workedMinutes(at("2026-12-25T02:00:00Z"), at("2026-12-31T05:00:00Z"), 120), 120);
+  assert.equal(workedMinutes(at("2026-12-31T02:00:00Z"), at("2026-12-31T04:30:00Z"), 120), 150);
 });
