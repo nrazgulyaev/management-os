@@ -68,17 +68,17 @@ export async function loadSalesCabinet(
   }>(sql`
     SELECT
       (SELECT COUNT(*)::text FROM leads
-        WHERE lifecycle_status = 'hot'
+        WHERE leads.organization_id = ${orgId} AND lifecycle_status = 'hot'
           ${mgrLeadFilter}) AS hot,
       (SELECT COUNT(*)::text FROM sales_conversation_threads
         WHERE sales_conversation_threads.organization_id = ${orgId} AND ((outcome IS NULL OR outcome IN ('still_active', 'on_hold'))
           ${mgrConvFilter})) AS active_conv,
       (SELECT COUNT(*)::text FROM leads
-        WHERE lifecycle_status = 'reservation'
+        WHERE leads.organization_id = ${orgId} AND lifecycle_status = 'reservation'
           AND lifecycle_status_changed_at >= date_trunc('month', now())
           ${mgrLeadFilter}) AS res_month,
       (SELECT COUNT(*)::text FROM leads
-        WHERE lifecycle_status = 'contract'
+        WHERE leads.organization_id = ${orgId} AND lifecycle_status = 'contract'
           AND lifecycle_status_changed_at >= date_trunc('month', now())
           ${mgrLeadFilter}) AS cont_month,
       (SELECT COUNT(*)::text FROM sales_conversation_threads

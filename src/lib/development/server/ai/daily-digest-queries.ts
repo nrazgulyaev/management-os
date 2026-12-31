@@ -4,6 +4,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { projects as projectsTable } from "@/lib/db/schema/projects";
+import { requireOrgId } from "@/features/auth/require-org";
 
 /**
  * Sprint MD-3.A — Daily-digest output loader for the inline 3-card
@@ -45,14 +46,17 @@ export async function loadDailyDigestOutputs(
 ): Promise<DailyDigestOutput[]> {
   const db = getDb();
   if (!db) return [];
+  const orgId = await requireOrgId();
   const limit = options.limit ?? 3;
 
   const agentKeyFilter = inArray(agentOutputs.agentKey, [
     ...DAILY_DIGEST_AGENT_KEYS,
   ]);
-  const where = options.projectId
-    ? and(eq(agentOutputs.projectId, options.projectId), agentKeyFilter)
-    : agentKeyFilter;
+  const where = and(
+    eq(agentOutputs.organizationId, orgId),
+    agentKeyFilter,
+    options.projectId ? eq(agentOutputs.projectId, options.projectId) : undefined,
+  );
 
   const rows = await db
     .select({

@@ -343,7 +343,7 @@ export interface CashFlowSummary {
  *   - corporate_event-tagged categories (director loans, dividends)
  */
 export async function getCashFlowSummary(
-  projectId: string | null,
+  projectId: string,
   fromDate: string,
   toDate?: string,
 ): Promise<CashFlowSummary> {
@@ -358,9 +358,6 @@ export async function getCashFlowSummary(
     };
   }
 
-  const projectClause = projectId
-    ? sql`AND t.project_id = ${projectId}`
-    : sql``;
   const toClause = toDate ? sql`AND t.transaction_date <= ${toDate}` : sql``;
 
   const [r] = await db.execute(sql`
@@ -373,9 +370,9 @@ export async function getCashFlowSummary(
       count(*) FILTER (WHERE t.direction='outflow')::int AS outflow_count
     FROM dev_transactions t
     LEFT JOIN dev_cost_categories c ON c.id = t.category_id
-    WHERE t.transaction_date >= ${fromDate}
+    WHERE t.project_id = ${projectId}
+      AND t.transaction_date >= ${fromDate}
       ${toClause}
-      ${projectClause}
       AND t.related_drawdown_id IS NULL
       AND (c.category_type IS NULL OR c.category_type <> 'corporate_event')
   `);

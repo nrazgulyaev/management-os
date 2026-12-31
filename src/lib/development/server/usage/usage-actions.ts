@@ -95,7 +95,7 @@ async function gatherDailyUsage(args: {
       sql`SELECT COUNT(*)::int AS c FROM dev_invoices WHERE organization_id = ${orgId} AND created_at BETWEEN ${start} AND ${end}`,
     ),
     safeCount(
-      sql`SELECT COUNT(*)::int AS c FROM documents WHERE created_at BETWEEN ${start} AND ${end}`,
+      sql`SELECT COUNT(*)::int AS c FROM documents WHERE organization_id = ${orgId} AND created_at BETWEEN ${start} AND ${end}`,
     ),
     safeCount(
       sql`SELECT COUNT(*)::int AS c FROM agent_invocation_log WHERE organization_id = ${orgId} AND created_at BETWEEN ${start} AND ${end}`,
@@ -113,7 +113,7 @@ async function gatherDailyUsage(args: {
       sql`SELECT COUNT(*)::int AS c FROM webhook_delivery_log d JOIN webhook_subscriptions s ON s.id = d.webhook_subscription_id WHERE s.organization_id = ${orgId} AND d.status = 'failed' AND d.scheduled_at BETWEEN ${start} AND ${end}`,
     ),
     safeCount(
-      sql`SELECT COUNT(*)::int AS c FROM notification_dispatch_log WHERE created_at BETWEEN ${start} AND ${end}`,
+      sql`SELECT COUNT(*)::int AS c FROM notification_dispatch_log WHERE organization_id = ${orgId} AND created_at BETWEEN ${start} AND ${end}`,
     ),
   ]);
 
