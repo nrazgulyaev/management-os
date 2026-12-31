@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte, inArray, lt, gt, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, lte, inArray, lt, gt, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, rowsOf, type DB } from "@/lib/db/client";
 import {
   expenseAllocations,
@@ -182,9 +182,12 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     .where(
       and(
         eq(ownershipShares.ownerId, input.ownerId),
-        eq(ownershipShares.status, "active"),
         lte(ownershipShares.startsOn, periodEnd),
-        or(isNull(ownershipShares.endsOn), gte(ownershipShares.endsOn, periodStart)),
+        or(
+          and(eq(ownershipShares.status, "active"), or(isNull(ownershipShares.endsOn), gte(ownershipShares.endsOn, periodStart))),
+          // A villa sold since: months its last owner held to the end are still theirs.
+          and(eq(ownershipShares.status, "ended"), isNotNull(ownershipShares.villaId), gte(ownershipShares.endsOn, periodEnd)),
+        ),
         // TENANCY: an unstamped share counts for the company that owns its
         // villa / project, so legacy statements still compute.
         ownedRow(
@@ -1645,7 +1648,10 @@ export async function listStatementTargets(
         JOIN villas v ON v.id = os.villa_id
         JOIN projects p ON p.id = v.project_id
        WHERE p.organization_id = ${organizationId}::uuid
-         AND os.status = 'active'
+         -- the same rule as the shares of one statement above
+         AND os.starts_on < (${periodMonth}::date + interval '1 month')::date
+         AND ((os.status = 'active' AND (os.ends_on IS NULL OR os.ends_on >= ${periodMonth}::date))
+              OR (os.status = 'ended' AND os.ends_on >= (${periodMonth}::date + interval '1 month - 1 day')::date))
          AND (EXISTS (SELECT 1 FROM bookings b
                        WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
                          AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)

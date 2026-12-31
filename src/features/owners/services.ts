@@ -4,6 +4,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { owners, ownershipShares } from "@/lib/db/schema/ownership";
+import { ownerTaxTerms } from "@/lib/db/schema/owner-taxes";
+import { kindOf, type OwnerKind } from "./kinds";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
 import { mockOwners } from "@/lib/mock/owners";
@@ -18,6 +20,7 @@ import { listOwnerStatements } from "@/features/finance/services";
 export interface OwnerListItem {
   id: string;
   type: "individual" | "company" | "family_office";
+  kind: OwnerKind;
   displayName: string;
   legalName: string | null;
   email: string | null;
@@ -64,6 +67,7 @@ function fromMockOwners(): WithSource<OwnerListItem>[] {
     source: "mock",
     id: o.id,
     type: o.id === "owner-takeda" ? "family_office" : o.id === "owner-larsen" ? "company" : "individual",
+    kind: o.id === "owner-takeda" ? "family_office" : o.id === "owner-larsen" ? "company" : "individual",
     displayName: o.displayName,
     legalName: o.displayName,
     email: null,
@@ -84,14 +88,16 @@ export async function listOwners(): Promise<WithSource<OwnerListItem>[]> {
   // another org's — or leftover demo — owners.
   const organizationId = await requireOrgId();
   const rows = await db
-    .select()
+    .select({ r: owners, holding: ownerTaxTerms.holding })
     .from(owners)
+    .leftJoin(ownerTaxTerms, eq(ownerTaxTerms.ownerId, owners.id))
     .where(eq(owners.organizationId, organizationId))
     .orderBy(asc(owners.displayName));
-  return rows.map((r) => ({
+  return rows.map(({ r, holding }) => ({
     source: "db",
     id: r.id,
     type: r.type as OwnerListItem["type"],
+    kind: kindOf(r.type, holding),
     displayName: r.displayName,
     legalName: r.legalName,
     email: r.email,
@@ -120,16 +126,19 @@ export async function getOwnerById(id: string): Promise<WithSource<OwnerDetail> 
   // TENANCY (0173): AND the id with the caller's org so a cross-org owner id
   // reads as not-found instead of leaking the record.
   const organizationId = await requireOrgId();
-  const [r] = await db
-    .select()
+  const [found] = await db
+    .select({ r: owners, holding: ownerTaxTerms.holding })
     .from(owners)
+    .leftJoin(ownerTaxTerms, eq(ownerTaxTerms.ownerId, owners.id))
     .where(and(eq(owners.id, id), eq(owners.organizationId, organizationId)))
     .limit(1);
-  if (!r) return null;
+  if (!found) return null;
+  const { r, holding } = found;
   return {
     source: "db",
     id: r.id,
     type: r.type as OwnerDetail["type"],
+    kind: kindOf(r.type, holding),
     displayName: r.displayName,
     legalName: r.legalName,
     email: r.email,

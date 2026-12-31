@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { owners, ownershipShares } from "@/lib/db/schema/ownership";
@@ -12,7 +12,10 @@ import { recordCrmActivity } from "@/features/crm-activity/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { createOwnerSchema, ownerTypeEnum } from "./schema";
+import { readVillaOwners } from "@/features/shares/villa-owners";
+import { ownerTaxTerms } from "@/lib/db/schema/owner-taxes";
+import { isCompanyKind, OWNER_KIND_IDS, typeOfKind, type OwnerKind } from "./kinds";
+import { createOwnerSchema } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
 import { ownerCommissionRates } from "@/lib/db/schema/owner-commission-rates";
 import { loadOwnerCommission } from "./commission-rates";
@@ -28,6 +31,35 @@ const idSchema = z.string().uuid();
 
 function nullable(v: string | undefined) {
   return v && v !== "" ? v : null;
+}
+
+/**
+ * Keeps the kind of company with the owner's tax scheme. It changes no tax by itself: rates are
+ * set by hand after the adviser confirms them, and a confirmation of another kind no longer holds.
+ */
+async function saveCompanyKind(tx: Pick<NonNullable<ReturnType<typeof getDb>>, "insert" | "update">, organizationId: string, ownerId: string, kind: OwnerKind | undefined, companyName: string, by: string | null) {
+  if (kind === "individual") {
+    await tx
+      .update(ownerTaxTerms)
+      .set({ holding: "personal", companyName: null, confirmedByName: null, confirmedOn: null, updatedBy: by, updatedAt: new Date() })
+      .where(and(eq(ownerTaxTerms.ownerId, ownerId), eq(ownerTaxTerms.organizationId, organizationId), inArray(ownerTaxTerms.holding, ["local_company", "foreign_owned_company", "company_abroad"])));
+  }
+  if (!isCompanyKind(kind)) return;
+  await tx
+    .insert(ownerTaxTerms)
+    .values({ ownerId, organizationId, holding: kind, companyName, updatedBy: by })
+    .onConflictDoUpdate({
+      target: ownerTaxTerms.ownerId,
+      set: {
+        holding: kind,
+        companyName: sql`coalesce(${ownerTaxTerms.companyName}, ${companyName})`,
+        confirmedByName: sql`case when ${ownerTaxTerms.holding} is not distinct from ${kind} then ${ownerTaxTerms.confirmedByName} end`,
+        confirmedOn: sql`case when ${ownerTaxTerms.holding} is not distinct from ${kind} then ${ownerTaxTerms.confirmedOn} end`,
+        updatedBy: by,
+        updatedAt: new Date(),
+      },
+      setWhere: eq(ownerTaxTerms.organizationId, organizationId),
+    });
 }
 
 export async function createOwnerAction(
@@ -60,7 +92,7 @@ export async function createOwnerAction(
     .insert(owners)
     .values({
       organizationId,
-      type: d.type,
+      type: d.kind ? typeOfKind(d.kind) : d.type,
       displayName: d.displayName,
       legalName: nullable(d.legalName),
       email: nullable(d.email),
@@ -70,6 +102,7 @@ export async function createOwnerAction(
       status: d.status,
     })
     .returning({ id: owners.id });
+  await saveCompanyKind(db, organizationId, row.id, d.kind, d.legalName || d.displayName, me?.id ?? null);
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -95,7 +128,7 @@ const onboardOwnerInput = z.object({
   legalName: z.string().max(200).optional().default(""),
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().max(40).optional().default(""),
-  type: ownerTypeEnum.default("individual"),
+  kind: z.enum(OWNER_KIND_IDS).default("individual"),
   villaIds: z.array(z.string().uuid()).max(200).default([]),
 });
 
@@ -158,15 +191,17 @@ export async function onboardOwnerAction(
   const ownerId = await db.transaction(async (tx) => {
     const [owner] = await tx
       .insert(owners)
-      .values({ organizationId, type: d.type, displayName: d.displayName, legalName: nullable(d.legalName), email: nullable(d.email), phone: nullable(d.phone), status: "onboarding" })
+      .values({ organizationId, type: typeOfKind(d.kind), displayName: d.displayName, legalName: nullable(d.legalName), email: nullable(d.email), phone: nullable(d.phone), status: "onboarding" })
       .returning({ id: owners.id });
+    await saveCompanyKind(tx, organizationId, owner.id, d.kind, d.legalName || d.displayName, me?.id ?? null);
     if (validVillas.length > 0) {
+      const held = await readVillaOwners(tx, organizationId, validVillas.map((v) => v.id));
       await tx.insert(ownershipShares).values(
-        validVillas.map((v) => ({ ownerId: owner.id, organizationId, villaId: v.id, projectId: v.projectId, sharePercent: "100", model: "individual", startsOn: todayInAppTimeZone(), status: "active" })),
+        validVillas.map((v) => ({ ownerId: owner.id, organizationId, villaId: v.id, projectId: v.projectId, sharePercent: "100", model: "individual", startsOn: held.get(v.id)?.from ?? todayInAppTimeZone(), status: "active" })),
       );
     }
     await recordAuditEvent(
-      { organizationId, actorUserId: me?.id ?? null, action: "owner.create", entityType: "owner", entityId: owner.id, after: { displayName: d.displayName, email: d.email || null, villaIds } },
+      { organizationId, actorUserId: me?.id ?? null, action: "owner.create", entityType: "owner", entityId: owner.id, after: { displayName: d.displayName, kind: d.kind, email: d.email || null, villaIds } },
       { tx },
     );
     return owner.id;
@@ -215,7 +250,7 @@ export async function updateOwnerAction(
   await db
     .update(owners)
     .set({
-      type: d.type,
+      type: d.kind ? typeOfKind(d.kind) : d.type,
       displayName: d.displayName,
       legalName: nullable(d.legalName),
       email: nullable(d.email),
@@ -225,6 +260,7 @@ export async function updateOwnerAction(
       status: d.status,
     })
     .where(and(eq(owners.id, id.data), eq(owners.organizationId, organizationId)));
+  await saveCompanyKind(db, organizationId, id.data, d.kind, d.legalName || d.displayName, me?.id ?? null);
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,

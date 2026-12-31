@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { Modal, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/modal";
+import { OWNER_KINDS } from "@/features/owners/kinds";
 import { Choice, Problem, Row } from "@/components/finance/finance-form";
 
 /** New owner: who they are and which villas are theirs. The rest is in the agreement. */
 
 export interface OnboardOwnerValues {
-  type: "individual" | "company";
+  kind: keyof typeof OWNER_KINDS;
   displayName: string;
   legalName: string;
   email: string;
@@ -15,7 +16,7 @@ export interface OnboardOwnerValues {
   villaIds: string[];
 }
 
-const INITIAL: OnboardOwnerValues = { type: "individual", displayName: "", legalName: "", email: "", phone: "", villaIds: [] };
+const INITIAL: OnboardOwnerValues = { kind: "individual", displayName: "", legalName: "", email: "", phone: "", villaIds: [] };
 
 export function OnboardOwnerModal({
   open,
@@ -53,11 +54,11 @@ export function OnboardOwnerModal({
       >
         <ModalBody>
           <div className="fin-form">
-            <Choice label="The owner is" name="type" value={v.type} options={{ individual: "A person", company: "A company" }} onChange={(type) => set({ type })} />
+            <Choice label="The owner is" name="kind" value={v.kind} options={OWNER_KINDS} onChange={(kind) => set({ kind })} />
             <Row label="Name" hint="As you call them every day.">
               <input name="displayName" value={v.displayName} maxLength={160} required onChange={(e) => set({ displayName: e.target.value })} />
             </Row>
-            <Row label={v.type === "company" ? "Registered company name" : "Full legal name"} hint="As in the passport or registration. It goes into the agreement.">
+            <Row label={v.kind !== "individual" ? "Registered company name" : "Full legal name"} hint={v.kind === "individual" ? "As in the passport. It goes into the agreement." : v.kind === "foreign_owned_company" ? "As in the registration documents. A PT PMA counts as an Indonesian company." : v.kind === "company_abroad" ? "As in the registration documents of its country. It goes into the agreement." : "As in the registration documents. It goes into the agreement."}>
               <input name="legalName" value={v.legalName} maxLength={200} onChange={(e) => set({ legalName: e.target.value })} />
             </Row>
             <Row label="Email" hint="They will sign in to their cabinet with it. Nothing is sent now.">

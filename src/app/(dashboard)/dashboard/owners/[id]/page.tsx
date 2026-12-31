@@ -30,6 +30,7 @@ import {
   listAssignableUsers,
 } from "@/features/crm-tasks/services";
 import { CrmAnnotationsPanel } from "@/components/crm/crm-annotations-panel";
+import { kindWords } from "@/features/owners/kinds";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -289,7 +290,7 @@ export default async function OwnerDetailPage({
               <h1>{owner.displayName}</h1>
               <p>
                 <StateDot tone={state.tone}>{state.words}</StateDot>
-                <span>{owner.type === "individual" ? "Private person" : humanize(owner.type)}</span>
+                <span>{owner.kind === "individual" ? "Private person" : kindWords(owner.kind)}</span>
                 {owner.legalName && owner.legalName !== owner.displayName && <span>{owner.legalName}</span>}
               </p>
             </div>

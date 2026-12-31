@@ -138,13 +138,60 @@ check("the nights are free again", ok(await ask(va, 25, 28)));
 
 const shares = await import("../../src/features/shares/actions");
 loginAs(A);
-const base = { ownerId: ben.ownerId, sharePercent: "100", startsOn: "2026-01-01", status: "active" };
-const whole = await act(() => shares.createShareAction(null, fd({ ...base, model: "pooled", projectId: pa })));
-check("a share of a whole complex is refused", !ok(whole), text(whole));
+const { listStatementTargets } = await import("../../src/features/finance/statement-generator");
+const { getDb } = await import("../../src/lib/db/client");
 const vc = await villa(pa, "vc");
-await act(() => shares.createShareAction(null, fd({ ...base, villaId: vc })));
-const [saved] = await sql`select model, project_id, share_percent::float as pct from ownership_shares where villa_id = ${vc}`;
-check("a share of a villa is saved", saved?.model === "individual" && saved.project_id === null && saved.pct === 100, JSON.stringify(saved));
-check("the new share brings the villa to the owner's calendar", (await cal.getStayCalendar(ben.ownerId)).villas.some((v) => v.id === vc));
+const own = async (id: string) => sql`select o.display_name as name, s.share_percent::float as pct, s.starts_on::text as from, s.ends_on::text as to, s.status, s.model, s.project_id from ownership_shares s join owners o on o.id = s.owner_id where s.villa_id = ${id} order by s.created_at`;
+const set = (o: Record<string, string>) => act(() => shares.createShareAction(null, fd({ villaId: vc, ...o })));
+const month = (n: number) => { const d = new Date(`${day(0).slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+const book = (m: string, k: string) => sql`insert into bookings (organization_id, booking_code, villa_id, check_in, check_out, nights, gross_amount, status) values (${A.orgId}, ${k + tag}, ${vc}, ${m + "-10"}, ${m + "-12"}, 2, 1000, 'confirmed')`;
+await book(month(-3), "c1"); await book(month(-1), "c2"); await book(month(0), "c3");
+const [cy] = await sql`insert into owners (organization_id, type, display_name, status) values (${A.orgId}, 'individual', ${"Cy" + tag}, 'active') returning id, display_name as name`;
+
+const whole = await act(() => shares.createShareAction(null, fd({ ownerId: ben.ownerId, model: "pooled", projectId: pa })));
+check("a share of a whole complex is refused", !ok(whole), text(whole));
+await set({ ownerId: ben.ownerId });
+let rows = await own(vc);
+check("owner and villa are enough: whole villa, from its first booking", rows.length === 1 && rows[0].pct === 100 && rows[0].from === month(-3) + "-01" && rows[0].to === null && rows[0].model === "individual" && !rows[0].project_id, JSON.stringify(rows));
+check("the villa is in the owner's calendar", (await cal.getStayCalendar(ben.ownerId)).villas.some((v) => v.id === vc));
+check("the same owner twice is refused", !ok(await set({ ownerId: ben.ownerId })));
+const silent = await set({ ownerId: cy.id });
+check("a taken villa asks what changed", !ok(silent), text(silent));
+await set({ ownerId: cy.id, change: "together", sharePercent: "40" });
+rows = await own(vc);
+check("together: the first owner keeps the rest, from the same day", rows[0].pct === 60 && rows[1].pct === 40 && rows[1].from === rows[0].from, JSON.stringify(rows));
+
+await sql`delete from ownership_shares where villa_id = ${vc} and owner_id = ${cy.id}`;
+await sql`update ownership_shares set share_percent = 100 where villa_id = ${vc}`;
+check("a handover month that is not offered is refused", !ok(await set({ ownerId: cy.id, change: "sold", month: month(1) })));
+await set({ ownerId: cy.id, change: "sold", month: month(0) });
+rows = await own(vc);
+check("sold: months do not overlap", rows[0].status === "ended" && rows[0].to! < rows[1].from && rows[1].from === month(0) + "-01" && rows[1].pct === 100, JSON.stringify(rows));
+const who = async (m: string) => (await listStatementTargets(getDb()!, A.orgId, m + "-01")).filter((t) => t.villa_id === vc).map((t) => (t.owner_id === cy.id ? "cy" : "ben")).join();
+check("each month has a statement for one owner only", (await who(month(-1))) === "ben" && (await who(month(0))) === "cy", `${await who(month(-1))} ${await who(month(0))}`);
+check("a sold villa leaves the last owner's calendar", !(await cal.getStayCalendar(ben.ownerId)).villas.some((v) => v.id === vc));
+
+const vd = await villa(pa, "vd");
+await set({ villaId: vd, ownerId: ben.ownerId });
+await set({ villaId: vd, ownerId: cy.id, change: "mistake" });
+rows = await own(vd);
+check("a mistake gives every month to the right owner", rows[0].status === "ended" && rows[0].to === null && rows[1].from === rows[0].from && rows[1].pct === 100, JSON.stringify(rows));
+
+const { onboardOwnerAction, updateOwnerAction } = await import("../../src/features/owners/actions");
+const { getOwnerById } = await import("../../src/features/owners/services");
+const mira = (await act(() => onboardOwnerAction({ displayName: "Mira", legalName: "PT Mira Kita", email: `mira-${tag}@example.test`, kind: "foreign_owned_company" }))) as { result?: { ownerId?: string } };
+const miraId = mira.result!.ownerId!;
+const scheme = async () => (await sql`select o.type, t.holding, t.company_name as company, t.confirmed_by_name as by, (select count(*)::int from owner_tax_rules r where r.owner_id = o.id) as rules from owners o left join owner_tax_terms t on t.owner_id = o.id where o.id = ${miraId}`)[0]!;
+check("a new PT PMA is a company, kept in the owner's scheme, with no tax set", JSON.stringify(await scheme()) === JSON.stringify({ type: "company", holding: "foreign_owned_company", company: "PT Mira Kita", by: null, rules: 0 }), JSON.stringify(await scheme()));
+await sql`update owner_tax_terms set confirmed_by_name = 'Adviser', confirmed_on = '2026-12-01' where owner_id = ${miraId}`;
+const edit = (kind: string) => act(() => updateOwnerAction(null, fd({ id: miraId, displayName: "Mira", legalName: "PT Mira Kita", status: "active", kind })));
+await edit("foreign_owned_company");
+check("saving the same kind keeps the adviser's confirmation", (await scheme()).by === "Adviser");
+await edit("company_abroad");
+check("another kind needs a new confirmation", (await scheme()).holding === "company_abroad" && (await scheme()).by === null, JSON.stringify(await scheme()));
+await edit("individual");
+check("a person again", (await getOwnerById(miraId))?.kind === "individual" && (await scheme()).type === "individual" && (await scheme()).holding === "personal", JSON.stringify(await scheme()));
+loginAs(B);
+check("another company cannot change the owner", !ok(await edit("local_company")) && (await scheme()).holding === "personal");
 
 await done();
