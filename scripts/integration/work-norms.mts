@@ -10,6 +10,7 @@ const cleaning = await import("../../src/features/operations/cleaning-actions");
 const { loadTeamWeek, warnAboutTeam } = await import("../../src/features/operations/team-week");
 const { DEFAULT_NORMS } = await import("../../src/features/operations/workday-pure");
 const { addDaysIso, baliDate } = await import("../../src/features/availability/villa-availability");
+const { groupBy } = await import("../../src/lib/group-by");
 
 await sql`insert into roles (key, name, description, is_system) values ('groundskeeper', 'Gardener', '', true) on conflict (key) do nothing`;
 await sql`insert into asset_types (type_key, display_name, asset_category, is_rentable) values ('villa', 'Villa', 'hospitality', true) on conflict do nothing`;
@@ -120,7 +121,7 @@ check("no two at the same hour, none on the day off", new Set(pools.map((x) => +
 b = await board();
 check("nothing is left to move", !b.visits.some((v) => v.clash));
 const sugg = b.visits.filter((v) => v.state === "suggested");
-const same = Map.groupBy(b.visits.filter((v) => v.date > today), (v) => v.date);
+const same = groupBy(b.visits.filter((v) => v.date > today), (v) => v.date);
 check("suggestions keep to the norm and the day off", sugg.length > 30 && [...same].every(([day, list]) => weekday(day) !== off && list.filter((v) => v.kind === "pool").length <= 4 && list.filter((v) => v.kind === "garden").length <= 3));
 const all = await care.planCareVisitsAction({ visits: sugg.filter((v) => v.date < d(14)).map((v) => ({ planId: v.planId!, date: v.date })) });
 b = await board();

@@ -4,6 +4,7 @@ import type { OccupiedRange } from "@/features/availability/villa-availability";
 import { DEFAULT_NORMS, workMinutes } from "@/features/operations/workday-pure";
 import { dayPart, makeCrew, nextUncovered, settleVisits, suggestCare, takeCommonArea, visitOn, weeklyWork, type CareKind, type CarePlan, type CareVilla, type PlannedVisit } from "@/features/villa-care/care-plan";
 import { daysOf, frequencyOf, RHYTHMS } from "@/features/villa-care/rhythm";
+import { groupBy } from "@/lib/group-by";
 
 const stay = (from: string, to: string, reason: OccupiedRange["reason"] = "guest_booking"): OccupiedRange => ({ from, to, reason, source: "booking", sourceId: from });
 const villa = (...ranges: OccupiedRange[]): CareVilla => ({ ranges, checkoutTime: "11:00", checkinTime: "14:00" });
@@ -93,7 +94,7 @@ test("new visits for eight villas never pile up on one day, and one person's hou
   for (let d = 26; d <= 31; d++) takeCommonArea(crew, `2026-12-${d}`, 90, "c");
   const plans = ids.flatMap((id) => [plan("pool", { id: `p${id}`, villaId: id }), plan("garden", { id: `g${id}`, villaId: id, minutes: 60 })]);
   const { suggestions } = suggestCare({ plans, villas: new Map(ids.map((id) => [id, villa()])), tasks: [], from: "2026-12-26", to: "2027-01-20", crew });
-  const byDay = Map.groupBy(suggestions, (s) => s.date);
+  const byDay = groupBy(suggestions, (s) => s.date);
   assert.ok(byDay.size > 15);
   for (const [day, list] of byDay) {
     assert.notEqual(new Date(day).getUTCDay(), 0, `${day} is the day off`);
