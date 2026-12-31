@@ -33,7 +33,10 @@ test("rate plan forms take major units; server converts ×100", () => {
 
 test("shares cannot exceed 100% on create or update", () => {
   const src = read("src/features/shares/actions.ts");
-  assert.equal((src.match(/overlappingActiveTotal\(/g) ?? []).length, 3);
+  assert.equal((src.match(/overlappingActiveTotal\(/g) ?? []).length, 2);
+  // A new owner is weighed against the others inside the transaction that locks the villa.
+  assert.match(src, /held \+ percent > 100\.0001/);
+  assert.match(src, /for update of v/);
   assert.match(src, /total \+ Number\(d\.sharePercent\) > 100\.0001/);
   assert.match(src, /eq\(ownershipShares\.organizationId, organizationId\)/);
 });

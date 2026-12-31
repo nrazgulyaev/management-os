@@ -195,3 +195,5 @@
 
 .pool-note { margin: 0; padding: 14px 18px; border-radius: 16px; background: var(--t-canvas); font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
 .pool-note a { font-weight: 500; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; }
+.several { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; color: var(--t-ink); cursor: pointer; }
+.several input { flex: none; width: 20px; height: 20px; accent-color: var(--t-accent); }
