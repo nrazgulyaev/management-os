@@ -165,7 +165,7 @@ export default async function ChannelsPage() {
               <li key={v.villaId}>
                 <div className="who">
                   <Link href={`/dashboard/channels/connect/${v.villaId}`}>{v.name}</Link>
-                  <small>{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one type` : v.project}</small>
+                  <small>{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one pool` : v.project}</small>
                 </div>
                 <div className="ch-chips">
                   {v.channels.length === 0 && <span className="case-none">No platform added yet</span>}

@@ -40,10 +40,12 @@ test("filters: complex, bedrooms, status, free on dates and name", () => {
 test("pieces join: a stay across two pieces is there once, each night comes from its piece", () => {
   const s = stay("x", "A1", "2027-01-02", "2027-01-04");
   const part = (from: string, to: string, price: number[]): BoardData =>
-    ({ from, to, today: from, villas, stays: [s], reasons: ["base"], nights: { A1: { price, minStay: price.map(() => 2), flags: price.map(() => 0), why: price.map(() => 0) } } }) as BoardData;
+    ({ from, to, today: from, villas, stays: [s], pools: [{ id: "p", name: "Pool", villaIds: ["A1"], nights: price.map((x) => ({ of: 2, free: x > 20 ? ["A1"] : [] })) }], reasons: ["base"], nights: { A1: { price, minStay: price.map(() => 2), flags: price.map(() => 0), why: price.map(() => 0) } } }) as BoardData;
   const store = new BoardStore([part("2027-01-03", "2027-01-05", [30, 40]), part("2027-01-01", "2027-01-03", [10, 20])]);
   assert.equal(store.stays.length, 1);
   assert.deepEqual(["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"].map((d) => store.night("A1", d)?.price), [10, 20, 30, 40, undefined]);
+  assert.deepEqual(store.pools, [{ id: "p", name: "Pool", villaIds: ["A1"] }]);
+  assert.deepEqual(["2027-01-02", "2027-01-03", "2027-01-05"].map((d) => store.poolNight("p", d)?.free.length), [0, 1, undefined]);
   const by = staysByVilla(store.stays);
   assert.equal(stayOn(by.get("A1"), "2027-01-03")?.id, "x");
   assert.equal(stayOn(by.get("A1"), "2027-01-04"), undefined, "the night of check-out is free");

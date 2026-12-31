@@ -33,7 +33,7 @@ export async function getAvailableVillaTypesAction(
 }
 
 const schema = z.object({
-  assetTypeId: z.string().uuid("Pick a villa type"),
+  assetTypeId: z.string().uuid("Choose a pool"),
   checkIn: z.string().date(),
   checkOut: z.string().date(),
   guestName: z.string().max(160).optional().or(z.literal("")),
@@ -72,7 +72,7 @@ export async function createBookingByTypeAction(
   const types = await listAvailableVillaTypes(d.checkIn, d.checkOut);
   const t = types.find((x) => x.assetTypeId === d.assetTypeId);
   if (!t || (t.freeVillaIds.length === 0 && !t.fitsAfterMoves)) {
-    const msg = "No free villa of that type for those dates — pick another type or dates.";
+    const msg = "No villa there is free for the whole stay. Choose other dates or another pool.";
     return { ok: false, error: msg, fieldErrors: { assetTypeId: [msg] } };
   }
 
@@ -123,7 +123,7 @@ export async function createBookingByTypeAction(
       .returning({ id: bookings.id });
       return { id: row.id, ...placed };
     });
-    if (!saved) return { ok: false, error: "The last free villa was just taken. Choose other dates or another type." };
+    if (!saved) return { ok: false, error: "The last free villa was just taken. Choose other dates or another pool." };
     ({ id, villaId, movedBookingIds: moved } = saved);
   } catch (err) {
     const msg = dbErrorText(err);

@@ -7,7 +7,7 @@ import { canManageEntity } from "@/features/auth/permissions";
 import { archiveSalesType, createSalesType, editSalesType, type Actor } from "./manage";
 
 type Result = { ok: true } | { ok: false; error: string };
-const DENIED: Result = { ok: false, error: "You don't have permission to change villa types." };
+const DENIED: Result = { ok: false, error: "You don't have permission to change how pools are sold." };
 const bad = (e: z.ZodError): Result => ({ ok: false, error: e.issues[0]?.message ?? "Check the form." });
 
 async function actor(): Promise<Actor | null> {
@@ -17,7 +17,7 @@ async function actor(): Promise<Actor | null> {
 }
 
 const fields = {
-  name: z.string().trim().min(2, "Name the type the way a guest would understand it.").max(80),
+  name: z.string().trim().min(2, "Name the pool the way a guest would understand it.").max(80),
   villaIds: z.array(z.string().uuid()).max(100),
   leadVillaId: z.string().uuid("Choose the main villa."),
   settleDays: z.coerce.number({ invalid_type_error: "Enter the days as a number." }).int("Enter whole days.").min(0, "Enter 0 or more days.").max(60, "Enter 60 days or fewer."),
@@ -54,7 +54,7 @@ export async function editSalesTypeAction(input: { id: string; name: string; vil
 export async function archiveSalesTypeAction(id: string): Promise<Result> {
   const me = await actor();
   if (!me) return DENIED;
-  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "The type was not found." };
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "The pool was not found." };
   const r = await archiveSalesType(me, id);
   refresh();
   return r;

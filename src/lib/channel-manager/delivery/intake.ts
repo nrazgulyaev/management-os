@@ -207,7 +207,7 @@ async function applyOne(
         key: result.channelReservationId!,
         title: result.link.salesTypeId ? "A booking found no free villa of its type" : "Two bookings for the same nights",
         detail: result.link.salesTypeId
-          ? "No villa of the type is free for the whole stay, not even after moving other bookings. One villa less is offered on these nights. Decide which booking stays."
+          ? "No villa of the pool is free for the whole stay, not even after moving other bookings. One villa less is offered on these nights. Decide which booking stays."
           : "A channel booking overlaps with your calendar. Its nights are closed on the other platforms. Decide which one stays.",
       });
     }

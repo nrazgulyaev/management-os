@@ -54,8 +54,8 @@ async function refusal(db: DbExecutor, organizationId: string, b: BookingRow, to
   const lock = moveLock(b.status, platform, b.salesTypeId);
   if (lock) return lock;
   if (platform) {
-    if (to.checkIn !== b.checkIn || to.checkOut !== b.checkOut) return `The dates of a ${platform} booking are changed in ${platform}, and the calendar follows. Here you can choose another villa of the same type.`;
-    if (to.villaId !== b.villaId && !(await inType(db, organizationId, b, to))) return `The guest booked a type of villa on ${platform}. Choose another villa of the same type.`;
+    if (to.checkIn !== b.checkIn || to.checkOut !== b.checkOut) return `The dates of a ${platform} booking are changed in ${platform}, and the calendar follows. Here you can choose another villa of the same pool.`;
+    if (to.villaId !== b.villaId && !(await inType(db, organizationId, b, to))) return `The guest booked any villa of the pool on ${platform}. Choose another villa of the same pool.`;
   }
   if (to.checkIn >= to.checkOut) return "Check-out must be after check-in.";
   if (nightsBetween(to.checkIn, to.checkOut) > 365) return "A stay can be at most a year.";

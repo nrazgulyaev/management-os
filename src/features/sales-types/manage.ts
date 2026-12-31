@@ -43,12 +43,12 @@ async function checkVillas(actor: Actor, input: TypeInput, typeId: string | null
   }
   const picked = all.filter((v) => villaIds.includes(v.id));
   if (picked.length !== villaIds.length) return "One of the villas was not found.";
-  if (picked.length < 2) return "A type needs at least two villas.";
-  if (new Set(picked.map((v) => v.projectId)).size > 1) return "All villas of a type must be in the same complex.";
-  if (!villaIds.includes(input.leadVillaId)) return "Choose a main villa that is in the type.";
+  if (picked.length < 2) return "A pool needs at least two villas.";
+  if (new Set(picked.map((v) => v.projectId)).size > 1) return "All villas of a pool must be in the same complex.";
+  if (!villaIds.includes(input.leadVillaId)) return "Choose a main villa that is in the pool.";
   const others = (await activeSalesTypes(db, actor.organizationId)).filter((t) => t.id !== typeId);
   const taken = (await typeMembers(db, others)).find((m) => villaIds.includes(m.villaId));
-  if (taken) return `${taken.name} is already sold as ${others.find((t) => t.id === taken.salesTypeId)!.name}. A villa can be in one type only.`;
+  if (taken) return `${taken.name} is already sold as ${others.find((t) => t.id === taken.salesTypeId)!.name}. A villa can be sold in one pool only.`;
   return { projectId: picked[0]!.projectId, villaIds };
 }
 
@@ -79,7 +79,7 @@ export async function createSalesType(actor: Actor, input: TypeInput): Promise<R
 export async function editSalesType(actor: Actor, id: string, input: Omit<TypeInput, "poolId">): Promise<Result> {
   const db = requireDb();
   const type = await getSalesType(db, actor.organizationId, id);
-  if (!type || type.archivedAt) return no("The type was not found.");
+  if (!type || type.archivedAt) return no("The pool was not found.");
   const found = await checkVillas(actor, { ...input, poolId: type.villaPoolId }, id);
   if (typeof found === "string") return no(found);
   await db.transaction(async (tx) => {
@@ -110,7 +110,7 @@ export async function editSalesType(actor: Actor, id: string, input: Omit<TypeIn
 export async function archiveSalesType(actor: Actor, id: string): Promise<Result> {
   const db = requireDb();
   const type = await getSalesType(db, actor.organizationId, id);
-  if (!type || type.archivedAt) return no("The type was not found.");
+  if (!type || type.archivedAt) return no("The pool was not found.");
   const done = await db.transaction(async (tx) => {
     // The same row going live locks, so a type never ends in the middle of it.
     const [link] = await tx.select({ mode: channelVillaLinks.mode }).from(channelVillaLinks).where(eq(channelVillaLinks.salesTypeId, id)).for("update");
@@ -127,7 +127,7 @@ export async function archiveSalesType(actor: Actor, id: string): Promise<Result
     await tx.update(villaSalesTypes).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(villaSalesTypes.id, id));
     return true;
   });
-  if (!done) return no("Platforms sell this type now. Disconnect them first, or they would keep selling nights nobody counts.");
+  if (!done) return no("Platforms sell this pool now. Disconnect them first, or they would keep selling nights nobody counts.");
   await recordAuditEvent({ organizationId: actor.organizationId, actorUserId: actor.userId, action: "villa_sales_type.archive", entityType: "villa_sales_type", entityId: id, before: { name: type.name } });
   return { ok: true };
 }

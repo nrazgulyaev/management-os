@@ -57,17 +57,17 @@ export function NewByTypeForm({ channels }: { channels: { id: string; label: str
         ) : types === null ? (
           <p className="case-none">Looking for free villas…</p>
         ) : free.length === 0 ? (
-          <p className="case-none">{types.length === 0 ? "No villa has a type yet. Set it on the villa page." : "Nothing is free on these dates. Try other dates."}</p>
+          <p className="case-none">{types.length === 0 ? "No villa is in a pool or has a kind yet. Set it on the villa page." : "Nothing is free on these dates. Try other dates."}</p>
         ) : (
           <fieldset className="pick-one">
-            <legend>Kind of villa</legend>
+            <legend>Pool or kind of villa</legend>
             {free.map((t) => (
               <label key={t.assetTypeId}>
                 <input type="radio" name="_type" checked={chosen === t.assetTypeId} onChange={() => setChosen(t.assetTypeId)} />
                 <span>
                   <b>{t.typeName}</b>
                   <small>
-                    {t.fitsAfterMoves ? "Fits after moving another booking to a villa of the same type" : `${t.freeVillaIds.length} of ${t.totalVillas} free`}
+                    {t.fitsAfterMoves ? "Fits after moving another booking to another villa of the pool" : `${t.freeVillaIds.length} of ${t.totalVillas} free`}
                   </small>
                 </span>
               </label>

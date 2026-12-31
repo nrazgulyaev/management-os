@@ -138,7 +138,7 @@ export default async function BookingsPage({
               Calendar
             </Link>
             <Link href="/dashboard/bookings/new-by-type" className="btn btn-secondary">
-              Book by type
+              Book a free villa
             </Link>
           </>
         }

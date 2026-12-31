@@ -66,7 +66,7 @@ function ConflictCard({ c, canWrite, canCancel }: { c: ChannelConflict; canWrite
           ) : (
             c.isType ? (
             <p className="text-[13px] text-ink-2">
-              No villa of this type is free for all these nights, even after moving bookings that may change villa. <Link href="/dashboard/bookings/calendar" className="underline">Open the calendar</Link> and free one.
+              No villa of this pool is free for all these nights, even after moving bookings that may change villa. <Link href="/dashboard/bookings/calendar" className="underline">Open the calendar</Link> and free one.
             </p>
             ) : (
             <p className="text-[13px] text-ink-2">
@@ -102,7 +102,7 @@ function ConflictCard({ c, canWrite, canCancel }: { c: ChannelConflict; canWrite
               body={
                 c.against
                   ? `${c.against.code} (${c.against.guest}, ${nights(c.against.checkIn, c.against.checkOut)}) is cancelled here, and ${c.guest} is put in the calendar. ${c.against.guest} is not told and gets no refund from this button: do both yourself.${c.against.platform ? ` It was booked on ${c.against.platform}: cancel it in your ${c.against.platform} account too.` : ""}`
-                  : `${c.guest} is put in the calendar if ${c.isType ? "a villa of the type is" : "the nights are"} free by now. ${c.isType ? "Free one first." : "Remove the block, hold or owner stay first."}`
+                  : `${c.guest} is put in the calendar if ${c.isType ? "a villa of the pool is" : "the nights are"} free by now. ${c.isType ? "Free one first." : "Remove the block, hold or owner stay first."}`
               }
               confirmLabel={c.against ? "Cancel ours, take this one" : "Take it"}
               destructive

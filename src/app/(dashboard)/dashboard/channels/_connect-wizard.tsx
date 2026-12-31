@@ -285,7 +285,7 @@ export function ConnectVillaWizardButton({
                           onClick={() => setVillaId(v.id)}
                         >
                           <span className="cw-channel-name">{v.unitCode}</span>
-                          <span className="cw-channel-auth mono">{v.projectName}{v.size !== undefined && `, ${v.size} villas as one type`}</span>
+                          <span className="cw-channel-auth mono">{v.projectName}{v.size !== undefined && `, ${v.size} villas as one pool`}</span>
                           {done && <span className="cw-channel-tag mono">already live</span>}
                         </button>
                       );

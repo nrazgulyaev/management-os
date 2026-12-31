@@ -1,6 +1,7 @@
 /** Shapes of the working calendar, shared by the server and the browser. Pure. */
 
 import type { ReadyDot } from "@/features/readiness/lifecycle";
+import type { PoolNights } from "@/features/sales-types/pool-count";
 
 export const FLAG = {
   /** Closed for sale by hand. */
@@ -73,6 +74,8 @@ export interface BoardData {
   nights: Record<string, BoardNights>;
   reasons: string[];
   stays: BoardStay[];
+  /** Pools sold as one listing: how many of their villas are free each night. */
+  pools: PoolNights[];
 }
 
 export const MAX_BOARD_DAYS = 120;

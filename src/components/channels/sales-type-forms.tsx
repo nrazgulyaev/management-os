@@ -51,7 +51,7 @@ function Fields({ v, set, choices, picks, busy }: { v: Values; set: (part: Parti
           </div>
         </fieldset>
       )}
-      <Row label="Main villa" hint="Its prices, text and photos are used for the whole type.">
+      <Row label="Main villa" hint="Its prices, text and photos are used for the whole pool.">
         <select value={v.leadVillaId} onChange={(e) => set({ leadVillaId: e.target.value })} required>
           <option value="" disabled>
             Choose a villa
@@ -63,7 +63,7 @@ function Fields({ v, set, choices, picks, busy }: { v: Values; set: (part: Parti
           ))}
         </select>
       </Row>
-      <Row label="Villa is final, days before arrival" hint="Until then the system may give the guest another villa of the type to fit one more booking. The guest sees the villa from that day.">
+      <Row label="Villa is final, days before arrival" hint="Until then the system may give the guest another villa of the pool to fit one more booking. The guest sees the villa from that day.">
         <input value={v.settleDays} inputMode="numeric" onChange={(e) => set({ settleDays: e.target.value })} required />
       </Row>
     </>
@@ -97,9 +97,9 @@ export function CreateTypeButton({
       label={label}
       className={className}
       size="lg"
-      title="Sell villas as one type"
+      title="Sell a pool as one listing"
       description="Platforms will show one listing and how many villas are free. Bookings you already have stay in their villas."
-      submit="Create type"
+      submit="Put on sale"
       initial={{ ...from(first), settleDays: "3" } as Values}
       save={(v) => createSalesTypeAction({ name: v.name, poolId: v.source.startsWith("list:") ? null : v.source, villaIds: v.villaIds, leadVillaId: v.leadVillaId, settleDays: v.settleDays })}
     >
@@ -107,16 +107,16 @@ export function CreateTypeButton({
         const pool = pools.find((p) => p.id === v.source);
         return (
           <>
-            <Row label="Which villas">
+            <Row label="Pool">
               <select value={v.source} onChange={(e) => set(from(e.target.value))}>
                 {pools.map((p) => (
                   <option key={p.id} value={p.id}>
-                    Rental pool: {p.name}, {p.projectName}
+                    {p.name}, {p.projectName}
                   </option>
                 ))}
                 {projects.map(([id, name]) => (
                   <option key={id} value={`list:${id}`}>
-                    Chosen by hand, {name}
+                    Other villas of {name}
                   </option>
                 ))}
               </select>
@@ -139,7 +139,7 @@ export function EditTypeButton({ id, fromPool, start, choices, busy }: { id: str
       className="btn btn-secondary"
       size="lg"
       title={start.name}
-      description={fromPool ? "The villas come from the rental pool. Change them there." : "A villa you take out keeps the bookings it has."}
+      description={fromPool ? "Villas are added and taken out in Finance, Rental pools." : "A villa you take out keeps the bookings it has."}
       submit="Save"
       initial={{ ...start, source: "", settleDays: String(start.settleDays) } as Values}
       save={(v) => editSalesTypeAction({ id, name: v.name, villaIds: v.villaIds, leadVillaId: v.leadVillaId, settleDays: v.settleDays })}
@@ -157,5 +157,5 @@ export function EditTypeButton({ id, fromPool, start, choices, busy }: { id: str
 }
 
 export function EndTypeButton({ id, name }: { id: string; name: string }) {
-  return <ActButton label="Stop using this type" className="btn btn-ghost" sure={`Stop selling ${name} as one type? Bookings stay in the villas they have.`} act={() => archiveSalesTypeAction(id)} />;
+  return <ActButton label="Stop selling as one listing" className="btn btn-ghost" sure={`Stop selling ${name} as one listing? Bookings stay in the villas they have.`} act={() => archiveSalesTypeAction(id)} />;
 }
