@@ -108,7 +108,7 @@ const MGMT_TIERS: PricingTier[] = [
     limits: { villas: 25, users: 10, aiCalls: 500 },
     features: [
       "Everything in Starter",
-      "All 9 AI agents",
+      "All AI assistants",
       "Owner stays + equivalence groups",
       "Dynamic pricing engine",
       "API + webhooks",
@@ -227,8 +227,8 @@ const BUNDLE_TIERS: PricingTier[] = [
     features: [
       "Everything in Management Starter",
       "Everything in Development Starter",
-      "Single sign-on across both workspaces",
-      "Cross-product reporting",
+      "Both systems under one plan",
+      "Villa handover between the systems",
       "Email support, 48h",
     ],
   },
@@ -241,8 +241,8 @@ const BUNDLE_TIERS: PricingTier[] = [
     features: [
       "Everything in Management Pro",
       "Everything in Development Pro",
-      "Single sign-on + shared org dashboards",
-      "Cross-product audit trail",
+      "Both systems under one plan",
+      "Villa handover between the systems",
       "Priority support, 12h",
     ],
     highlight: true,
@@ -304,7 +304,7 @@ export const PRICING_PLANS: PlanColumn[] = [
   {
     key: "bundle",
     name: "Bundle",
-    tagline: "Both products. One workspace.",
+    tagline: "Both systems. One plan.",
     toneClass: "bg-gradient-coral-soft",
     tiers: BUNDLE_TIERS,
   },

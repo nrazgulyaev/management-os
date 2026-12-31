@@ -22,7 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     OS_ROUTES.pricing,
     OS_ROUTES.demo,
     OS_ROUTES.security,
-    OS_ROUTES.customers,
     OS_ROUTES.contact,
     OS_ROUTES.privacy,
     OS_ROUTES.terms,

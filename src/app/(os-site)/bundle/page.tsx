@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import {
-  ConstructionMock,
-  MgmtDashboardMock,
-  OwnerPortalMock,
-  PaymentScheduleMock,
-  SalesCabinetMock,
-} from "@/components/os-site/mock-screens";
-import { HandoverMock } from "@/components/os-site/pages/dev-mocks";
+import { Shot } from "@/components/os-site/shot";
 import {
   CtaPair,
   Eyebrow,
@@ -55,19 +48,19 @@ export default function BundlePage() {
         <div className="osx-wrap">
           <div className="flex flex-col items-start gap-7 max-w-[1100px]">
             <Eyebrow>Management OS + Development OS</Eyebrow>
-            <TwoTone as="h1" muted="Build it, sell it, run it" strong="without switching systems." />
+            <TwoTone as="h1" muted="Build it, sell it, run it" strong="and type nothing twice." />
             <p className="osx-lead m-0">
               Develop a villa in Development OS, then hand it over to Management OS when it opens.
-              One team, one login, one price.
+              One plan and one price for both.
             </p>
             <CtaPair product="both" signIn />
           </div>
           <Stage photo="pool" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[430px] osx-float">
-              <SalesCabinetMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[600px] lg:w-[700px] osx-float">
+              <Shot name="win-dev" sizes="(min-width: 768px) 700px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 top-16 w-[520px] osx-float-slow">
-              <MgmtDashboardMock compact />
+            <div className="hidden md:block absolute right-10 bottom-10 w-[440px] lg:w-[540px] osx-float-slow">
+              <Shot name="win-mgmt" sizes="540px" priority />
             </div>
           </Stage>
         </div>
@@ -79,16 +72,16 @@ export default function BundlePage() {
           <SectionHead
             eyebrow="The full lifecycle"
             muted="Three steps,"
-            strong="one system."
+            strong="one company."
           />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <TintCard tint="lemon" num={1} title="Build" visual={<ConstructionMock />}>
+            <TintCard tint="lemon" num={1} title="Build" visual={<Shot name="d-next" ratio={1.4} />}>
               Budget, BOQ, purchase orders and site reports, with investors watching the costs.
             </TintCard>
-            <TintCard tint="sky" num={2} title="Sell" visual={<PaymentScheduleMock />}>
+            <TintCard tint="sky" num={2} title="Sell" visual={<Shot name="d-sales" ratio={1.4} />}>
               Reservations, contracts and payment plans, with buyers in their own portal.
             </TintCard>
-            <TintCard tint="olive" num={3} title="Run" visual={<OwnerPortalMock />}>
+            <TintCard tint="olive" num={3} title="Run" visual={<Shot name="m-arrivals" ratio={1.4} />}>
               Bookings, housekeeping, owner statements and payouts for the finished villas.
             </TintCard>
           </div>
@@ -108,7 +101,7 @@ export default function BundlePage() {
               "Accept or decline on the receiving side",
               "Within one company or between two companies on Arconique OS",
             ]}
-            screen={<ScreenPanel tint="olive" minHeight={440}><HandoverMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="olive" minHeight={440}><Shot name="d-handover" /></ScreenPanel>}
           />
         </div>
       </section>
@@ -162,8 +155,8 @@ export default function BundlePage() {
           <SectionHead eyebrow="Why the bundle" muted="Beyond the discount," strong="the work stays connected." />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {[
-              ["Single sign-on", "One login for both workspaces, with roles for each side."],
-              ["Cross-product reporting", "See construction and operations in the same dashboard."],
+              ["Two systems, one plan", "Site teams and villa teams each work in their own system, with their own sign-in. You pay for both together."],
+              ["All portals included", "Owners, investors, buyers, guests and staff get their part from the first day."],
               ["Handover without re-typing", "Villa details and owners move across in one step."],
             ].map(([t, b]) => (
               <div key={t} className="osx-card p-6">

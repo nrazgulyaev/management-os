@@ -102,7 +102,6 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
   {
     title: "Company",
     links: [
-      { href: OS_ROUTES.customers, label: "Customers" },
       { href: OS_ROUTES.security, label: "Security" },
       { href: OS_ROUTES.demo, label: "Book a demo" },
       { href: OS_ROUTES.contact, label: "Contact" },
