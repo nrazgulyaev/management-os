@@ -1,25 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import {
-  ActivityFeedMock,
-  AiAnswerMock,
-  MgmtDashboardMock,
-  NightsGridMock,
-  OwnerPortalMock,
-} from "@/components/os-site/mock-screens";
-import {
-  BookingListMock,
-  ChannelsMock,
-  GuestJourneyMock,
-  MaintenanceMock,
-  PayrollMock,
-  PricingRulesMock,
-  RolesMock,
-  SetupStepsMock,
-  StatementMock,
-  TurnoverBoardMock,
-} from "@/components/os-site/pages/mgmt-mocks";
+import { Shot } from "@/components/os-site/shot";
 import {
   ComingSoon,
   CompareTable,
@@ -35,7 +17,6 @@ import {
   TintCard,
   TwoTone,
   Yes,
-  Window,
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
@@ -61,11 +42,11 @@ export default function ManagementOsPage() {
             <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="courtyard" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[560px] osx-float">
-              <MgmtDashboardMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[600px] lg:w-[700px] osx-float">
+              <Shot name="win-mgmt" sizes="(min-width: 768px) 700px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 bottom-10 w-[380px] osx-float-slow">
-              <Window title="Next 14 nights · 5 villas"><div className="p-4"><NightsGridMock /></div></Window>
+            <div className="hidden md:block absolute right-10 bottom-10 w-[420px] lg:w-[500px] osx-float-slow">
+              <Shot name="m-nights" sizes="500px" priority />
             </div>
           </Stage>
         </div>
@@ -101,13 +82,13 @@ export default function ManagementOsPage() {
       <section className="osx-section" style={{ background: "#fff" }}>
         <div className="osx-wrap grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
-            <TwoTone muted="Today across your villas," strong="in one feed." />
+            <TwoTone muted="Today across your villas," strong="on one screen." />
             <p className="osx-lead m-0">
-              Arrivals, finished turnovers, new tickets, statements and payouts. Your team and your
-              owners stop asking “what is the status?”.
+              Booking revenue, arrivals, turnovers, open repairs and owner requests. Your team stops
+              asking “what is the status?”.
             </p>
           </div>
-          <ActivityFeedMock />
+          <Shot name="m-day" />
         </div>
       </section>
 
@@ -129,7 +110,7 @@ export default function ManagementOsPage() {
               "Pricing rules, seasons, minimum stays and long-stay discounts",
               "Direct bookings from your own booking page",
             ]}
-            screen={<ScreenPanel tint="sky"><div className="flex flex-col gap-4"><BookingListMock /><PricingRulesMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="sky"><div className="flex flex-col gap-4"><Shot name="m-calendar" ratio={1.25} /><Shot name="m-nextnights" /></div></ScreenPanel>}
           />
 
           <FeatureRow
@@ -144,7 +125,7 @@ export default function ManagementOsPage() {
             }
             badge={<ComingSoon label="Two-way sync coming soon" />}
             bullets={["Private calendar link per villa, revocable at any time", "Direct bookings and manual blocks included, guest data left out"]}
-            screen={<ScreenPanel tint="lemon" minHeight={340}><ChannelsMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon" minHeight={340}><Shot name="m-channels" ratio={1.15} /></ScreenPanel>}
           />
 
           <FeatureRow
@@ -156,7 +137,7 @@ export default function ManagementOsPage() {
               "Checklists with photos and an inspection step",
               "Unassigned turnovers are flagged before the guest arrives",
             ]}
-            screen={<ScreenPanel tint="olive"><TurnoverBoardMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="olive"><Shot name="m-turnover" /></ScreenPanel>}
           />
 
           <FeatureRow
@@ -165,7 +146,7 @@ export default function ManagementOsPage() {
             title="Tickets, contractors and stock."
             body="Staff report issues from the Field app with photos. Managers assign contractors, track purchases and keep an eye on linen and supplies."
             bullets={["Maintenance tickets with priority and status", "Procurement and inventory per villa", "Contractors and recurring tasks"]}
-            screen={<ScreenPanel tint="sand"><MaintenanceMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sand"><Shot name="m-ticket" /></ScreenPanel>}
           />
 
           <FeatureRow
@@ -173,7 +154,7 @@ export default function ManagementOsPage() {
             title="A guest journey your team does not have to chase."
             body="Guests get a link with online check-in, the house guide, services and an AI concierge. Your team sees every request in one place."
             bullets={["Check-in form before arrival", "House guide, Wi-Fi and house rules", "Service requests and an AI concierge"]}
-            screen={<ScreenPanel tint="sky"><GuestJourneyMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky"><Shot name="m-journey" ratio={1.1} /></ScreenPanel>}
           />
           <p className="m-0 -mt-16">
             <Link href={OS_ROUTES.guestApp} className="osx-link">See the guest app and direct booking</Link>
@@ -185,7 +166,7 @@ export default function ManagementOsPage() {
             title="Statements owners can read."
             body="Monthly statements are generated from bookings, fees and costs. Owners review them in their portal, request stays and see payouts."
             bullets={["Owner shares and management fee settings", "Statements as PDF, with approval and payout tracking", "A portal for each owner, no spreadsheets by email"]}
-            screen={<ScreenPanel tint="lemon"><StatementMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon"><Shot name="m-statement" /></ScreenPanel>}
           />
 
           <FeatureRow
@@ -198,7 +179,7 @@ export default function ManagementOsPage() {
               </>
             }
             bullets={["Payments recorded manually or by bank transfer", "Payroll for Indonesia", "Payouts to owners from approved statements"]}
-            screen={<ScreenPanel tint="sky"><PayrollMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky"><Shot name="m-people" ratio={1.1} /></ScreenPanel>}
           />
 
           <FeatureRow
@@ -207,7 +188,7 @@ export default function ManagementOsPage() {
             title="A login for every role."
             body="Villa managers, booking managers, housekeepers, security and concierges each see only what they need."
             bullets={["Villa manager, booking manager, housekeeper, security, concierge", "Two-factor sign-in for office staff", "Invite people by email in a few clicks"]}
-            screen={<ScreenPanel tint="sand"><RolesMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sand"><Shot name="m-team" /></ScreenPanel>}
           />
         </div>
       </section>
@@ -225,7 +206,7 @@ export default function ManagementOsPage() {
               </p>
               <Link href={OS_ROUTES.ownerPortal} className="osx-btn osx-btn-dark self-start">Explore the owner portal →</Link>
             </div>
-            <div className="max-w-[460px] w-full justify-self-center"><OwnerPortalMock /></div>
+            <div className="max-w-[460px] w-full justify-self-center"><Shot name="o-photo" /></div>
           </div>
         </div>
       </section>
@@ -243,7 +224,7 @@ export default function ManagementOsPage() {
             <Link href={OS_ROUTES.ai} className="osx-link self-start">How AI works in Arconique OS</Link>
           </div>
           <Stage photo="pool" minHeight={420}>
-            <div className="absolute inset-x-5 bottom-5 md:left-auto md:right-8 md:bottom-8 md:w-[420px] osx-float"><AiAnswerMock /></div>
+            <div className="absolute inset-x-5 bottom-5 md:left-auto md:right-8 md:bottom-8 md:w-[420px] osx-float"><Shot name="m-request" /></div>
           </Stage>
         </div>
       </section>
@@ -256,7 +237,7 @@ export default function ManagementOsPage() {
             <ol className="m-0 p-0 list-none flex flex-col gap-4">
               {[
                 ["Company", "Name, currency and time zone."],
-                ["Villas", "Add your properties or import them."],
+                ["Villas", "Add your properties, one form per villa."],
                 ["Team", "Invite managers and staff."],
                 ["Roles", "Choose what each person sees."],
               ].map(([t, b], i) => (
@@ -270,7 +251,7 @@ export default function ManagementOsPage() {
               ))}
             </ol>
           </div>
-          <ScreenPanel tint="sky"><SetupStepsMock /></ScreenPanel>
+          <ScreenPanel tint="sky"><Shot name="m-setup" /></ScreenPanel>
         </div>
       </section>
 

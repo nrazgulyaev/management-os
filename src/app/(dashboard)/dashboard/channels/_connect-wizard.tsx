@@ -16,6 +16,8 @@ export interface WizardVilla {
   unitCode: string;
   projectName: string;
   projectId: string;
+  /** A type of identical villas, and how many it has. Only for a direct connection. */
+  size?: number;
 }
 export interface DirectWizard {
   platforms: ConnectOptions["platforms"];
@@ -111,6 +113,7 @@ export function ConnectVillaWizardButton({
   function pickChannel(c: WizardChannel) {
     setPlatformKey(null);
     setChannelId(c.id);
+    if (villa?.size !== undefined) setVillaId(null);
     setFeedType(defaultFeedType(c.key));
   }
 
@@ -270,7 +273,7 @@ export function ConnectVillaWizardButton({
                   <p className="cw-help">No active villas to connect.</p>
                 ) : (
                   <div className="cw-channels">
-                    {villas.map((v) => {
+                    {villas.filter((v) => platform || v.size === undefined).map((v) => {
                       const done = !!platform && !!direct?.live.includes(`${v.id}:${platform.channel}`);
                       return (
                         <button
@@ -282,7 +285,7 @@ export function ConnectVillaWizardButton({
                           onClick={() => setVillaId(v.id)}
                         >
                           <span className="cw-channel-name">{v.unitCode}</span>
-                          <span className="cw-channel-auth mono">{v.projectName}</span>
+                          <span className="cw-channel-auth mono">{v.projectName}{v.size !== undefined && `, ${v.size} villas as one type`}</span>
                           {done && <span className="cw-channel-tag mono">already live</span>}
                         </button>
                       );

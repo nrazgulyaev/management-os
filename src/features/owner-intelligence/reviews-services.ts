@@ -135,6 +135,7 @@ export interface AdminReviewView extends OwnerReviewView {
   bookingId: string | null;
   createdAt: string;
   platformHidden: boolean;
+  salesTypeId: string | null;
   transportAccountId: string | null;
   externalReviewId: string | null;
   scores: Array<{ category: string; score: number }>;
@@ -191,6 +192,7 @@ export async function listAdminReviews(opts?: {
     bookingId: r.bookingId ?? null,
     createdAt: r.createdAt.toISOString(),
     platformHidden: r.platformHidden,
+    salesTypeId: r.salesTypeId,
     transportAccountId: r.transportAccountId,
     externalReviewId: r.externalReviewId,
     scores: r.scores ?? [],

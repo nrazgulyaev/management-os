@@ -2,6 +2,7 @@ import { expenseTypeName } from "@/features/expenses/expense-types";
 import { monthName } from "@/features/finance/month-pure";
 import { formatMoneyMinor, fractionDigits } from "@/lib/money";
 import { UTILITY, type ItemCharge, type ItemSource, type Serves, type Split, type Utility } from "./kinds";
+import { jobsInWords } from "@/features/finance/salary-line-pure";
 import { daysWithin, dueIn, includedCleanings } from "./norm-pure";
 
 /**
@@ -204,7 +205,7 @@ export function computeBills(input: BillInput): BillResult {
     villas.forEach((v, i) => {
       const rule = byArea ? `${num(v.areaSqm ?? 0)} of ${num(wholeArea)} m²` : `1 of ${villas.length} villas`;
       const days = v.days < daysWithin(month, null, null) ? `, ${v.days} days` : "";
-      put(v.id, { section: "service", category: "service_charge", name: item.name, detail: `${money(mine)} for the complex, ${rule}${days}`, amountMinor: parts[i]! });
+      put(v.id, { section: "service", category: item.source === "staff" ? SALARY : "service_charge", name: item.name, detail: `${money(mine)} for the complex, ${rule}${days}`, amountMinor: parts[i]! });
     });
     items.push({ id: item.id, name: item.name, wholeMinor, chargedMinor: mine, how: `${how}${partly}` });
     return mine;
@@ -370,6 +371,22 @@ export function computeBills(input: BillInput): BillResult {
 }
 const ORDER: Record<Section, number> = { service: 0, utility: 1, extra: 2 };
 
+/** The kind of a line that is somebody's pay. Bills issued before it existed are told apart by the item. */
+export const SALARY = "salary";
+export const SALARIES = "Salaries";
+
+/** The bill as its owner gets it: the jobs, and one amount for all salaries. */
+export function linesForOwner(lines: BillLine[], complexMinor: bigint, currency: string): BillLine[] {
+  const pay = lines.filter((l) => l.category === SALARY);
+  if (pay.length === 0) return lines;
+  const one: BillLine = {
+    section: "service", category: SALARY, name: SALARIES,
+    detail: `${jobsInWords(pay.map((l) => l.name))}. ${formatMoneyMinor(complexMinor, currency)} for the complex, with the company's contributions`,
+    amountMinor: pay.reduce((s, l) => s + l.amountMinor, 0n),
+  };
+  return lines.flatMap((l) => (l === pay[0] ? [one] : l.category === SALARY ? [] : [l]));
+}
+
 /** The bill as lines of the owner's statement: one for the charge, one per kind of the rest. */
 export function statementGroups(lines: { section: string; category: string; name: string; amountMinor: bigint }[]) {
   const groups = new Map<string, { category: string; name: string; amountMinor: bigint }>();
@@ -377,7 +394,7 @@ export function statementGroups(lines: { section: string; category: string; name
     const key = l.section === "service" ? "service" : `${l.section}:${l.category}:${l.name}`;
     const g = groups.get(key);
     if (g) g.amountMinor += l.amountMinor;
-    else groups.set(key, { category: l.category, name: l.section === "service" ? "Service charge" : l.name, amountMinor: l.amountMinor });
+    else groups.set(key, { category: l.section === "service" ? "service_charge" : l.category, name: l.section === "service" ? "Service charge" : l.name, amountMinor: l.amountMinor });
   }
   return [...groups.values()].filter((g) => g.amountMinor !== 0n);
 }

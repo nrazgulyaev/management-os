@@ -37,14 +37,15 @@ interface Target {
   recipient: string | null;
   subject: string | null;
   villaId: string | null;
+  salesTypeId: string | null;
 }
 
 async function targetOf(organizationId: string, threadId: string): Promise<Target | null> {
-  const [r] = rowsOf<{ channel: string | null; recipient: string | null; subject: string | null; villa_id: string | null }>(
+  const [r] = rowsOf<{ channel: string | null; recipient: string | null; subject: string | null; villa_id: string | null; sales_type_id: string | null }>(
     await requireDb().execute(sql`
       select coalesce(case when t.external_thread_id is not null then t.primary_channel end, i.channel, t.primary_channel, t.channels_used[1]) as channel,
              coalesce(t.external_identifiers ->> coalesce(i.channel, t.primary_channel, t.channels_used[1]), i.sender_external_id) as recipient,
-             t.subject, t.villa_id
+             t.subject, t.villa_id, t.sales_type_id
         from conversation_threads t
         left join lateral (
           select m.channel, m.sender_external_id from conversation_messages m
@@ -52,14 +53,14 @@ async function targetOf(organizationId: string, threadId: string): Promise<Targe
            order by coalesce(m.received_at, m.created_at) desc limit 1) i on true
        where t.id = ${threadId} and t.organization_id = ${organizationId}`),
   );
-  return r?.channel ? { channel: r.channel, recipient: r.recipient, subject: r.subject, villaId: r.villa_id } : null;
+  return r?.channel ? { channel: r.channel, recipient: r.recipient, subject: r.subject, villaId: r.villa_id, salesTypeId: r.sales_type_id } : null;
 }
 
 /** Null = a message can leave. Otherwise what stops it, in plain words. */
 export async function whyNotOutgoing(organizationId: string, threadId: string): Promise<string | null> {
   const t = await targetOf(organizationId, threadId);
   if (!t) return "This conversation cannot be answered here.";
-  if (isPlatformChannel(t.channel)) return whyNotSendable(organizationId, t.villaId);
+  if (isPlatformChannel(t.channel)) return whyNotSendable(organizationId, t);
   if (!SENDABLE.includes(t.channel)) return "This conversation cannot be answered here.";
   if (!t.recipient) return "No address is stored for this contact.";
   if (!(await loadOrgMessagingCredentials(organizationId, t.channel as MessagingChannel))) return "This channel is not connected, so the message was not sent.";

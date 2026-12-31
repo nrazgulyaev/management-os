@@ -1,16 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import { FieldPhoneMock } from "@/components/os-site/mock-screens";
-import {
-  OfflineBannerMock,
-  PhoneChecklistMock,
-  PhoneStockMock,
-  PhoneTicketMock,
-  RolesMock,
-  TeamLiveMock,
-  TurnoverBoardMock,
-} from "@/components/os-site/pages/mgmt-mocks";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   CtaPair,
   Eyebrow,
@@ -46,8 +37,8 @@ export default function FieldAppPage() {
             <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="aerial" minHeight={680} className="mt-12" priority>
-            <div className="absolute left-1/2 top-8 -translate-x-1/2 md:left-16 md:translate-x-0 osx-float"><FieldPhoneMock /></div>
-            <div className="hidden md:block absolute right-10 top-12 w-[420px] osx-float-slow"><TurnoverBoardMock /></div>
+            <div className="absolute left-1/2 top-8 -translate-x-1/2 md:left-16 md:translate-x-0 osx-float"><PhoneShot name="p-field" width={290} priority /></div>
+            <div className="hidden md:block absolute right-10 top-16 w-[380px] lg:w-[620px] osx-float-slow"><Shot name="m-turnover" sizes="620px" priority /></div>
           </Stage>
         </div>
       </section>
@@ -56,10 +47,10 @@ export default function FieldAppPage() {
         <div className="osx-wrap">
           <SectionHead eyebrow="What staff see" muted="Four screens," strong="no training needed." />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
-            <TintCard tint="lemon" title="Today's tasks" visual={<div className="flex justify-center overflow-hidden h-[330px]"><div className="scale-[0.62] origin-top"><FieldPhoneMock /></div></div>} />
-            <TintCard tint="sky" title="Checklists" visual={<div className="flex justify-center overflow-hidden h-[330px]"><div className="scale-[0.62] origin-top"><PhoneChecklistMock /></div></div>} />
-            <TintCard tint="sand" title="Issue reports" visual={<div className="flex justify-center overflow-hidden h-[330px]"><div className="scale-[0.62] origin-top"><PhoneTicketMock /></div></div>} />
-            <TintCard tint="olive" title="Stock" visual={<div className="flex justify-center overflow-hidden h-[330px]"><div className="scale-[0.62] origin-top"><PhoneStockMock /></div></div>} />
+            <TintCard tint="lemon" title="Today's tasks" visual={<div className="flex justify-center overflow-hidden h-[380px]"><PhoneShot name="p-field" width={220} /></div>} />
+            <TintCard tint="sky" title="Checklists" visual={<div className="flex justify-center overflow-hidden h-[380px]"><PhoneShot name="p-checklist" width={220} /></div>} />
+            <TintCard tint="sand" title="Issue reports" visual={<div className="flex justify-center overflow-hidden h-[380px]"><PhoneShot name="p-field-report" width={220} /></div>} />
+            <TintCard tint="olive" title="Linen count" visual={<div className="flex justify-center overflow-hidden h-[380px]"><PhoneShot name="p-linen" width={220} /></div>} />
           </div>
         </div>
       </section>
@@ -71,7 +62,7 @@ export default function FieldAppPage() {
             title="A checklist for every checkout."
             body="Each checkout creates a turnover in the window you set. The cleaner ticks items, adds photos and submits for inspection."
             bullets={["Editable turnover window", "Checklist with photos", "Inspection before the guest arrives"]}
-            screen={<ScreenPanel tint="lemon" minHeight={560}><div className="flex justify-center"><PhoneChecklistMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-field-task" /></div></ScreenPanel>}
           />
           <FeatureRow
             flip
@@ -79,14 +70,14 @@ export default function FieldAppPage() {
             title="Report a problem with a photo."
             body="Staff send an issue with a photo and priority. It becomes a maintenance ticket for the villa manager."
             bullets={["Photo and priority in seconds", "Goes straight to the ticket board", "Status updates come back to the staff member"]}
-            screen={<ScreenPanel tint="sand" minHeight={560}><div className="flex justify-center"><PhoneTicketMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="sand" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-field-report" /></div></ScreenPanel>}
           />
           <FeatureRow
             eyebrow="Works with weak signal"
             title="Villas do not always have good coverage."
             body="The Field app is a web app that installs on the home screen. Photos taken without signal wait on the phone and upload when the connection returns."
             bullets={["Installs from the browser, no app store", "Site photos are saved on the phone without signal", "They upload by themselves when the connection returns"]}
-            screen={<ScreenPanel tint="sky"><OfflineBannerMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-field" /></div></ScreenPanel>}
           />
         </div>
       </section>
@@ -95,8 +86,8 @@ export default function FieldAppPage() {
         <div className="osx-wrap">
           <SectionHead eyebrow="Invite and control" muted="Each person gets a login" strong="and a role." />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <ScreenPanel tint="paper"><RolesMock /></ScreenPanel>
-            <ScreenPanel tint="lemon"><TeamLiveMock /></ScreenPanel>
+            <ScreenPanel tint="paper"><Shot name="m-team" /></ScreenPanel>
+            <ScreenPanel tint="lemon"><Shot name="m-turnover" ratio={1.87} /></ScreenPanel>
           </div>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3 mt-5">
             <TintCard tint="paper" num={1} title="Invite">Add a person by email and pick their role.</TintCard>
@@ -113,7 +104,7 @@ export default function FieldAppPage() {
           <Faq
             items={[
               { q: "Is there an app in the app store?", a: "No. It installs from the browser to the home screen and works on iPhone and Android." },
-              { q: "What if there is no signal?", a: "Recent tasks stay on the phone and your updates are sent when you are back online." },
+              { q: "What if there is no signal?", a: "Photos and inspection marks wait on the phone and are sent when you are back online." },
               { q: "Can a housekeeper see finances?", a: "No. Each role sees only what you allow." },
               { q: "Can security staff use it?", a: "Yes. Security is its own role with its own login." },
             ]}

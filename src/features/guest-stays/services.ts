@@ -20,6 +20,9 @@ import {
   presentStubLockToGuest,
 } from "./smart-lock-stub";
 import { hashStayToken } from "./token";
+import { villaSalesTypes } from "@/lib/db/schema/sales-types";
+import { settledOn, villaSettled } from "@/features/sales-types/settled";
+import { baliDate } from "@/lib/stay-dates";
 
 export interface GuestStayTokenRow {
   id: string;
@@ -143,6 +146,8 @@ export interface ResolvedStayBase {
   bookingId: string;
   bookingCode: string;
   villaId: string;
+  /** Set while the villa may still change: the day the guest is told which one it is. `villaName` is then the type's. */
+  villaKnownFrom: string | null;
   villaCode: string | null;
   villaName: string | null;
   projectId: string | null;
@@ -194,6 +199,8 @@ export async function getStayByToken(
       t: guestStayTokens,
       booking: bookings,
       villa: villas,
+      typeName: villaSalesTypes.name,
+      settleDays: villaSalesTypes.settleDays,
       projectName: projectsTable.name,
       guestName: guests.fullName,
       guestEmail: guests.email,
@@ -203,6 +210,7 @@ export async function getStayByToken(
     .leftJoin(villas, eq(villas.id, bookings.villaId))
     .leftJoin(projectsTable, eq(projectsTable.id, villas.projectId))
     .leftJoin(guests, eq(guests.id, bookings.guestId))
+    .leftJoin(villaSalesTypes, eq(villaSalesTypes.id, bookings.salesTypeId))
     .where(eq(guestStayTokens.tokenHash, tokenHash))
     .limit(1);
 
@@ -237,6 +245,7 @@ export async function getStayByToken(
 
   const checkIn = row.booking.checkIn as unknown as string;
   const checkOut = row.booking.checkOut as unknown as string;
+  const settled = villaSettled({ ...row.booking, checkIn }, row.settleDays, baliDate(now));
 
   return {
     ok: true,
@@ -246,8 +255,9 @@ export async function getStayByToken(
       bookingId: row.booking.id,
       bookingCode: row.booking.bookingCode,
       villaId: row.villa.id,
-      villaCode: row.villa.unitCode ?? null,
-      villaName: row.villa.name ?? null,
+      villaKnownFrom: settled ? null : settledOn(checkIn, row.settleDays ?? 0),
+      villaCode: settled ? (row.villa.unitCode ?? null) : null,
+      villaName: settled ? (row.villa.name ?? null) : row.typeName,
       projectId: row.villa.projectId ?? null,
       projectName: row.projectName ?? null,
       checkIn,
@@ -267,6 +277,8 @@ export async function getStayByToken(
 // -----------------------------------------------------------------------------
 // Aggregate stay summary — used by every /stay/[token] subpage.
 // -----------------------------------------------------------------------------
+
+const NO_VILLA = "00000000-0000-0000-0000-000000000000";
 
 export interface GuestStaySummary {
   base: ResolvedStayBase;
@@ -295,26 +307,30 @@ export async function getGuestStaySummaryByToken(
   const resolved = await getStayByToken(token, now);
   if (!resolved.ok) return { ok: false, reason: resolved.reason };
   const stay = resolved.stay;
+  // Before the villa is final only what is true for the whole complex is shown: no Wi-Fi or code of a villa they may not get.
+  const villaId = stay.villaKnownFrom ? NO_VILLA : stay.villaId;
   const [sections, wifi, contacts, places, lock] = await Promise.all([
     listGuideSectionsForGuest({
-      villaId: stay.villaId,
+      villaId,
       projectId: stay.projectId,
     }),
     listWifiForGuest({
-      villaId: stay.villaId,
+      villaId,
       projectId: stay.projectId,
     }),
     listEmergencyContactsForGuest({
-      villaId: stay.villaId,
+      villaId,
       projectId: stay.projectId,
     }),
     listNeighborhoodForGuest({
-      villaId: stay.villaId,
+      villaId,
       projectId: stay.projectId,
     }),
-    createOrGetStubSmartLockCode(stay.bookingId, null).then((row) =>
-      presentStubLockToGuest(row, now),
-    ),
+    stay.villaKnownFrom
+      ? null
+      : createOrGetStubSmartLockCode(stay.bookingId, null).then((row) =>
+          presentStubLockToGuest(row, now),
+        ),
   ]);
   return {
     ok: true,

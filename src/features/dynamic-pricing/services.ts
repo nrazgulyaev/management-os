@@ -597,6 +597,8 @@ export async function loadChannelNights(input: {
   from: string;
   to: string;
   channelKeys: string[];
+  /** For a type of villas: a night closed by hand closes this villa, not the others. */
+  ignoreClosedByHand?: boolean;
 }): Promise<{ currency: string; byChannel: Map<string, ChannelNight[]> } | null> {
   const ruleSet = await getApplicablePricingRuleSet(input.villaId, input.organizationId);
   if (!ruleSet) return null;
@@ -605,12 +607,14 @@ export async function loadChannelNights(input: {
     loadNightSettings([input.villaId], input.from, input.to, input.organizationId),
   ]);
   const today = baliDate();
+  const own = settings.get(input.villaId)!;
+  const nights = input.ignoreClosedByHand ? Object.fromEntries(Object.entries(own).map(([d, n]) => [d, { ...n, closed: false }])) : own;
   return {
     currency: ruleSet.currency,
     byChannel: new Map(
       input.channelKeys.map((channelKey) => [
         channelKey,
-        channelNights({ from: input.from, to: input.to, today, channelKey, bundle, settings: settings.get(input.villaId)! }),
+        channelNights({ from: input.from, to: input.to, today, channelKey, bundle, settings: nights }),
       ]),
     ),
   };

@@ -171,7 +171,7 @@ export async function loadOccupancyFacts(
   for (const r of holdRows) out.get(r.villaId)?.holds.push(r);
   for (const r of blockRows) out.get(r.villaId)?.blocks.push(r);
   for (const r of stayRows) out.get(r.villaId)?.ownerStays.push(r);
-  for (const r of conflictRows) out.get(r.villaId)?.channelConflicts.push(r);
+  for (const r of conflictRows) out.get(r.villaId!)?.channelConflicts.push(r);
   return out;
 }
 

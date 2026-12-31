@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { differenceInCalendarDays } from "date-fns";
 import { requireDb } from "@/lib/db/client";
 import { bookingPayments } from "@/lib/db/schema/booking-detail";
@@ -17,6 +17,7 @@ import { moveLock, platformBookings } from "@/features/calendar/board";
 import type { MovePlan, Outcome } from "@/features/calendar/board-types";
 import { channelNights } from "@/features/dynamic-pricing/quote-pure";
 import { loadVillaPricing } from "@/features/dynamic-pricing/services";
+import { followVilla, getSalesType, typeMembers } from "@/features/sales-types/calendar";
 import { formatMoneyMinor } from "@/lib/money";
 
 /**
@@ -50,8 +51,12 @@ async function readBooking(db: DbExecutor, organizationId: string, bookingId: st
 async function refusal(db: DbExecutor, organizationId: string, b: BookingRow, to: MoveTarget): Promise<string | null> {
   const today = baliDate();
   const platform = (await platformBookings(db, organizationId, [b.id])).get(b.id) ?? null;
-  const lock = moveLock(b.status, platform);
+  const lock = moveLock(b.status, platform, b.salesTypeId);
   if (lock) return lock;
+  if (platform) {
+    if (to.checkIn !== b.checkIn || to.checkOut !== b.checkOut) return `The dates of a ${platform} booking are changed in ${platform}, and the calendar follows. Here you can choose another villa of the same type.`;
+    if (to.villaId !== b.villaId && !(await inType(db, organizationId, b, to))) return `The guest booked a type of villa on ${platform}. Choose another villa of the same type.`;
+  }
   if (to.checkIn >= to.checkOut) return "Check-out must be after check-in.";
   if (nightsBetween(to.checkIn, to.checkOut) > 365) return "A stay can be at most a year.";
   if (b.status === "checked_in") {
@@ -62,6 +67,11 @@ async function refusal(db: DbExecutor, organizationId: string, b: BookingRow, to
   }
   if (to.villaId === b.villaId && to.checkIn === b.checkIn && to.checkOut === b.checkOut) return "Nothing changes: these are the same dates and villa.";
   return null;
+}
+
+async function inType(db: DbExecutor, organizationId: string, b: BookingRow, to: MoveTarget): Promise<boolean> {
+  const type = await getSalesType(db, organizationId, b.salesTypeId!);
+  return type !== null && (await typeMembers(db, [type])).some((m) => m.villaId === to.villaId && m.from <= to.checkIn && to.checkOut <= m.to);
 }
 
 /** Only nights the booking does not hold yet are checked, so a stay can always be shortened. */
@@ -97,6 +107,7 @@ export async function planMove(organizationId: string, bookingId: string, to: Mo
   if (refused) return { ok: false, error: refused };
 
   const warnings: string[] = [];
+  const priceFixed = (await platformBookings(db, organizationId, [b.id])).has(b.id);
   const lo = b.checkIn < to.checkIn ? b.checkIn : to.checkIn;
   const hi = b.checkOut > to.checkOut ? b.checkOut : to.checkOut;
   const [pricing, paid, lines] = await Promise.all([
@@ -121,7 +132,8 @@ export async function planMove(organizationId: string, bookingId: string, to: Mo
   const total = minorOf(b.grossAmount);
   const suggested = oldPrice === null || newPrice === null ? null : Math.max(0, total + newPrice - oldPrice);
 
-  if (suggested === null) warnings.push("The price difference cannot be worked out: a villa has no price rules in the currency of the booking. Set the total yourself.");
+  if (suggested === null && !priceFixed) warnings.push("The price difference cannot be worked out: a villa has no price rules in the currency of the booking. Set the total yourself.");
+  if (b.salesTypeId && to.villaId !== b.villaId) warnings.push("The booking will stay in the villa you chose: the system will no longer change it by itself.");
   const nights = nightsBetween(to.checkIn, to.checkOut);
   const settings = pricing.get(to.villaId)!.settings;
   if (to.checkIn !== b.checkIn || to.villaId !== b.villaId) {
@@ -142,6 +154,7 @@ export async function planMove(organizationId: string, bookingId: string, to: Mo
       from: { villaId: b.villaId, villa: oldVilla.name ?? oldVilla.code, checkIn: b.checkIn, checkOut: b.checkOut, nights: nightsBetween(b.checkIn, b.checkOut) },
       to: { villaId: to.villaId, villa: newVilla.name ?? newVilla.code, checkIn: to.checkIn, checkOut: to.checkOut, nights },
       totalMinor: total,
+      priceFixed,
       priceOldDatesMinor: oldPrice,
       priceNewDatesMinor: newPrice,
       suggestedTotalMinor: suggested,
@@ -181,20 +194,22 @@ export async function moveBooking(input: {
     const refused = (await refusal(tx, organizationId, b, to)) ?? (await conflictOf(tx, b, to));
     if (refused) return { error: refused };
 
-    const gross = input.totalMinor === null ? minorOf(b.grossAmount) : input.totalMinor;
+    const totalMinor = (await platformBookings(tx, organizationId, [b.id])).has(b.id) ? null : input.totalMinor;
+    const gross = totalMinor === null ? minorOf(b.grossAmount) : totalMinor;
     const net = gross + minorOf(b.cleaningFeeAmount) - minorOf(b.channelFeeAmount) - minorOf(b.paymentFeeAmount);
     const after = {
       villaId: to.villaId,
       checkIn: to.checkIn,
       checkOut: to.checkOut,
       nights: nightsBetween(to.checkIn, to.checkOut),
-      ...(input.totalMinor === null ? {} : { grossAmount: (gross / 100).toFixed(2), netExpectedAmount: (net / 100).toFixed(2) }),
+      ...(totalMinor === null ? {} : { grossAmount: (gross / 100).toFixed(2), netExpectedAmount: (net / 100).toFixed(2) }),
     };
     await tx
       .update(bookings)
-      .set({ ...after, updatedAt: new Date() })
+      .set({ ...after, ...(b.salesTypeId && to.villaId !== b.villaId ? { villaPinnedAt: new Date() } : {}), updatedAt: new Date() })
       .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, organizationId)));
     const tasksMoved = await moveTasks(tx, organizationId, b, to);
+    if (to.villaId !== b.villaId) await followVilla(tx, organizationId, bookingId, to.villaId);
     await recordAuditEvent(
       {
         organizationId,
@@ -213,6 +228,18 @@ export async function moveBooking(input: {
   if ("error" in result) return { ok: false, error: result.error! };
   await resyncBookingCalendarBlock(bookingId);
   return { ok: true, tasksMoved: result.tasksMoved };
+}
+
+/** The person takes back their choice of villa: the system may change it again to let other guests in. */
+export async function letSystemChooseVilla(input: { organizationId: string; actorUserId: string | null; bookingId: string }): Promise<Outcome> {
+  const [row] = await requireDb()
+    .update(bookings)
+    .set({ villaPinnedAt: null, updatedAt: new Date() })
+    .where(and(eq(bookings.id, input.bookingId), eq(bookings.organizationId, input.organizationId), isNotNull(bookings.salesTypeId), isNotNull(bookings.villaPinnedAt)))
+    .returning({ id: bookings.id });
+  if (!row) return { ok: false, error: "The system already chooses the villa of this booking, or it was booked for this very villa." };
+  await recordAuditEvent({ organizationId: input.organizationId, actorUserId: input.actorUserId, action: "booking.villa_unpin", entityType: "booking", entityId: row.id });
+  return { ok: true };
 }
 
 /** Cleaning and inspection made for the booking follow it; started or finished ones stay. */

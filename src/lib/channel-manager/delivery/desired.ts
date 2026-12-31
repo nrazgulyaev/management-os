@@ -1,8 +1,10 @@
 import "server-only";
 
+import { requireDb } from "@/lib/db/client";
 import { loadOccupancyFacts, type DbExecutor } from "@/features/availability/occupancy";
-import { villaNights } from "@/features/availability/villa-availability";
+import { addDaysIso, baliDate, villaNights } from "@/features/availability/villa-availability";
 import { loadChannelNights } from "@/features/dynamic-pricing/services";
+import { getSalesType, typeNights, typeVillaIds } from "@/features/sales-types/calendar";
 import { enumerateStayNights, type ChannelNight } from "@/features/dynamic-pricing/quote-pure";
 import { compressNights } from "./ranges";
 import type { AvailabilityRange, NightRange, RateNight, RateRange, SalesChannel } from "./transport";
@@ -13,18 +15,36 @@ import type { AvailabilityRange, NightRange, RateNight, RateRange, SalesChannel 
  * all three always mean the same thing.
  */
 
+/** What is offered under one listing: a villa, or a type of identical villas. A stored link is one. */
+export interface SalesUnit {
+  organizationId: string;
+  villaId: string | null;
+  salesTypeId: string | null;
+}
+
 /** Platforms get this many nights ahead. */
 export const HORIZON_NIGHTS = 500;
 
 /**
- * Free = 1, taken = 0. Dates closed for sale are not here: they belong to a price
+ * A villa: free = 1, taken = 0. A type: how many of its villas can be sold. Dates closed for sale are not here: they belong to a price
  * and are sent as a stop of that channel's price.
  */
 export async function desiredAvailability(
   db: DbExecutor,
-  villaId: string,
+  unit: SalesUnit,
   range: NightRange,
 ): Promise<Array<{ date: string; units: number }>> {
+  if (unit.salesTypeId) {
+    const type = await getSalesType(db, unit.organizationId, unit.salesTypeId);
+    if (!type) throw new Error("Sales type not found");
+    // Which nights are held back depends on the nights around them, so the whole
+    // window is always worked out, whatever part of it was asked for.
+    const today = baliDate();
+    const end = addDaysIso(today, HORIZON_NIGHTS);
+    const nights = await typeNights(db, type, { from: today, to: range.to > end ? range.to : end });
+    return nights.filter((n) => n.date >= range.from && n.date < range.to);
+  }
+  const villaId = unit.villaId!;
   const facts = (await loadOccupancyFacts(db, [villaId], range.from, range.to)).get(villaId);
   // Never call an unknown villa free.
   if (!facts) throw new Error("Villa not found");
@@ -32,6 +52,12 @@ export async function desiredAvailability(
     date: n.date,
     units: n.available ? 1 : 0,
   }));
+}
+
+/** How many villas the type has at all, on whatever dates. */
+export async function typeSize(unit: SalesUnit): Promise<number> {
+  const type = await getSalesType(requireDb(), unit.organizationId, unit.salesTypeId!);
+  return type ? (await typeVillaIds(requireDb(), type)).length : 0;
 }
 
 export function availabilityRanges(nights: Array<{ date: string; units: number }>): AvailabilityRange[] {
@@ -44,14 +70,21 @@ export type DesiredRates =
   | { ok: true; byChannel: Map<SalesChannel, ChannelNight[]> }
   | { ok: false; reason: NoPriceReason; byChannel: Map<SalesChannel, ChannelNight[]> };
 
-/** A night without a price of ours is closed, never sold at whatever is there. */
+/**
+ * A night without a price of ours is closed, never sold at whatever is there. A type
+ * has the prices of its lead villa; nights closed by hand in that villa close only
+ * that villa and are already out of the count.
+ */
 export async function desiredRates(
-  input: { villaId: string; organizationId: string; currency: string; channels: SalesChannel[] },
+  input: { unit: SalesUnit; currency: string; channels: SalesChannel[] },
   range: NightRange,
 ): Promise<DesiredRates> {
+  const { organizationId, salesTypeId } = input.unit;
+  const type = salesTypeId ? await getSalesType(requireDb(), organizationId, salesTypeId) : null;
   const loaded = await loadChannelNights({
-    villaId: input.villaId,
-    organizationId: input.organizationId,
+    villaId: type?.leadVillaId ?? input.unit.villaId!,
+    organizationId,
+    ignoreClosedByHand: type !== null,
     from: range.from,
     to: range.to,
     channelKeys: input.channels,

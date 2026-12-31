@@ -39,6 +39,7 @@ import { billedLines, inCurrency, notInServiceCharge } from "@/features/service-
 import { equalPart, feeBaseMinor, isOwningCost, membersOn, poolOn } from "@/features/villa-pools/pure";
 import { memberships, postPoolExtras } from "@/features/villa-pools/queries";
 import { requireOrgId } from "@/features/auth/require-org";
+import { salariesAsOneLine } from "./salary-line-pure";
 import { resolveOrCreatePeriod } from "./statement-generation";
 import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
 import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
@@ -1363,6 +1364,9 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     managementFeeMinor,
     totalCustomDeductionsMinor,
   });
+
+  // The owner gets the jobs and one amount for all salaries, never the pay of one person.
+  linesToInsert.splice(0, linesToInsert.length, ...salariesAsOneLine(linesToInsert, "amount_minor"));
 
   // SAFETY NET — Σ(signed statement lines) MUST reconcile to the net. Throws
   // loudly before any money row is written if a sign/accumulator ever drifts.

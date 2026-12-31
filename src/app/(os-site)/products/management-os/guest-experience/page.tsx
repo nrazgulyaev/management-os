@@ -1,15 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import { GuestPhoneMock } from "@/components/os-site/mock-screens";
-import {
-  BookingHoldMock,
-  BookingWidgetMock,
-  PhoneCheckInMock,
-  PhoneConciergeMock,
-  PhoneGuideMock,
-  PhoneServicesMock,
-} from "@/components/os-site/pages/mgmt-mocks";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   ComingSoon,
   CtaPair,
@@ -46,8 +38,8 @@ export default function GuestExperiencePage() {
             <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="pool" minHeight={680} className="mt-12" priority>
-            <div className="absolute left-1/2 top-8 -translate-x-1/2 md:left-16 md:translate-x-0 osx-float"><GuestPhoneMock /></div>
-            <div className="hidden md:block absolute right-10 top-12 w-[380px] osx-float-slow"><BookingWidgetMock /></div>
+            <div className="absolute left-1/2 top-8 -translate-x-1/2 md:left-16 md:translate-x-0 osx-float"><PhoneShot name="p-g-home" width={290} priority /></div>
+            <div className="hidden md:block absolute right-10 top-20 w-[360px] lg:w-[640px] osx-float-slow"><Shot name="win-book" sizes="640px" priority /></div>
           </Stage>
         </div>
       </section>
@@ -56,10 +48,10 @@ export default function GuestExperiencePage() {
         <div className="osx-wrap">
           <SectionHead eyebrow="Two parts" muted="One for before the booking," strong="one for the stay." />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <TintCard tint="sky" title="Direct booking" visual={<BookingWidgetMock />}>
+            <TintCard tint="sky" title="Direct booking" visual={<Shot name="win-book" ratio={1.31} />}>
               A booking page for each villa. Guests pick dates, see the price from your pricing rules and send a request.
             </TintCard>
-            <TintCard tint="lemon" title="Guest app" visual={<div className="flex justify-center overflow-hidden h-[420px]"><PhoneGuideMock /></div>}>
+            <TintCard tint="lemon" title="Guest app" visual={<div className="flex justify-center overflow-hidden h-[420px]"><PhoneShot name="p-g-guide" width={300} /></div>}>
               After booking, guests get a private link. No app store, no account.
             </TintCard>
           </div>
@@ -78,7 +70,7 @@ export default function GuestExperiencePage() {
               </>
             }
             bullets={["Price calculated from pricing rules", "Time-limited hold on the dates", "Your team confirms and records payment"]}
-            screen={<ScreenPanel tint="sky"><BookingHoldMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky"><div className="mx-auto max-w-[360px]"><Shot name="g-price" /></div></ScreenPanel>}
           />
           <FeatureRow
             flip
@@ -86,22 +78,22 @@ export default function GuestExperiencePage() {
             title="Guests check in before they land."
             body="A short online form collects guest details and arrival time. Your team sees who is ready."
             bullets={["Online check-in form", "Arrival time and notes", "Door and Wi-Fi details shown at arrival"]}
-            screen={<ScreenPanel tint="lemon" minHeight={560}><div className="flex justify-center"><PhoneCheckInMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-g-checkin" /></div></ScreenPanel>}
           />
           <FeatureRow
             eyebrow="Services & requests"
             title="Extras guests can order in a tap."
             body="Breakfast, transfers, extra cleaning or a chef. Requests land with your concierge as tasks, so nothing gets lost in chat."
             bullets={["Service menu you define", "Requests become tasks for staff", "Emergency contacts always at hand"]}
-            screen={<ScreenPanel tint="sand" minHeight={560}><div className="flex justify-center"><PhoneServicesMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="sand" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-g-services" /></div></ScreenPanel>}
           />
           <FeatureRow
             flip
             eyebrow="AI concierge"
             title="Answers at any hour."
             body="Guests ask about the house, the area or breakfast. The concierge answers from your house guide and passes requests to your team."
-            bullets={["Trained on your house guide", "Hands requests to your staff", "Your team stays in control"]}
-            screen={<ScreenPanel tint="olive" minHeight={560}><div className="flex justify-center"><PhoneConciergeMock /></div></ScreenPanel>}
+            bullets={["Answers from your house guide", "Hands requests to your staff", "Your team stays in control"]}
+            screen={<ScreenPanel tint="olive" minHeight={560}><div className="flex justify-center"><PhoneShot name="p-g-concierge" /></div></ScreenPanel>}
           />
         </div>
       </section>

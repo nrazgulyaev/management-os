@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import { BuyerPhoneMock, PaymentScheduleMock, PhoneFrame } from "@/components/os-site/mock-screens";
-import {
-  BuyerProgressMock,
-  CollectionsMock,
-  DocumentsMock,
-  ProgressReportMock,
-} from "@/components/os-site/pages/dev-mocks";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   ComingSoon,
   CtaPair,
@@ -43,14 +37,11 @@ export default function BuyerPortalPage() {
             <CtaPair product="dev" signIn />
           </div>
           <Stage photo="aerial" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[400px] osx-float">
-              <BuyerProgressMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[600px] lg:w-[760px] osx-float">
+              <Shot name="win-buyer" sizes="(min-width: 768px) 760px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 top-10 osx-float-slow">
-              <BuyerPhoneMock />
-            </div>
-            <div className="hidden md:block absolute left-64 bottom-10 w-[330px] osx-float">
-              <PaymentScheduleMock />
+            <div className="hidden md:block absolute right-10 bottom-10 osx-float-slow">
+              <PhoneShot name="p-buyer" width={260} priority />
             </div>
           </Stage>
         </div>
@@ -60,13 +51,13 @@ export default function BuyerPortalPage() {
         <div className="osx-wrap">
           <SectionHead eyebrow="What a buyer sees" muted="Three things they ask for," strong="always available." />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <TintCard tint="sky" num={1} title="Payment schedule" visual={<PaymentScheduleMock />}>
+            <TintCard tint="sky" num={1} title="Payment schedule" visual={<Shot name="b-list" ratio={1.17} />}>
               Each stage, the amount, the due date and what is already paid.
             </TintCard>
-            <TintCard tint="sand" num={2} title="Construction progress" visual={<ProgressReportMock />}>
+            <TintCard tint="sand" num={2} title="Construction progress" visual={<Shot name="b-report" ratio={1.17} />}>
               Reports with photos, published by your site team.
             </TintCard>
-            <TintCard tint="lemon" num={3} title="Contract and documents" visual={<DocumentsMock title="Your documents" />}>
+            <TintCard tint="lemon" num={3} title="Contract and documents" visual={<Shot name="b-plans" ratio={1.17} />}>
               The contract, receipts and project papers in one library.
             </TintCard>
           </div>
@@ -80,7 +71,7 @@ export default function BuyerPortalPage() {
             title="Bank transfers, recorded and visible."
             body="Buyers pay by bank transfer. Your team records the payment against the schedule and the buyer sees it update. Overdue amounts are tracked on your side, per buyer."
             bullets={["Schedule per contract, for example 30/40/25/5", "Receipts attached to each payment", <span key="op" className="inline-flex items-center gap-2">Pay online by card <ComingSoon /></span>]}
-            screen={<ScreenPanel tint="sky" minHeight={400}><div className="flex flex-col gap-4"><BuyerProgressMock /><CollectionsMock /></div></ScreenPanel>}
+            screen={<ScreenPanel tint="sky" minHeight={400}><div className="flex flex-col gap-4"><Shot name="b-nextpay" /><Shot name="b-list" /></div></ScreenPanel>}
           />
           <FeatureRow
             flip
@@ -90,7 +81,7 @@ export default function BuyerPortalPage() {
             bullets={["Responsive on any device", "Next payment always on top", "Latest site update with a photo"]}
             screen={
               <ScreenPanel tint="lemon" minHeight={520}>
-                <div className="flex justify-center"><BuyerPhoneMock /></div>
+                <div className="flex justify-center"><PhoneShot name="p-buyer-pay" /></div>
               </ScreenPanel>
             }
           />
@@ -101,18 +92,7 @@ export default function BuyerPortalPage() {
             bullets={["Multiple units per buyer", "Identity document submission with review status", <span key="e" className="inline-flex items-center gap-2">Electronic signature <ComingSoon /></span>]}
             screen={
               <ScreenPanel tint="sand" minHeight={380}>
-                <PhoneFrame label="Buyer portal with two units">
-                  <div className="p-4 flex flex-col gap-2.5">
-                    <div className="text-[13px] font-medium">Your units</div>
-                    {[["A7 · 2 bed", "70% paid"], ["A8 · 2 bed", "30% paid"]].map((u) => (
-                      <div key={u[0]} className="rounded-[12px] p-3" style={{ border: "1px solid #EEEBE5" }}>
-                        <div className="text-[12px] font-medium">{u[0]}</div>
-                        <div className="text-[10.5px]" style={{ color: "#6F6B64" }}>{u[1]}</div>
-                      </div>
-                    ))}
-                    <div className="rounded-[12px] p-3 text-[11.5px]" style={{ background: "#FFF4D6", color: "#8A5A00" }}>Identity documents: under review</div>
-                  </div>
-                </PhoneFrame>
+                <div className="flex justify-center"><PhoneShot name="p-buyer" /></div>
               </ScreenPanel>
             }
           />

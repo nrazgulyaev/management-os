@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db/client";
 import { AuthorizationError, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { freeVillaIds } from "@/features/availability/occupancy";
-import { moveBooking, planMove } from "@/features/bookings/move";
+import { letSystemChooseVilla, moveBooking, planMove } from "@/features/bookings/move";
 import { listBoardVillas } from "./board";
 import type { MovePlan, NightsPreview, Outcome } from "./board-types";
 import { applyNights, createBlocks, removeBlock, undoChange, type UndoOffer } from "./changes";
@@ -131,6 +131,18 @@ export async function moveBookingAction(input: unknown): Promise<Outcome<{ tasks
   });
   const done = await run("bookings.write", schema, input, (i, who) =>
     moveBooking({ ...i, organizationId: who.organizationId, actorUserId: who.userId }),
+  );
+  if (done.ok) {
+    refresh();
+    revalidatePath("/dashboard/bookings", "layout");
+  }
+  return done;
+}
+
+/** A person chose the villa of a booking sold as a type; now the system may choose again. */
+export async function letSystemChooseVillaAction(input: unknown): Promise<Outcome> {
+  const done = await run("bookings.write", z.object({ bookingId: uuid }), input, (i, who) =>
+    letSystemChooseVilla({ ...i, organizationId: who.organizationId, actorUserId: who.userId }),
   );
   if (done.ok) {
     refresh();

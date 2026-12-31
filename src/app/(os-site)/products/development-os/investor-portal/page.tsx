@@ -1,16 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import { CostLedgerMock, InvestorPortalMock, ConstructionMock, MiniArea } from "@/components/os-site/mock-screens";
-import {
-  CapitalCallsMock,
-  CoOwnershipMock,
-  CostCategoriesMock,
-  DistributionsMock,
-  DocumentsMock,
-  InvestorRequestsMock,
-  SiteReportMock,
-} from "@/components/os-site/pages/dev-mocks";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   CtaPair,
   Eyebrow,
@@ -21,7 +12,6 @@ import {
   Stage,
   TintCard,
   TwoTone,
-  Window,
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
@@ -47,14 +37,11 @@ export default function InvestorPortalPage() {
             <CtaPair product="dev" signIn />
           </div>
           <Stage photo="hillside" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[420px] osx-float">
-              <InvestorPortalMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[600px] lg:w-[760px] osx-float">
+              <Shot name="win-investor" sizes="(min-width: 768px) 760px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 top-16 w-[400px] osx-float-slow">
-              <CostLedgerMock />
-            </div>
-            <div className="hidden md:block absolute right-40 bottom-10 w-[320px] osx-float">
-              <ConstructionMock />
+            <div className="hidden md:block absolute right-10 bottom-10 osx-float-slow">
+              <PhoneShot name="p-investor" width={260} priority />
             </div>
           </Stage>
         </div>
@@ -70,22 +57,22 @@ export default function InvestorPortalPage() {
             lead="Everything an investor would otherwise ask you for, laid out clearly."
           />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <TintCard tint="sky" num={1} title="Capital and NAV" visual={<Window title="Your position"><div className="p-4" aria-hidden="true"><div className="text-[10.5px]" style={{ color: "#6F6B64" }}>Your NAV share</div><div className="text-[24px] font-medium tracking-[-0.03em] leading-none mt-1">$1.31M</div><MiniArea id="inv-pg-nav" values={[0.8, 0.96, 1.18, 1.31]} h={54} /></div></Window>}>
+            <TintCard tint="sky" num={1} title="Capital and NAV" visual={<Shot name="i-capital" ratio={1.6} />}>
               Committed, drawn and remaining capital, with the current value of the share.
             </TintCard>
-            <TintCard tint="lemon" num={2} title="Every project cost" visual={<CostCategoriesMock title="Project costs · by category" />}>
+            <TintCard tint="lemon" num={2} title="Every project cost" visual={<Shot name="i-cost" ratio={1.6} />}>
               Budget, actual and committed by category, with the payments behind each number.
             </TintCard>
-            <TintCard tint="sand" num={3} title="Construction progress" visual={<SiteReportMock />}>
+            <TintCard tint="sand" num={3} title="Construction progress" visual={<Shot name="i-project" ratio={1.6} />}>
               Phase progress and site photos from the people on site.
             </TintCard>
-            <TintCard tint="paper" num={4} title="Capital calls" visual={<CapitalCallsMock />}>
+            <TintCard tint="paper" num={4} title="Capital calls" visual={<Shot name="i-next" ratio={1.6} />}>
               Each call, how much is due and what the money is for.
             </TintCard>
-            <TintCard tint="sky" num={5} title="Distributions" visual={<DistributionsMock />}>
+            <TintCard tint="sky" num={5} title="Distributions" visual={<Shot name="i-received" ratio={1.6} />}>
               Every payout with its date and the sale it came from.
             </TintCard>
-            <TintCard tint="lemon" num={6} title="Documents and reports" visual={<DocumentsMock />}>
+            <TintCard tint="lemon" num={6} title="Documents and reports" visual={<Shot name="i-report" ratio={1.6} />}>
               Permits, drawings, contracts and the quarterly brief in one library.
             </TintCard>
           </div>
@@ -103,8 +90,8 @@ export default function InvestorPortalPage() {
             screen={
               <ScreenPanel tint="sky" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <CostCategoriesMock />
-                  <CostLedgerMock />
+                  <Shot name="i-cost" />
+                  <Shot name="i-activity" />
                 </div>
               </ScreenPanel>
             }
@@ -115,7 +102,7 @@ export default function InvestorPortalPage() {
             title="Own a share of the units that have not sold."
             body="Unsold units can be co-owned by you and your investors in shares. When a unit sells, proceeds follow the shares, and each investor sees their part in the portal."
             bullets={["Shares per unit, visible to each investor", "Sale proceeds distributed by share", "Wallet balance and distribution history"]}
-            screen={<ScreenPanel tint="sand" minHeight={380}><CoOwnershipMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sand" minHeight={380}><Shot name="i-wallet" /></ScreenPanel>}
           />
         </div>
       </section>
@@ -130,18 +117,7 @@ export default function InvestorPortalPage() {
             bullets={["Email and password sign-in", "Each investor sees only their own commitments", "Questions and document requests come through the portal"]}
             screen={
               <ScreenPanel tint="lemon" minHeight={360}>
-                <Window title="Investor portal · sign in">
-                  <div className="p-6 flex flex-col gap-3" aria-hidden="true">
-                    <div className="text-[16px] font-medium">Welcome back</div>
-                    {["Email", "Password"].map((l) => (
-                      <div key={l}>
-                        <div className="text-[10.5px]" style={{ color: "#6F6B64" }}>{l}</div>
-                        <div className="h-9 rounded-[10px] mt-1" style={{ background: "#F3F1EC" }} />
-                      </div>
-                    ))}
-                    <div className="h-9 rounded-full flex items-center justify-center text-[12px] text-white" style={{ background: "#141414" }}>Sign in</div>
-                  </div>
-                </Window>
+                <Shot name="i-login" />
               </ScreenPanel>
             }
           />
@@ -157,7 +133,7 @@ export default function InvestorPortalPage() {
             title="Control what investors see, and answer in one place."
             body="Manage which investors have access, record commitments and distributions, and handle their requests from Development OS. No second system to keep in sync."
             bullets={["Investors, commitments and capital calls", "Distributions and NAV", "Investor request inbox"]}
-            screen={<ScreenPanel tint="sky" minHeight={360}><InvestorRequestsMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky" minHeight={360}><Shot name="d-investors" /></ScreenPanel>}
           />
         </div>
       </section>

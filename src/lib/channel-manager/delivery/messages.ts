@@ -134,8 +134,8 @@ async function storeThread(
     await lockThread(tx, t.threadId);
     const [thread] = await run<{ id: string }>(sql`
       insert into conversation_threads
-        (organization_id, transport_account_id, external_thread_id, external_booking_id, villa_id, primary_channel, channels_used, external_identifiers, subject, status)
-      values (${org}, ${account.id}, ${t.threadId}, ${t.bookingId}, ${link.villaId}, ${t.channel}, array[${t.channel}::text],
+        (organization_id, transport_account_id, external_thread_id, external_booking_id, villa_id, sales_type_id, primary_channel, channels_used, external_identifiers, subject, status)
+      values (${org}, ${account.id}, ${t.threadId}, ${t.bookingId}, ${link.villaId}, ${link.salesTypeId}, ${t.channel}, array[${t.channel}::text],
               jsonb_build_object(${t.channel}::text, ${t.threadId}::text), ${t.guestName}, 'active')
       on conflict (transport_account_id, external_thread_id) where external_thread_id is not null
       do update set external_booking_id = coalesce(excluded.external_booking_id, conversation_threads.external_booking_id),
@@ -196,15 +196,15 @@ async function storeThread(
 type Tx = Parameters<Parameters<ReturnType<typeof requireDb>["transaction"]>[0]>[0];
 const lockThread = (tx: Tx, externalThreadId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${externalThreadId}, 253))`);
 
-/** A conversation can start before its booking arrives here. */
+/** A conversation can start before its booking arrives here. For a type, the booking also tells which villa it is. */
 async function linkBookings(accountId: string): Promise<void> {
   await requireDb().execute(sql`
-    update conversation_threads t set booking_id = r.internal_booking_id, updated_at = now()
+    update conversation_threads t set booking_id = r.internal_booking_id, villa_id = b.villa_id, sales_type_id = coalesce(b.sales_type_id, t.sales_type_id), updated_at = now()
       from channel_revisions v
       join channel_reservations r on r.id = v.channel_reservation_id
       join bookings b on b.id = r.internal_booking_id
      where t.transport_account_id = ${accountId} and v.account_id = t.transport_account_id and v.external_booking_id = t.external_booking_id
-       and b.organization_id = t.organization_id and b.villa_id = t.villa_id and t.booking_id is distinct from r.internal_booking_id`);
+       and b.organization_id = t.organization_id and (b.villa_id = t.villa_id or t.sales_type_id is not null) and t.booking_id is distinct from r.internal_booking_id`);
 }
 
 async function readReviews(
@@ -236,21 +236,24 @@ async function storeReview(account: ChannelTransportAccount, link: ChannelVillaL
   const rows = rowsOf(
     await requireDb().execute(sql`
       insert into guest_reviews
-        (organization_id, transport_account_id, villa_id, project_id, booking_id, guest_id, source, external_review_id, external_booking_code,
+        (organization_id, transport_account_id, villa_id, sales_type_id, project_id, booking_id, guest_id, source, external_review_id, external_booking_code,
          reviewer_display_name, rating, cleanliness_rating, communication_rating, location_rating, value_rating, scores, text, response_text,
          review_date, received_at, owner_visible, status, sentiment, platform_hidden, reply_status, replied_at)
-      select ${account.organizationId}, ${account.id}, v.id, v.project_id, b.id, b.guest_id, ${r.channel}, ${r.reviewId}, ${r.reservationCode},
+      select ${account.organizationId}, ${account.id}, coalesce(b.villa_id, u.villa_id), u.sales_type_id, u.project_id, b.id, b.guest_id, ${r.channel}, ${r.reviewId}, ${r.reservationCode},
              ${r.guestName}, ${rating}::numeric, ${of("clean", "cleanliness")}::numeric, ${of("communication")}::numeric, ${of("location")}::numeric, ${of("value")}::numeric,
              ${JSON.stringify(r.scores)}::text::jsonb, ${r.text}, ${r.reply}, (${r.receivedAt.toISOString()}::timestamptz at time zone 'Asia/Makassar')::date,
              ${r.receivedAt.toISOString()}::timestamptz, ${!r.hidden}, 'published', ${sentiment}, ${r.hidden},
              ${r.reply === null ? "none" : "sent"}, null
-        from villas v
+        from (select v.id as villa_id, null::uuid as sales_type_id, v.project_id from villas v where v.id = ${link.villaId}
+              union all select null, st.id, st.project_id from villa_sales_types st where st.id = ${link.salesTypeId}) u
         left join lateral (
-          select bk.id, bk.guest_id from channel_reservations cr
-            join channel_connections cc on cc.id = cr.channel_connection_id and cc.villa_id = v.id and cc.channel = ${r.channel}
+          -- Two types of one complex share a listing: the booking says which one it was.
+          select bk.id, bk.guest_id, case when u.sales_type_id is not null then bk.villa_id end as villa_id from channel_reservations cr
+            join channel_connections cc on cc.id = cr.channel_connection_id and cc.channel = ${r.channel}
+             and (cc.villa_id = u.villa_id or (u.sales_type_id is not null and cc.sales_type_id is not null
+                  and cc.transport_account_id = ${account.id} and cc.external_property_id = ${link.externalPropertyId}))
             join bookings bk on bk.id = cr.internal_booking_id and bk.organization_id = ${account.organizationId}
            where cr.organization_id = ${account.organizationId} and cr.external_reservation_id = ${r.reservationCode} limit 1) b on true
-       where v.id = ${link.villaId}
       on conflict (transport_account_id, external_review_id) where transport_account_id is not null and external_review_id is not null
       do update set rating = excluded.rating, cleanliness_rating = excluded.cleanliness_rating, communication_rating = excluded.communication_rating,
                     location_rating = excluded.location_rating, value_rating = excluded.value_rating, scores = excluded.scores, text = excluded.text,
@@ -274,13 +277,14 @@ async function storeReview(account: ChannelTransportAccount, link: ChannelVillaL
 // ---------------------------------------------------------------------------
 
 /** Why nothing can be sent to this villa's guests on platforms right now. Null = it can. */
-export async function whyNotSendable(organizationId: string, villaId: string | null): Promise<string | null> {
-  if (!villaId) return "This conversation belongs to no villa here, so answer on the platform.";
+export async function whyNotSendable(organizationId: string, of: { villaId: string | null; salesTypeId: string | null }): Promise<string | null> {
+  const unitId = of.salesTypeId ?? of.villaId;
+  if (!unitId) return "This conversation belongs to no villa here, so answer on the platform.";
   const [r] = rowsOf<{ mode: string; on: boolean; stopped: boolean; status: string }>(
     await requireDb().execute(sql`
       select l.mode, l.messages_enabled_at is not null as "on", (l.sending_stopped_at is not null or a.sending_stopped_at is not null) as stopped, a.status
         from channel_villa_links l join channel_transport_accounts a on a.id = l.account_id
-       where l.villa_id = ${villaId} and l.organization_id = ${organizationId}`),
+       where l.unit_id = ${unitId} and l.organization_id = ${organizationId}`),
   );
   if (!r) return "The villa is no longer connected to the platforms. Answer on the platform.";
   if (r.mode !== "live") return "The villa is still in observation: nothing is sent from here. Answer on the platform.";
@@ -293,23 +297,24 @@ export async function whyNotSendable(organizationId: string, villaId: string | n
 /** Put a stored message on its way. The caller has it in `pending`. */
 export async function enqueueMessage(tx: Tx, messageId: string): Promise<void> {
   await tx.execute(sql`
-    insert into channel_outbox (organization_id, villa_id, channel, kind, merge_key, reason, message_id)
-    select m.organization_id, t.villa_id, m.channel, 'message', 'message:' || t.id, coalesce(m.origin, 'person'), m.id
+    insert into channel_outbox (organization_id, villa_id, sales_type_id, channel, kind, merge_key, reason, message_id)
+    select m.organization_id, case when t.sales_type_id is null then t.villa_id end, t.sales_type_id, m.channel, 'message', 'message:' || t.id, coalesce(m.origin, 'person'), m.id
       from conversation_messages m join conversation_threads t on t.id = m.thread_id
      where m.id = ${messageId}`);
 }
 
 export async function enqueueReviewReply(tx: Tx, reviewId: string): Promise<void> {
   await tx.execute(sql`
-    insert into channel_outbox (organization_id, villa_id, channel, kind, merge_key, reason, review_id)
-    select organization_id, villa_id, source, 'review_reply', 'review:' || id, 'person', id from guest_reviews where id = ${reviewId}`);
+    insert into channel_outbox (organization_id, villa_id, sales_type_id, channel, kind, merge_key, reason, review_id)
+    select organization_id, case when sales_type_id is null then villa_id end, sales_type_id, source, 'review_reply', 'review:' || id, 'person', id from guest_reviews where id = ${reviewId}`);
 }
 
 interface Job {
   id: string;
   kind: "message" | "review_reply";
   organization_id: string;
-  villa_id: string;
+  villa_id: string | null;
+  sales_type_id: string | null;
   channel: string;
   attempts: number;
   account_id: string;
@@ -331,7 +336,7 @@ export async function dispatchReplies(opts: { until: number; transportFor?: Tran
         update channel_outbox set lease_until = now() + make_interval(secs => ${LEASE_SECONDS}), attempts = attempts + 1
          where id in (
            select o.id from channel_outbox o
-             join channel_villa_links l on l.villa_id = o.villa_id and l.mode = 'live' and l.sending_stopped_at is null
+             join channel_villa_links l on l.unit_id = o.unit_id and l.mode = 'live' and l.sending_stopped_at is null
              join channel_transport_accounts a on a.id = l.account_id and a.sending_stopped_at is null and a.status = 'active'
             where o.kind in ('message', 'review_reply') and o.status = 'pending' and o.next_attempt_at <= now()
               and (o.lease_until is null or o.lease_until < now())
@@ -358,10 +363,10 @@ export async function dispatchReplies(opts: { until: number; transportFor?: Tran
 async function jobsOf(ids: string[]): Promise<Job[]> {
   return rowsOf<Job>(
     await requireDb().execute(sql`
-        select o.id, o.kind, o.organization_id, o.villa_id, o.channel, o.attempts, l.account_id, o.message_id, t.external_thread_id, r.external_review_id,
+        select o.id, o.kind, o.organization_id, o.villa_id, o.sales_type_id, o.channel, o.attempts, l.account_id, o.message_id, t.external_thread_id, r.external_review_id,
                coalesce(m.content_text, r.reply_draft) as text, coalesce(m.created_at, o.created_at) as created_at
           from channel_outbox o
-          left join channel_villa_links l on l.villa_id = o.villa_id
+          left join channel_villa_links l on l.unit_id = o.unit_id
           left join conversation_messages m on m.id = o.message_id
           left join conversation_threads t on t.id = m.thread_id
           left join guest_reviews r on r.id = o.review_id
@@ -457,6 +462,7 @@ async function postponeReply(j: Job, err: unknown): Promise<void> {
   await raiseAlert({
     organizationId: j.organization_id,
     villaId: j.villa_id,
+    salesTypeId: j.sales_type_id,
     channel: j.channel,
     kind: "message_failed",
     key: j.message_id!,

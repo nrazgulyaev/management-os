@@ -141,7 +141,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                 <div>
                   <b>{l.description}</b>
                   <small>
-                    {PAID_BY[l.costBearer] ?? humanize(l.costBearer)}, {humanize(l.allocationScope).toLowerCase()}
+                    {l.charged ? "In the Service Charge" : (PAID_BY[l.costBearer] ?? humanize(l.costBearer))}, {humanize(l.allocationScope).toLowerCase()}
                   </small>
                 </div>
                 <span>{money(l.amountMinor, l.currency)}</span>

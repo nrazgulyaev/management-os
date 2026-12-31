@@ -405,5 +405,6 @@ export async function listChannelConflicts(
       ),
     )
     .orderBy(asc(channelReservations.checkIn));
-  return rows.map(({ channel, ...r }) => ({ ...r, channelName: channelName(channel) }));
+  // One sold as a type stands in no villa yet: the conflicts screen shows it.
+  return rows.flatMap(({ channel, villaId: id, ...r }) => (id ? [{ ...r, villaId: id, channelName: channelName(channel) }] : []));
 }

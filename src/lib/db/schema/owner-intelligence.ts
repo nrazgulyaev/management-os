@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { projects, villas } from "./projects";
+import { villaSalesTypes } from "./sales-types";
 import { bookings, guests } from "./bookings";
 import { owners } from "./ownership";
 import { organizations } from "./saas";
@@ -44,6 +45,8 @@ export const guestReviews = pgTable(
     villaId: uuid("villa_id").references(() => villas.id, {
       onDelete: "set null",
     }),
+    /** Left for a type of identical villas: answered through the type's listing (migration 0315). */
+    salesTypeId: uuid("sales_type_id").references(() => villaSalesTypes.id, { onDelete: "set null" }),
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "set null",
     }),

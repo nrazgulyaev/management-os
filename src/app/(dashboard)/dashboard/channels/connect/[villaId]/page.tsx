@@ -46,7 +46,9 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
         lead={
           villa?.state === "observing"
             ? "We work out what we would send and send nothing. The platforms stay as they are until you press Go live."
-            : "What the platforms show now, and what we send them."
+            : villa?.typeVillaIds
+              ? `${villa.typeVillaIds.length} villas sold as one listing. The platforms get the number of free villas for every night.`
+              : "What the platforms show now, and what we send them."
         }
         actions={
           canWrite &&
@@ -107,7 +109,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
             {preview.problems.map((p) => (
               <li key={p}>
                 <span>{p}</span>
-                <Fix problem={p} isAdmin={direct.isAdmin} villaId={villaId} />
+                <Fix problem={p} isAdmin={direct.isAdmin} villaId={villa.leadVillaId} />
               </li>
             ))}
           </ul>
@@ -130,7 +132,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
             </span>
           }
         >
-          <Compare channel={c} preview={preview} live={c.row?.state === "live"} />
+          <Compare channel={c} preview={preview} size={villa.typeVillaIds?.length ?? null} live={c.row?.state === "live"} />
         </WorkCard>
       ))}
 
@@ -170,8 +172,8 @@ function Fix({ problem, isAdmin, villaId }: { problem: string; isAdmin: boolean;
 const nights = (n: number) => (n === 1 ? "1 night" : `${n} nights`);
 
 /** "On the platform now" beside "after switching on", with what could not be read said plainly. */
-function Compare({ channel: c, preview, live }: { channel: GoLivePreview["channels"][number]; preview: GoLivePreview; live: boolean }) {
-  const after = preview.nights.map((n) => ({ date: n.date, free: n.free, ...n.after[c.channel] }));
+function Compare({ channel: c, preview, size, live }: { channel: GoLivePreview["channels"][number]; preview: GoLivePreview; size: number | null; live: boolean }) {
+  const after = preview.nights.map((n) => ({ date: n.date, free: n.free, units: n.units, ...n.after[c.channel] }));
   const open = after.filter((n) => n.free && !n.closed);
   const prices = open.flatMap((n) => (n.priceMinor === null ? [] : [BigInt(n.priceMinor)])).sort((a, b) => (a < b ? -1 : 1));
   const stays = open.map((n) => n.minStay);
@@ -222,6 +224,7 @@ function Compare({ channel: c, preview, live }: { channel: GoLivePreview["channe
                 <th>Night</th>
                 <th>{`${c.name} now`}</th>
                 <th>{live ? "Price we send" : "Price after"}</th>
+                {size !== null && <th>Villas we offer</th>}
                 <th>Shortest stay</th>
               </tr>
             </thead>
@@ -233,6 +236,7 @@ function Compare({ channel: c, preview, live }: { channel: GoLivePreview["channe
                   <td>
                     {!night.free ? "Taken" : night.closed ? "Closed" : night.priceMinor ? money(night.priceMinor, preview.currency) : "No price"}
                   </td>
+                  {size !== null && <td>{`${night.closed ? 0 : night.units} of ${size}`}</td>}
                   <td>{nights(night.minStay)}</td>
                 </tr>
               ))}

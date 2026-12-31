@@ -27,6 +27,7 @@ import { appUsers } from "./identity";
 import { contacts } from "./contacts";
 import { bookings } from "./bookings";
 import { villas } from "./projects";
+import { villaSalesTypes } from "./sales-types";
 import { channelTransportAccounts } from "./channel-delivery";
 
 // ---------------------------------------------------------------------------
@@ -72,6 +73,8 @@ export const conversationThreads = pgTable(
     /** Known for platform conversations; others find the booking through the contact. */
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
     villaId: uuid("villa_id").references(() => villas.id, { onDelete: "set null" }),
+    /** Written about a type of identical villas: answered through the type's listing (migration 0315). */
+    salesTypeId: uuid("sales_type_id").references(() => villaSalesTypes.id, { onDelete: "set null" }),
     transportAccountId: uuid("transport_account_id").references(() => channelTransportAccounts.id, { onDelete: "set null" }),
     externalThreadId: text("external_thread_id"),
     /** The booking on the delivery side: it can arrive later than the message. */

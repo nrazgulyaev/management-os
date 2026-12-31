@@ -19,6 +19,13 @@ export type CompensationModel =
   | "management_fee_on_expected_gross"
   | "percent_of_expected_gross";
 
+/**
+ * This many free nights a year means "no limit": a year never has more, so the
+ * number needs no column of its own and an agreement can hold it too.
+ */
+export const NO_LIMIT = 366;
+export const isUnlimited = (freeNights: number | null) => freeNights !== null && freeNights >= NO_LIMIT;
+
 export interface OwnerStayPolicyLike {
   id: string;
   projectId: string | null;
@@ -165,6 +172,8 @@ export function applyFreeNights(input: {
   allowanceNightsApplied: number;
   billableNights: number;
 } {
+  // Every night, high season included, whatever was taken before in this or another villa.
+  if (isUnlimited(input.policy.freeNightsPerYear)) return { allowanceNightsApplied: input.totalNights, billableNights: 0 };
   const remaining =
     Math.max(0, input.policy.freeNightsPerYear) -
     Math.min(

@@ -1,6 +1,7 @@
 import {
   TransportError,
   type AvailabilityRange,
+  type BookedRoom,
   type ChannelCapabilities,
   type ChannelTransport,
   type ConnectionState,
@@ -167,6 +168,18 @@ export class ChannexTransport implements ChannelTransport {
   }
 
   async createListing(v: VillaListingInput): Promise<ListingRef> {
+    const propertyId = v.propertyId ?? (await this.createProperty(v));
+    const room = await this.call("POST", "/room_types", {
+      room_type: { property_id: propertyId, title: v.roomTitle ?? v.title, count_of_rooms: v.units ?? 1, occ_adults: v.maxGuests, occ_children: 0, occ_infants: 0 },
+    });
+    return { propertyId, roomTypeId: requireId(room) };
+  }
+
+  async resizeListing(l: ListingRef, units: number): Promise<void> {
+    await this.call("PUT", `/room_types/${enc(l.roomTypeId)}`, { room_type: { count_of_rooms: units } });
+  }
+
+  private async createProperty(v: VillaListingInput): Promise<string> {
     const property = await this.call("POST", "/properties", {
       property: {
         title: v.title,
@@ -188,11 +201,7 @@ export class ChannexTransport implements ChannelTransport {
         },
       },
     });
-    const propertyId = requireId(property);
-    const room = await this.call("POST", "/room_types", {
-      room_type: { property_id: propertyId, title: v.title, count_of_rooms: 1, occ_adults: v.maxGuests, occ_children: 0, occ_infants: 0 },
-    });
-    return { propertyId, roomTypeId: requireId(room) };
+    return requireId(property);
   }
 
   async createRatePlan(i: Parameters<ChannelTransport["createRatePlan"]>[0]): Promise<string> {
@@ -264,7 +273,11 @@ export class ChannexTransport implements ChannelTransport {
     if (!rate) throw new TransportError("no_rate", "This room has no rate at the platform. Create one there first.", "rejected");
     const rate_plans = [{ rate_plan_id: i.ratePlanId, settings: rate.settings }];
     if (i.channelId) {
-      await this.call("PUT", `/channels/${enc(i.channelId)}`, { channel: { channel: this.adapter(i.channel), rate_plans } });
+      // The list is replaced as a whole, and another type of the same hotel may be in it.
+      const there = arr(obj(obj((await this.call("GET", `/channels/${enc(i.channelId)}`)).data).attributes).rate_plans)
+        .filter((r) => str(r.rate_plan_id) && r.rate_plan_id !== i.ratePlanId)
+        .map((r) => ({ rate_plan_id: r.rate_plan_id, settings: r.settings }));
+      await this.call("PUT", `/channels/${enc(i.channelId)}`, { channel: { channel: this.adapter(i.channel), rate_plans: [...there, ...rate_plans] } });
       return i.channelId;
     }
     return requireId(
@@ -428,6 +441,24 @@ export class ChannexTransport implements ChannelTransport {
       // The full copy lives in channel_revisions, with a retention period.
       rawPayload: {},
     };
+  }
+
+  readRooms(p: Record<string, unknown>): BookedRoom[] {
+    const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v) ?? "") ? str(v) : null);
+    return arr(p.rooms).map((r) => {
+      const guests = obj(r.occupancy);
+      const from = day(r.checkin_date);
+      const to = day(r.checkout_date);
+      const dated = from !== null && to !== null && from < to;
+      return {
+        roomTypeId: str(r.room_type_id),
+        from: dated ? from : null,
+        to: dated ? to : null,
+        amountMinor: decimalToMinor(r.amount),
+        adults: Number(guests.adults) || null,
+        children: Number(guests.children) || null,
+      };
+    });
   }
 
   async acknowledge(revisionId: string): Promise<void> {

@@ -100,7 +100,7 @@ await sql`delete from channel_outbox where villa_id = ${v2}`;
 await change(sel([v1, v2], 50, 80), { price: { set: 60000 }, closedToArrival: true });
 const out = await sql`select villa_id, date_from::text as f, date_to::text as t from channel_outbox where organization_id = ${M.orgId}`;
 check("30 nights of a connected villa make one message", out.length === 1 && out[0].f === day(50) && out[0].t === day(80), JSON.stringify(out));
-const wanted = await desiredRates({ villaId: v2, organizationId: M.orgId, currency: "USD", channels: ["airbnb"] }, { from: day(50), to: day(51) });
+const wanted = await desiredRates({ unit: { villaId: v2, organizationId: M.orgId, salesTypeId: null }, currency: "USD", channels: ["airbnb"] }, { from: day(50), to: day(51) });
 check("closed arrivals reach the platforms", wanted.byChannel.get("airbnb")![0].closedToArrival && wanted.byChannel.get("airbnb")![0].priceMinor === 60000n);
 
 // --- 5. undo

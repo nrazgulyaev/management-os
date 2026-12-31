@@ -62,7 +62,7 @@ export async function ReviewsBoard({ organizationId, ctx, filters, answers }: { 
   // One answer per villa and kind of review, not one query per card.
   const blocks = new Map<string, Promise<string | null>>();
   const blockOf = (r: AdminReviewView) => {
-    const key = `${r.villaId}:${r.transportAccountId}:${r.platformHidden}:${isPlatformChannel(r.source)}:${!!r.externalReviewId}`;
+    const key = `${r.villaId}:${r.salesTypeId}:${r.transportAccountId}:${r.platformHidden}:${isPlatformChannel(r.source)}:${!!r.externalReviewId}`;
     if (!blocks.has(key)) blocks.set(key, replyBlock(organizationId, r));
     return blocks.get(key)!;
   };

@@ -10,6 +10,7 @@ import { nightsBetween, stayDay, stayPhase } from "@/lib/stay-dates";
 export function StayHome({
   basePath,
   villaName,
+  villaKnownFrom = null,
   place,
   guestName,
   photoUrl,
@@ -28,6 +29,8 @@ export function StayHome({
 }: {
   basePath: string;
   villaName: string;
+  /** While the villa may still change: the day it is final. `villaName` is then the name of the type. */
+  villaKnownFrom?: string | null;
   place?: string | null;
   guestName?: string | null;
   /** The villa's own photo; a house photo stands in when there is none. */
@@ -128,6 +131,7 @@ export function StayHome({
       <section className="stay-next">
         <h2>{next.title}</h2>
         <p>{next.text}</p>
+        {villaKnownFrom && <p>You have booked a {villaName.toLowerCase()}. We tell you which villa it is here on {stayDay(villaKnownFrom)}.</p>}
         <Link href={next.href} className="btn btn-primary">{next.label}</Link>
       </section>
 

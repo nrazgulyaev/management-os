@@ -2,10 +2,11 @@ import Link from "next/link";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { SETTINGS_HREF } from "./_format";
 
-export async function ChannelSectionNav({ current }: { current: "channels" | "status" | "manager" }) {
+export async function ChannelSectionNav({ current }: { current: "channels" | "types" | "status" | "manager" }) {
   const { roles } = await getCurrentUserContext();
   const tabs = [
     { id: "channels", href: "/dashboard/channels", label: "Channels" },
+    { id: "types", href: "/dashboard/channels/types", label: "Villa types" },
     { id: "status", href: "/dashboard/channels/status", label: "Status" },
     { id: "manager", href: "/dashboard/channels/manager", label: "Calendar & conflicts" },
     { id: "feeds", href: "/dashboard/integrations/calendar-feeds", label: "Calendar links" },

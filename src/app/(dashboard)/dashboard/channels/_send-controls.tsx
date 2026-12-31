@@ -72,8 +72,8 @@ export function SendingSwitch({
 }) {
   const what = scope === "company" ? "the whole company" : name!;
   const label = stopped
-    ? scope === "company" ? "Resume sending" : scope === "villa" ? "Resume villa" : "Resume prices"
-    : scope === "company" ? "Emergency stop: all villas" : scope === "villa" ? "Stop this villa" : "Stop prices";
+    ? scope === "company" ? "Resume sending" : scope === "villa" ? "Resume sending" : "Resume prices"
+    : scope === "company" ? "Emergency stop: all villas" : scope === "villa" ? "Stop sending" : "Stop prices";
   const body = stopped
     ? scope === "channel"
       ? `Current prices for ${what} are sent to the platform again.`
@@ -103,7 +103,7 @@ export function RetryButton({ villaId, villaName }: { villaId: string; villaName
       label="Try again now"
       className="btn btn-secondary btn-sm"
       title={`Send ${villaName} again?`}
-      body="Everything still waiting or refused for this villa is sent to its platforms again. If the reason has not been fixed, it will be refused again."
+      body="Everything still waiting or refused here is sent to its platforms again. If the reason has not been fixed, it will be refused again."
       confirmLabel="Send again"
       run={async () => {
         const r = await retryVillaSendingAction(villaId);
