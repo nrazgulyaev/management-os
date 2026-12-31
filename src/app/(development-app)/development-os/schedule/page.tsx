@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
 import { safeQuery } from "@/lib/development/safe-query";
 import { ExportButton } from "@/components/development/bulk-import/export-button";
 
@@ -29,6 +30,7 @@ interface ProjectScheduleRow {
 async function getProjectScheduleSummary(): Promise<ProjectScheduleRow[]> {
   const db = getDb();
   if (!db) return [];
+  const orgId = await requireOrgId();
   const result = await db.execute(sql`
     SELECT
       p.id::text AS project_id,
@@ -53,6 +55,7 @@ async function getProjectScheduleSummary(): Promise<ProjectScheduleRow[]> {
     FROM projects p
     JOIN work_packages wp ON wp.project_id = p.id
     JOIN project_tasks t ON t.work_package_id = wp.id
+    WHERE p.organization_id = ${orgId}
     GROUP BY p.id, p.slug, p.name
     ORDER BY p.name
   `);

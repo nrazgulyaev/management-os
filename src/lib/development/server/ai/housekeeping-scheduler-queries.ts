@@ -1,8 +1,9 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
+import { requireOrgId } from "@/features/auth/require-org";
 
 /**
  * Sprint MD-5 Phase 5 — Housekeeping Scheduler output loader.
@@ -26,6 +27,7 @@ export async function loadHousekeepingSchedulerOutputs(
 ): Promise<HousekeepingSchedulerOutput[]> {
   const db = getDb();
   if (!db) return [];
+  const orgId = await requireOrgId();
   const limit = options.limit ?? 3;
 
   const rows = await db
@@ -39,7 +41,12 @@ export async function loadHousekeepingSchedulerOutputs(
       createdAt: agentOutputs.createdAt,
     })
     .from(agentOutputs)
-    .where(eq(agentOutputs.agentKey, AGENT_KEY))
+    .where(
+      and(
+        eq(agentOutputs.organizationId, orgId),
+        eq(agentOutputs.agentKey, AGENT_KEY),
+      ),
+    )
     .orderBy(desc(agentOutputs.createdAt))
     .limit(limit);
 

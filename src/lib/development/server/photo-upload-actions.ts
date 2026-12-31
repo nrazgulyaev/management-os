@@ -313,6 +313,7 @@ export async function getSiteReportPhotoUrl(
   photoId: string,
 ): Promise<{ url: string | null; dryRun: boolean }> {
   await requireInternalUser();
+  const organizationId = await requireOrgId();
   const db = requireDb();
   const [row] = await db
     .select({
@@ -321,7 +322,12 @@ export async function getSiteReportPhotoUrl(
     })
     .from(siteReportPhotos)
     .innerJoin(documents, eq(documents.id, siteReportPhotos.documentId))
-    .where(eq(siteReportPhotos.id, photoId))
+    .where(
+      and(
+        eq(siteReportPhotos.id, photoId),
+        eq(siteReportPhotos.organizationId, organizationId),
+      ),
+    )
     .limit(1);
   if (!row) return { url: null, dryRun: false };
   if (row.bucket === "dry_run") return { url: null, dryRun: true };

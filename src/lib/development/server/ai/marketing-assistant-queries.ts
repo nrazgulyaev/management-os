@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, desc, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
+import { requireOrgId } from "@/features/auth/require-org";
 
 /**
  * Sprint MD-3.B — Marketing-assistant draft loader for the inline
@@ -50,6 +51,7 @@ export async function loadMarketingAssistantDrafts(
 ): Promise<MarketingAssistantDraft[]> {
   const db = getDb();
   if (!db) return [];
+  const orgId = await requireOrgId();
   const limit = options.limit ?? 3;
 
   const agentKeyFilter = inArray(agentOutputs.agentKey, [
@@ -59,9 +61,7 @@ export async function loadMarketingAssistantDrafts(
   // For now the loader returns org-wide drafts; the apex consumes
   // them as "recent across the team" which matches the Sprint-4.5
   // CFO pattern.
-  const where = options.managerId
-    ? and(agentKeyFilter)
-    : agentKeyFilter;
+  const where = and(eq(agentOutputs.organizationId, orgId), agentKeyFilter);
 
   const rows = await db
     .select({

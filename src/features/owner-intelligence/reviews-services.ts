@@ -47,7 +47,10 @@ export async function listOwnerVisibleReviews(opts?: {
     eq(guestReviews.ownerVisible, true),
     eq(guestReviews.status, "published"),
   ];
+  // The owner portal passes a villa it has already checked against the owner.
+  // Without one the list would span every company, so it stops at the caller's.
   if (opts?.villaId) filters.push(eq(guestReviews.villaId, opts.villaId));
+  else filters.push(reviewOwnedByOrg(await requireOrgId()));
   if (opts?.projectId)
     filters.push(eq(guestReviews.projectId, opts.projectId));
   if (opts?.ownerId) {

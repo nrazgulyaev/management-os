@@ -68,6 +68,8 @@ export async function getAlertByCode(code: string) {
 export async function listOpenDedupeKeys(): Promise<Set<string>> {
   const db = getDb();
   if (!db) return new Set();
+  // Another company's open alert must not silence this company's new one.
+  const organizationId = await requireOrgId();
   // Use detectionMethod + supportingData hash via the alertCode pattern
   // — simpler: derive dedupeKey from notes JSONB, but cleanly: read open
   // alerts and rebuild keys from detection_method + first ID.
@@ -80,11 +82,14 @@ export async function listOpenDedupeKeys(): Promise<Set<string>> {
     })
     .from(riskRadarAlerts)
     .where(
-      inArray(riskRadarAlerts.status, [
-        "open",
-        "acknowledged",
-        "investigating",
-      ]),
+      and(
+        eq(riskRadarAlerts.organizationId, organizationId),
+        inArray(riskRadarAlerts.status, [
+          "open",
+          "acknowledged",
+          "investigating",
+        ]),
+      ),
     );
   const keys = new Set<string>();
   for (const r of rows) {
