@@ -6,7 +6,7 @@ export async function ChannelSectionNav({ current }: { current: "channels" | "ty
   const { roles } = await getCurrentUserContext();
   const tabs = [
     { id: "channels", href: "/dashboard/channels", label: "Channels" },
-    { id: "types", href: "/dashboard/channels/types", label: "Villa types" },
+    { id: "types", href: "/dashboard/channels/types", label: "Pools" },
     { id: "status", href: "/dashboard/channels/status", label: "Status" },
     { id: "manager", href: "/dashboard/channels/manager", label: "Calendar & conflicts" },
     { id: "feeds", href: "/dashboard/integrations/calendar-feeds", label: "Calendar links" },

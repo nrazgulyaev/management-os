@@ -15,6 +15,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
 import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
+import { afterMoves, getSalesType, placeInType, typeVillaIds } from "@/features/sales-types/calendar";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { queueNotification } from "@/features/notifications/services";
 import { recordConversion } from "@/lib/marketing/service";
@@ -22,6 +23,7 @@ import { assertHoldDatesStillAvailable, releaseInternalHoldBlockForDirectHold } 
 import { syncGuestStatusForChain } from "./guest-status-lifecycle";
 import { notifyRequestConverted } from "./notifications";
 import { appendRequestEvent, upsertGuestByEmail } from "./services";
+import { soldAs } from "./sold-as";
 
 export interface ConvertInput {
   organizationId: string;
@@ -90,8 +92,15 @@ export async function convertRequestToBooking(input: ConvertInput): Promise<Conv
   const bookingCode = codeTaken ? `${code}-${Math.random().toString(36).slice(2, 5).toUpperCase()}` : code;
   const gross = minorToNumeric(hold.totalMinor);
 
-  await askPlatformsNow(found.villaId);
-  const done = await withVillaLock(found.villaId, async (tx): Promise<ConvertResult> => {
+  // Sold as one of a pool: the booking stays the pool's, so its villa can still change.
+  const sold = soldAs(hold.quoteSnapshotJson);
+  const type = sold ? await getSalesType(db, organizationId, sold.id) : null;
+  const pool = type && !type.archivedAt ? type : null;
+  const poolVillaIds = pool ? await typeVillaIds(db, pool) : [];
+  let moved: string[] = [];
+  const lockIds = [found.villaId, ...poolVillaIds];
+  await askPlatformsNow(lockIds);
+  const done = await withVillaLock(lockIds, async (tx): Promise<ConvertResult> => {
     const pay = async (bookingId: string) => {
       if (!payment) return;
       await tx
@@ -127,12 +136,21 @@ export async function convertRequestToBooking(input: ConvertInput): Promise<Conv
     const no = closed(request);
     if (no) return no;
     const free = await assertHoldDatesStillAvailable(request.villaId, hold.checkIn, hold.checkOut, hold.id, undefined, tx);
-    if (!free.available) return { ok: false, reason: "dates_taken", error: unavailableMessage(free.reason) };
+    let villaId = request.villaId;
+    if (!free.available) {
+      // The hold ran out before the money came, and this villa is taken: another one of the pool will do.
+      const placed = pool && (await placeInType(tx, pool, { from: hold.checkIn, to: hold.checkOut, lockedVillaIds: poolVillaIds, actorUserId: input.actorUserId }));
+      if (placed) {
+        villaId = placed.villaId;
+        moved = placed.movedBookingIds;
+      } else return { ok: false, reason: "dates_taken", error: unavailableMessage(free.reason) };
+    }
     const [row] = await tx
       .insert(bookings)
       .values({
         organizationId,
-        villaId: request.villaId,
+        villaId,
+        salesTypeId: pool && poolVillaIds.includes(villaId) ? pool.id : null,
         guestId,
         channelId,
         bookingCode,
@@ -156,9 +174,9 @@ export async function convertRequestToBooking(input: ConvertInput): Promise<Conv
     const now = new Date();
     await tx
       .update(directBookingRequests)
-      .set({ status: "converted", bookingId: row.id, guestId, reviewedBy: input.actorUserId, reviewedAt: now, updatedAt: now })
+      .set({ status: "converted", bookingId: row.id, villaId, guestId, reviewedBy: input.actorUserId, reviewedAt: now, updatedAt: now })
       .where(eq(directBookingRequests.id, request.id));
-    await tx.update(directBookingHolds).set({ status: "converted", convertedBookingId: row.id, updatedAt: now }).where(eq(directBookingHolds.id, hold.id));
+    await tx.update(directBookingHolds).set({ status: "converted", convertedBookingId: row.id, villaId, updatedAt: now }).where(eq(directBookingHolds.id, hold.id));
     return { ok: true, bookingId: row.id, bookingCode, existed: false, cancelled: false };
   });
   if (!done.ok) return done;
@@ -184,6 +202,7 @@ export async function convertRequestToBooking(input: ConvertInput): Promise<Conv
   );
   await after("calendar", async () => {
     await releaseInternalHoldBlockForDirectHold(hold.id);
+    await afterMoves(moved);
     await syncBookingCalendarBlock(done.bookingId, input.actorUserId);
   });
   await after("automation", () => runBookingAutomationForBooking(done.bookingId));

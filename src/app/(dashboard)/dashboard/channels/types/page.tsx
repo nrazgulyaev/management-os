@@ -16,7 +16,7 @@ import { safeQuery } from "@/lib/development/safe-query";
 import { stayDay } from "@/lib/stay-dates";
 import { ChannelSectionNav } from "../_section-nav";
 
-export const metadata: Metadata = { title: "Villa types" };
+export const metadata: Metadata = { title: "Pools" };
 export const dynamic = "force-dynamic";
 
 const DAY = 86_400_000;
@@ -70,7 +70,7 @@ function Nights({ t }: { t: TypeOverview }) {
       <figcaption>
         <span className="k-moves">May still change villa</span>
         <span className="k-stays">Stays in this villa</span>
-        {t.villas.some((v) => v.stays.some((s) => s.kind === "closed")) && <span className="k-closed">Closed or not in the type</span>}
+        {t.villas.some((v) => v.stays.some((s) => s.kind === "closed")) && <span className="k-closed">Closed or not in the pool</span>}
         {t.nights.some((n) => n.held) && <span className="k-held">Held back: a villa is free, but a longer stay over this night would have to change villa</span>}
       </figcaption>
     </figure>
@@ -97,25 +97,25 @@ export default async function VillaTypesPage() {
     .map((p) => ({ id: p.id, name: p.name, projectName: p.projectName, villaIds: [...new Set(inPools.filter((m) => m.salesTypeId === p.id).map((m) => m.villaId))] }))
     .filter((p) => p.villaIds.length > 1 && !p.villaIds.some((id) => taken[id]));
   const codes = (ids: string[]) => villas.filter((v) => ids.includes(v.id)).map((v) => v.code).join(", ");
-  const create = canWrite && types && villas.length > 1 && <CreateTypeButton label="New type" villas={villas} pools={free} busy={taken} />;
+  const create = canWrite && types && villas.length > 1 && <CreateTypeButton label="Sell a pool" villas={villas} pools={free} busy={taken} />;
 
   return (
     <div className="work">
       <WorkHead
         crumb={{ href: "/dashboard/channels", label: "Channels" }}
-        title="Villa types"
-        lead="Identical villas sold as one listing, like rooms in a hotel. The guest books the type, the system picks the villa."
+        title="Pools"
+        lead="Identical villas sold as one listing, like rooms in a hotel. The guest books the pool, the system picks one villa for the whole stay."
         actions={types && types.length > 0 && create}
       />
       <ChannelSectionNav current="types" />
       <DbStatusNotice />
       {!types ? (
         <p className="case-none text-danger" role="alert">
-          The types could not be read. Reload the page.
+          The pools could not be read. Reload the page.
         </p>
       ) : types.length === 0 ? (
-        <WorkEmpty photo="villa-pool" title="No types yet" actions={create}>
-          Without a type every villa is its own listing. Put identical villas into a type, and platforms get one listing with the number of villas free on each night.
+        <WorkEmpty photo="villa-pool" title="No pool is on sale yet" actions={create}>
+          Until then every villa is its own listing. Put a pool on sale, and platforms get one listing with the number of villas free on each night.
         </WorkEmpty>
       ) : (
         <ul className="pools">
@@ -155,6 +155,12 @@ export default async function VillaTypesPage() {
                 <footer className="type-foot">
                   <p>
                     {t.settleDays === 0 ? "The villa may change until the day of arrival." : `The villa is final ${t.settleDays} ${t.settleDays === 1 ? "day" : "days"} before arrival.`} Until then bookings may move between these villas to fit one more guest.
+                    {t.poolName && hasPermission(ctx, "finance.read") && (
+                      <>
+                        {" "}
+                        Villas are added and taken out in <Link href="/dashboard/finance/pools" className="underline">Rental pools</Link>.
+                      </>
+                    )}
                   </p>
                   {canWrite && t.channels !== "live" && <EndTypeButton id={t.id} name={t.name} />}
                 </footer>
@@ -164,7 +170,7 @@ export default async function VillaTypesPage() {
         </ul>
       )}
       {canWrite && types && free.length > 0 && (
-        <WorkCard title="Rental pools you could sell as a type">
+        <WorkCard title="Pools you could sell as one listing">
           <ul className="pool-ideas">
             {free.map((p) => (
               <li key={p.id}>
@@ -179,7 +185,7 @@ export default async function VillaTypesPage() {
                     {p.projectName}: {codes(p.villaIds)}
                   </small>
                 </span>
-                <CreateTypeButton label="Sell as one type" className="btn btn-secondary" villas={villas} pools={free} busy={taken} start={{ poolId: p.id }} />
+                <CreateTypeButton label="Sell as one listing" className="btn btn-secondary" villas={villas} pools={free} busy={taken} start={{ poolId: p.id }} />
               </li>
             ))}
           </ul>

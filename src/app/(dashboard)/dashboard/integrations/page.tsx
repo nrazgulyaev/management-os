@@ -4,11 +4,12 @@ import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/componen
 import { CalendarLinkRow, linkState, moment } from "@/components/integrations/calendar-link-rows";
 import { ConflictRow } from "@/components/integrations/conflict-row";
 import { SyncAllButton } from "@/components/integrations/sync-all-button";
+import { ruleTime } from "@/components/integrations/words";
+import { ruleAnchor } from "@/features/booking-automation/due";
 import { listBookingAutomationRules } from "@/features/booking-automation/services";
 import { listBookingConflicts, listCalendarFeeds } from "@/features/integrations/calendar-sync/services";
 import { getLastRunByJobKey } from "@/features/jobs/services";
 import { safeList } from "@/features/system/db-health";
-import { humanize } from "@/lib/display";
 
 export const metadata = { title: "Calendar links" };
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export default async function IntegrationsHomePage() {
         </WorkCard>
       )}
 
-      <WorkCard id="automation" title="Tasks made from bookings" count={rules.length > 0 ? rules.length : undefined} aside={<Link href="/dashboard/integrations/automation" className="btn btn-ghost btn-sm">Automation</Link>}>
+      <WorkCard id="automation" title="Tasks made from bookings" count={rules.length > 0 ? rules.length : undefined} aside={<Link href="/dashboard/integrations/automation" className="btn btn-ghost btn-sm">Change the rules</Link>}>
         {rules.length === 0 ? (
           <p className="case-none">No rules yet. A rule makes a task by itself, for example a cleaning on the day of departure.</p>
         ) : (
@@ -89,10 +90,10 @@ export default async function IntegrationsHomePage() {
                 <div>
                   <b>{r.ruleName}</b>
                   <small>
-                    {humanize(r.triggerEvent)}, makes a {humanize(r.taskCategory).toLowerCase()} task
+                    {ruleTime({ ...r, anchor: ruleAnchor(r) })}, {r.villaCode ?? "all villas"}
                   </small>
                 </div>
-                <StateDot tone={r.status === "active" ? "ok" : "quiet"}>{r.status === "active" ? "On" : humanize(r.status)}</StateDot>
+                <StateDot tone={r.status === "active" ? "ok" : "quiet"}>{r.status === "active" ? "Works" : "On pause"}</StateDot>
               </li>
             ))}
           </ul>

@@ -10,7 +10,7 @@ import { baliDate } from "@/features/availability/villa-availability";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
 import { formatDay, formatMoney, isIsoDate, nightsBetween, stayProblem, stayTerms } from "@/features/booking-site/pure";
-import { getPublicSite, listedVillas, searchStays, siteIntro, siteLang, type SiteVilla } from "@/features/booking-site/services";
+import { getPublicSite, listedVillas, searchStays, siteIntro, siteLang, type SiteVilla, leastFree } from "@/features/booking-site/services";
 
 export const dynamic = "force-dynamic";
 
@@ -100,7 +100,7 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
           </p>
         ) : found ? (
           <p className="text-sm text-ink-secondary">
-            {formatDay(checkIn, lang)} → {formatDay(checkOut, lang)}. {found.free.length > 0 ? t.search.results(found.free.length) : t.search.none}
+            {formatDay(checkIn, lang)} → {formatDay(checkOut, lang)}. {found.free.length > 0 ? t.search.results(found.free.reduce((n, f) => n + (f.stay.villasFree ? leastFree(f.stay.villasFree) : 1), 0)) : t.search.none}
             {found.free.length > 0 && found.notFree > 0 && <span className="block text-ink-tertiary">{t.search.taken(found.notFree)}</span>}
           </p>
         ) : (
@@ -123,7 +123,7 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
                   <div className="flex flex-1 flex-col gap-2 p-4">
                     <h2 className="text-display text-xl font-medium break-words group-hover:text-accent">{villa.name}</h2>
                     <p className="text-sm text-ink-tertiary break-words">
-                      {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.location].filter(Boolean).join(" · ")}
+                      {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.sameVillas > 1 ? t.search.sameVillas(villa.sameVillas) : null, villa.location].filter(Boolean).join(" · ")}
                     </p>
                     {villa.summary && <p className="line-clamp-2 text-sm text-ink-secondary">{villa.summary}</p>}
                     <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
@@ -132,6 +132,7 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
                           <p>
                             <span className="text-xl font-medium">{formatMoney(stay.totalMinor, stay.currency, lang)}</span>
                             <span className="block text-xs text-ink-tertiary">{t.search.forStay(nights)}</span>
+                            {stay.villasFree && <span className="block text-xs text-ink-secondary">{t.search.left(leastFree(stay.villasFree))}</span>}
                           </p>
                           <CancelLine terms={stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, checkIn, today)} lang={lang} />
                         </div>

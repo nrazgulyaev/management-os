@@ -6,10 +6,10 @@ import { and, desc, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { directBookingHolds, directBookingRequests } from "@/lib/db/schema/direct-booking";
 import { directBookingDepositEvents, type DirectBookingDeposit } from "@/lib/db/schema/payments";
-import { villas } from "@/lib/db/schema/projects";
 import { asLang, formatDay, formatMoney, type SiteLang } from "@/features/booking-site/pure";
 import { sendEmail } from "@/features/email/email-service";
 import { appendDepositEvent } from "./deposits";
+import { guestVillaName } from "./sold-as";
 
 const TEXT: Record<SiteLang, { subject: (v: string) => string; hello: (n: string) => string; done: string; villa: string; dates: string; code: string; total: string; paid: string; later: string; next: string }> = {
   en: { subject: (v) => `Your stay at ${v} is confirmed`, hello: (n) => `Hello ${n},`, done: "We received your payment and your stay is confirmed.", villa: "Villa", dates: "Dates", code: "Booking", total: "Price of the stay", paid: "Paid", later: "Left to pay", next: "The team will write to you before you arrive. Keep this letter." },
@@ -23,10 +23,9 @@ export async function mailStayConfirmed(deposit: DirectBookingDeposit, bookingCo
   const db = requireDb();
   const [[f], events] = await Promise.all([
     db
-      .select({ email: directBookingRequests.guestEmail, first: directBookingRequests.guestFirstName, hold: directBookingHolds, villa: villas.name, unit: villas.unitCode })
+      .select({ email: directBookingRequests.guestEmail, first: directBookingRequests.guestFirstName, hold: directBookingHolds, bookingId: directBookingRequests.bookingId })
       .from(directBookingRequests)
       .innerJoin(directBookingHolds, eq(directBookingHolds.id, directBookingRequests.holdId))
-      .innerJoin(villas, eq(villas.id, directBookingRequests.villaId))
       .where(and(eq(directBookingRequests.id, deposit.requestId), eq(directBookingRequests.organizationId, deposit.organizationId)))
       .limit(1),
     db.select({ type: directBookingDepositEvents.eventType, meta: directBookingDepositEvents.metadataJson }).from(directBookingDepositEvents).where(eq(directBookingDepositEvents.depositId, deposit.id)).orderBy(desc(directBookingDepositEvents.createdAt)),
@@ -35,7 +34,7 @@ export async function mailStayConfirmed(deposit: DirectBookingDeposit, bookingCo
   // The language the guest paid in.
   const lang = events.map((e) => asLang((e.meta as Record<string, unknown> | null)?.lang)).find(Boolean) ?? "en";
   const t = TEXT[lang];
-  const villa = f.villa ?? f.unit;
+  const villa = await guestVillaName(db, f.hold, f.bookingId);
   const later = f.hold.totalMinor - deposit.amountMinor;
   const money = (m: bigint) => formatMoney(m, f.hold.currency, lang);
   const rows: Array<[string, string]> = [

@@ -8,7 +8,7 @@ import { test, expect } from "@playwright/test";
 const CASES = [
   { name: "Connect villa", route: "/dashboard/channels", button: "Connect villa", title: "Connect a villa to a channel" },
   { name: "Emergency stop", route: "/dashboard/channels/status", button: "Emergency stop: all villas", title: "Stop sending for the whole company?" },
-  { name: "New villa type", route: "/dashboard/channels/types", button: "New type", title: "Sell villas as one type" },
+  { name: "Sell a pool", route: "/dashboard/channels/types", button: "Sell a pool", title: "Sell a pool as one listing" },
 ];
 
 for (const c of CASES) {

@@ -185,7 +185,7 @@ export async function linkVilla(actor: Actor, unitId: string, transportFor: Tran
   const unit = await unitOf(actor, unitId);
   if (!unit) return fail("Villa not found.");
   if (await linkOf(actor, unitId)) return { ok: true };
-  if (unit.villaIds.length === 0) return fail("This type has no villas yet.");
+  if (unit.villaIds.length === 0) return fail("This pool has no villas yet.");
   const account = await accountOf(actor.organizationId);
   if (!account) return fail("Your company has no channel connection yet. An administrator adds it in Channels, Connection settings.");
   const prices = await getApplicablePricingRuleSet(unit.leadVillaId, actor.organizationId);
@@ -484,7 +484,7 @@ export async function goLiveProblems(actor: Actor, unitId: string): Promise<stri
       out.push(`${unit.salesTypeId ? `${villa!.villaName}, ` : ""}${step.title}: ${step.detail}`);
     }
   }
-  if (unit.salesTypeId && !unit.villaIds.includes(unit.leadVillaId)) out.push("The villa whose prices and text the type uses is no longer in it. Choose another one in the type.");
+  if (unit.salesTypeId && !unit.villaIds.includes(unit.leadVillaId)) out.push("The villa whose prices and text the pool uses is no longer in it. Choose another one in the pool.");
   out.push(...(await calendarLinksInTheWay(unit, conns.map((c) => c.channel))));
   const rates = await desiredRates(
     { unit, currency: found.link.currency, channels: ["airbnb"] },

@@ -489,6 +489,31 @@ async function paymentsForPerson(db: Db, org: string) {
   return items.map((i) => ({ ...i, detail: ATTENTION_HELP[i.detail as AttentionReason]?.title ?? "Payment needs a person" }));
 }
 
+/** Requests of the booking site that wait for an answer while their nights are held. */
+async function bookingRequests(db: Db, org: string) {
+  const rows = rowsOf<Row>(
+    await db.execute(sql`
+      SELECT r.id::text AS id,
+             concat_ws(' ', r.guest_first_name, r.guest_last_name) || ' · ' || coalesce(h.quote_snapshot_json->'salesType'->>'name', v.name, v.unit_code)
+               || ' · ' || to_char(h.check_in, 'DD Mon') || ' to ' || to_char(h.check_out, 'DD Mon') AS title,
+             'The dates are held until ' || to_char(h.expires_at AT TIME ZONE 'Asia/Makassar', 'DD Mon HH24:MI') || ', then the request is lost' AS detail,
+             floor(extract(epoch FROM (now() - r.created_at)) / 86400)::int AS age_days,
+             h.total_minor::text AS money_minor,
+             h.currency,
+             r.status || '|' || h.expires_at::text AS fingerprint,
+             CASE WHEN h.expires_at < now() + interval '6 hours' THEN 'soon' END AS sev
+        FROM direct_booking_requests r
+        JOIN direct_booking_holds h ON h.id = r.hold_id
+        LEFT JOIN villas v ON v.id = h.villa_id
+       WHERE r.organization_id = ${org}
+         AND r.status IN ('submitted', 'under_review', 'approved')
+         AND h.status = 'active' AND h.expires_at > now()
+       ORDER BY h.expires_at
+       LIMIT 100`),
+  );
+  return toItems(rows, "booking_request", (id) => `/dashboard/direct-bookings/requests/${id}`, (r) => (r.sev === "soon" ? "critical" : "high"));
+}
+
 export async function collectAttentionItems(
   organizationId: string,
   opts: { only?: AttentionKind[]; now?: Date } = {},
@@ -512,6 +537,7 @@ export async function collectAttentionItems(
     ["turnover_at_risk", turnoversAtRisk],
     ["channel_alert", channelProblems],
     ["payment_needs_person", paymentsForPerson],
+    ["booking_request", bookingRequests],
   ];
   const sources = all.filter(([kind]) => !opts.only || opts.only.includes(kind));
   const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId, now)));

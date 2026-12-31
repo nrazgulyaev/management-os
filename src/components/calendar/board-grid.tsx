@@ -2,11 +2,12 @@
 
 import { ChannelMark } from "@/components/channels/channel-mark";
 import * as React from "react";
+import { poolHint, poolText } from "@/features/sales-types/pool-count";
 import { READY_DOT_LABEL, type ReadyDot } from "@/features/readiness/lifecycle";
 import { FLAG, type BoardStay, type BoardVilla } from "@/features/calendar/board-types";
 import {
   addDaysIso, channelLabel, closureText, dayMonth, daysBetween, dropTarget, isWeekend, longDay, matches, money, monthName,
-  plural, rectangle, rowLayout, shortPrice, stayOn, weekday, type BoardStore, type Filters, type Group, type Selection,
+  plural, rectangle, rowLayout, shortPrice, stayOn, weekday, type BoardPool, type BoardStore, type Filters, type Group, type Selection,
 } from "./board-math";
 
 /**
@@ -20,6 +21,9 @@ const ROW = 60;
 const HEAD = 56;
 const SIDE = 200;
 const GROUP = 36;
+const POOL = 32;
+/** More pools than this scroll away with the villas, or they would cover them. */
+const PINNED_POOLS = 4;
 const EXTRA = 4;
 
 type Cell = { row: number; date: string };
@@ -40,6 +44,8 @@ export const BoardGrid = React.forwardRef<
     /** Villas in rows; those of folded projects are not here. */
     villas: BoardVilla[];
     groups: Group[];
+    /** Pools of these villas: free villas per night, above the villas. */
+    pools: BoardPool[];
     onFold: (projectId: string) => void;
     byVilla: Map<string, BoardStay[]>;
     start: string;
@@ -57,7 +63,7 @@ export const BoardGrid = React.forwardRef<
     onRefuse: (text: string) => void;
   }
 >(function BoardGrid(p, handle) {
-  const { store, villas, groups, byVilla, start, totalDays, today, selection, onNeed } = p;
+  const { store, villas, groups, pools, byVilla, start, totalDays, today, selection, onNeed } = p;
   const box = React.useRef<HTMLDivElement>(null);
   const [view, setView] = React.useState({ left: Math.max(0, daysBetween(start, today) - 1) * COL, top: 0, width: 1200, height: 700 });
   const [focus, setFocus] = React.useState<Cell>({ row: 0, date: today });
@@ -67,6 +73,9 @@ export const BoardGrid = React.forwardRef<
   const wantFocus = React.useRef(false);
 
   const layout = React.useMemo(() => rowLayout(villas.length, groups, ROW, GROUP), [villas.length, groups]);
+  // `top`: where the first villa starts. `cover`: how much of the top stays on screen while scrolling.
+  const top = HEAD + pools.length * POOL;
+  const cover = pools.length <= PINNED_POOLS ? top : HEAD;
   const row = Math.min(focus.row, Math.max(0, villas.length - 1));
   const x = (date: string) => daysBetween(start, date) * COL;
 
@@ -105,8 +114,8 @@ export const BoardGrid = React.forwardRef<
   }, []);
   const c1 = Math.max(0, Math.floor(view.left / COL) - EXTRA);
   const c2 = Math.min(totalDays, Math.ceil((view.left + view.width - SIDE) / COL) + EXTRA);
-  const r1 = Math.max(0, layout.rowAt(view.top) - EXTRA);
-  const r2 = Math.min(villas.length, layout.rowAt(view.top + view.height - HEAD) + 1 + EXTRA);
+  const r1 = Math.max(0, layout.rowAt(view.top + cover - top) - EXTRA);
+  const r2 = Math.min(villas.length, layout.rowAt(view.top + view.height - top) + 1 + EXTRA);
   const firstDate = addDaysIso(start, c1);
   const lastDate = addDaysIso(start, Math.max(c1, c2 - 1));
   React.useEffect(() => onNeed(firstDate, lastDate), [onNeed, firstDate, lastDate]);
@@ -116,11 +125,11 @@ export const BoardGrid = React.forwardRef<
   const show = (cell: Cell) => {
     const el = box.current!;
     const cx = x(cell.date);
-    const cy = layout.top(cell.row);
+    const cy = layout.top(cell.row) + top - cover;
     if (cx < el.scrollLeft) el.scrollLeft = cx;
     else if (cx + COL > el.scrollLeft + el.clientWidth - SIDE) el.scrollLeft = cx + COL - el.clientWidth + SIDE;
     if (cy < el.scrollTop) el.scrollTop = cy;
-    else if (cy + ROW > el.scrollTop + el.clientHeight - HEAD) el.scrollTop = cy + ROW - el.clientHeight + HEAD;
+    else if (cy + ROW > el.scrollTop + el.clientHeight - cover) el.scrollTop = cy + ROW - el.clientHeight + cover;
   };
   React.useEffect(() => {
     if (!wantFocus.current) return;
@@ -172,7 +181,7 @@ export const BoardGrid = React.forwardRef<
   const cellAt = (e: { clientX: number; clientY: number }): Cell => {
     const r = box.current!.getBoundingClientRect();
     const col = Math.floor((e.clientX - r.left - SIDE + box.current!.scrollLeft) / COL);
-    const line = layout.rowAt(e.clientY - r.top - HEAD + box.current!.scrollTop);
+    const line = layout.rowAt(e.clientY - r.top - top + box.current!.scrollTop);
     return {
       row: Math.max(0, Math.min(villas.length - 1, line)),
       date: addDaysIso(start, Math.max(0, Math.min(totalDays - 1, col))),
@@ -224,7 +233,7 @@ export const BoardGrid = React.forwardRef<
       const { clientX, clientY } = pointer.current;
       if (!clientX) return;
       const dx = clientX > r.right - 40 ? 24 : clientX < r.left + SIDE + 24 ? -24 : 0;
-      const dy = clientY > r.bottom - 32 ? 16 : clientY < r.top + HEAD + 16 ? -16 : 0;
+      const dy = clientY > r.bottom - 32 ? 16 : clientY < r.top + cover + 16 ? -16 : 0;
       if (dx || dy) {
         el.scrollBy(dx, dy);
         followRef.current(live);
@@ -241,7 +250,7 @@ export const BoardGrid = React.forwardRef<
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onEsc);
     };
-  }, [drag]);
+  }, [drag, cover]);
 
   const end = (d: Drag, cancelled: boolean) => {
     if (d.kind === "select") {
@@ -281,12 +290,12 @@ export const BoardGrid = React.forwardRef<
       className={`lc-grid${drag?.kind === "stay" && drag.moved ? " is-dragging" : ""}`}
       role="grid"
       aria-label="Calendar: villas in rows, dates in columns"
-      aria-rowcount={villas.length + groups.length + 1}
+      aria-rowcount={villas.length + groups.length + pools.length + 1}
       aria-colcount={totalDays + 1}
       aria-multiselectable
       onKeyDown={onKeyDown}
     >
-      <div className="lc-plane" style={{ width: SIDE + totalDays * COL, height: HEAD + layout.height }}>
+      <div className="lc-plane" style={{ width: SIDE + totalDays * COL, height: top + layout.height }}>
         <div className="lc-head" role="row" aria-rowindex={1}>
           <div className="lc-corner" role="columnheader" aria-colindex={1}>
             <strong>{monthName(addDaysIso(start, Math.min(totalDays - 1, Math.floor(view.left / COL) + 1)))}</strong>
@@ -307,8 +316,38 @@ export const BoardGrid = React.forwardRef<
           ))}
         </div>
 
+        {pools.length > 0 && (
+          <div className="lc-pools" role="rowgroup" style={{ height: pools.length * POOL, ...(cover === top ? { position: "sticky", top: HEAD } : {}) }}>
+            {pools.map((pool, i) => (
+              <div key={pool.id} role="row" aria-rowindex={i + 2} className="lc-pool" style={{ height: POOL }}>
+                <div role="rowheader" aria-colindex={1} title={`${pool.name}: free villas each night`}>
+                  <strong>{pool.name}</strong>
+                  <small>free</small>
+                </div>
+                {dates.map((d) => {
+                  const n = store.poolNight(pool.id, d);
+                  return (
+                    <div
+                      key={d}
+                      role="gridcell"
+                      aria-colindex={daysBetween(start, d) + 2}
+                      aria-label={n ? `${pool.name}, ${longDay(d)}: ${n.of ? `${poolText(n)} free. ` : ""}${poolHint(n)}` : undefined}
+                      title={n ? poolHint(n) : undefined}
+                      className={d < today ? "is-past" : undefined}
+                      data-full={n && n.of > 0 && n.free.length === 0 ? "" : undefined}
+                      style={{ left: SIDE + x(d) }}
+                    >
+                      {n && poolText(n)}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+
         {groups.map((g, i) => (
-          <div key={g.id} role="row" aria-rowindex={g.before + i + 2} className="lc-group" style={{ top: HEAD + layout.groupTop(i), height: GROUP }}>
+          <div key={g.id} role="row" aria-rowindex={pools.length + g.before + i + 2} className="lc-group" style={{ top: top + layout.groupTop(i), height: GROUP }}>
             <div role="rowheader" aria-colindex={1}>
               <button type="button" className="lc-fold" aria-expanded={!g.folded} onClick={() => p.onFold(g.id)}>
                 <span aria-hidden>▾</span>
@@ -323,7 +362,7 @@ export const BoardGrid = React.forwardRef<
           const r = r1 + i;
           const stays = byVilla.get(v.id) ?? [];
           return (
-            <div key={v.id} role="row" aria-rowindex={r + 2 + groups.filter((g) => g.before <= r).length} className="lc-row" style={{ top: HEAD + layout.top(r) }}>
+            <div key={v.id} role="row" aria-rowindex={pools.length + r + 2 + groups.filter((g) => g.before <= r).length} className="lc-row" style={{ top: top + layout.top(r) }}>
               <div role="rowheader" aria-colindex={1} className="lc-villa">
                 <strong title={v.name}>
                   <Dot ready={v.ready} />

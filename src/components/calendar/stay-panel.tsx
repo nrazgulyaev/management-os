@@ -79,7 +79,7 @@ export function StayPanel({
       )}
       {stay.type && (
         <p>
-          Sold as {stay.type.name}.{" "}
+          Pool: {stay.type.name}.{" "}
           {stay.status === "checked_in" || stay.status === "checked_out"
             ? ""
             : stay.type.pinned

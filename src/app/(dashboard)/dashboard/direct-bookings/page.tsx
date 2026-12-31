@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FigureStrip, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
+import { soldAsLabel } from "@/features/direct-booking/sold-as";
 import { getDepositMetrics } from "@/features/direct-booking/deposits";
 import { getReconciliationMetrics } from "@/features/direct-booking/finance-reconciliation";
 import { getDirectBookingMetrics, listDirectBookingHolds, listDirectBookingRequests } from "@/features/direct-booking/services";
@@ -108,7 +109,7 @@ export default async function DirectBookingsHub() {
                     code={villaCode}
                     href={`${HOME}/requests/${r.id}`}
                     title={[r.guestFirstName, r.guestLastName].filter(Boolean).join(" ")}
-                    sub={[villaName ?? villaCode, hold && stayWhen(hold)].filter(Boolean).join(", ")}
+                    sub={[soldAsLabel(hold?.quoteSnapshotJson, villaName ?? villaCode), hold && stayWhen(hold)].filter(Boolean).join(", ")}
                     main={hold ? sum(hold.totalMinor, hold.currency) : "No price"}
                     mainSub={`Sent ${stayMoment(r.createdAt)}`}
                     said={requestSaid(r.status)}
@@ -126,7 +127,7 @@ export default async function DirectBookingsHub() {
                     photo={photos[h.villaId]}
                     code={villaCode}
                     href={`${HOME}/${h.id}`}
-                    title={villaName ?? villaCode ?? "Villa"}
+                    title={soldAsLabel(h.quoteSnapshotJson, villaName ?? villaCode) ?? "Villa"}
                     sub={stayWhen(h)}
                     main={sum(h.totalMinor, h.currency)}
                     mainSub={h.holdCode}

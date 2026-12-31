@@ -37,25 +37,22 @@ async function notifyRole(
 export async function notifyRequestSubmitted(args: {
   requestId: string;
   requestCode: string;
+  /** A villa, or the pool the guest asked for. */
   villaCode: string | null;
   organizationId?: string | null;
 }): Promise<void> {
-  await notifyRole("concierge", {
-    templateKey: "direct_booking.request_submitted",
-    title: `Direct booking request — ${args.villaCode ?? "villa"}`,
-    body: `Review ${args.requestCode}.`,
-    dedupeKey: `direct-booking-submitted:${args.requestId}`,
-    organizationId: args.organizationId,
-    payload: { requestId: args.requestId },
-  });
-  await notifyRole("booking_manager", {
-    templateKey: "direct_booking.request_submitted",
-    title: `Direct booking request — ${args.villaCode ?? "villa"}`,
-    body: `Review ${args.requestCode}.`,
-    dedupeKey: `direct-booking-submitted-bm:${args.requestId}`,
-    organizationId: args.organizationId,
-    payload: { requestId: args.requestId },
-  });
+  // The operations manager answers the requests of the day.
+  for (const [role, key] of [["concierge", ""], ["booking_manager", "-bm"], ["operations_manager", "-om"]] as const) {
+    await notifyRole(role, {
+      templateKey: "direct_booking.request_submitted",
+      title: `Direct booking request — ${args.villaCode ?? "villa"}`,
+      body: `Review ${args.requestCode}.`,
+      dedupeKey: `direct-booking-submitted${key}:${args.requestId}`,
+      organizationId: args.organizationId,
+      payload: { requestId: args.requestId },
+      priority: role === "operations_manager" ? "high" : "normal",
+    });
+  }
 }
 
 export async function notifyRequestUnderReview(args: {

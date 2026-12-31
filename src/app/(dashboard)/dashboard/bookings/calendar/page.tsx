@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { loadPoolNights } from "@/features/sales-types/pool-nights";
+import { getDb } from "@/lib/db/client";
 import { occupancy } from "@/features/bookings/occupancy";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliDate } from "@/lib/stay-dates";
@@ -111,12 +113,14 @@ export default async function BookingsCalendarPage({
   // "Today" drops the anchor → defaults back to today / the current month.
   const todayHref = calendarHref(range);
 
-  const [conflicts, timeline, villaList, channelList, guestList] = await Promise.all([
+  const db = getDb();
+  const [conflicts, timeline, villaList, channelList, guestList, pools] = await Promise.all([
     safeQuery("bookings.calendar.conflicts", listChannelConflicts(organizationId, windowStart, addDays(windowStart, nights)), []),
     getNext14NightsTimeline(windowStart, nights).catch(() => []),
     listVillas().catch(() => []),
     listBookingChannels().catch(() => []),
     listGuests().catch(() => []),
+    db ? safeQuery("bookings.calendar.pools", loadPoolNights(db, organizationId, windowStart, addDays(windowStart, nights)), []) : [],
   ]);
 
   const care = await careForWindow({ ctx, start: windowStart, nights });
@@ -136,7 +140,7 @@ export default async function BookingsCalendarPage({
           <>
             {hasPermission(ctx, "channels.write") && <ToolSwitch tool="liveCalendar" on label="Try the new calendar" />}
             <Link href="/dashboard/bookings/new-by-type" className="btn btn-secondary btn-sm">
-              Book by type
+              Book a free villa
             </Link>
             <BookingAddButton
               villas={villaList.map((v) => ({
@@ -207,6 +211,7 @@ export default async function BookingsCalendarPage({
               today={todayIso}
               photos={photos}
               care={care.visits}
+              pools={pools}
               canPlanCare={care.canPlan}
             />
           </WorkCard>

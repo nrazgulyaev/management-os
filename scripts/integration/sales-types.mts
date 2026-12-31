@@ -219,4 +219,29 @@ await worker.compareNextVilla((await import("../../src/lib/channel-manager/deliv
 check("10 a villa taken out of use leaves the count", free(l2, 200) === 2 && fx.roomTypes.get(l2.external_room_type_id)?.count_of_rooms === 2, String(free(l2, 200)));
 const still = (await bookings()).find((b) => b.id === fixed);
 check("10 the booking of that very villa never moved", still?.villa_id === S1 && still?.sales_type_id === null);
+
+// ---- 11. free villas of each pool in the team's calendar, and one villa for the whole stay ----
+const { loadPoolNights } = await import("../../src/features/sales-types/pool-nights");
+const { loadCalendarBoard } = await import("../../src/features/calendar/board");
+const { requireDb } = await import("../../src/lib/db/client");
+await direct(P1, 300, 302);
+await direct(P2, 302, 304);
+await sql`insert into villa_rate_overrides (organization_id, villa_id, stay_date, closed) values (${A.orgId}, ${P1}, ${day(305)}, true)`;
+const seen = (await loadPoolNights(requireDb(), A.orgId, day(299), day(307))).find((x) => x.id === T3.id)!;
+const line = seen.nights.map((n) => `${n.free.length}/${n.of}`).join(" ");
+check("11 the calendar counts the free villas of a pool, night by night", line === "2/2 1/2 1/2 1/2 1/2 2/2 1/2 2/2", line);
+check("11 and says which ones are free", seen.nights[1].free.join() === "P2" && seen.nights[3].free.join() === "P1");
+const board = await loadCalendarBoard({ organizationId: A.orgId, from: day(299), to: day(307) });
+check("11 both calendars count the same", JSON.stringify(board.pools.find((x) => x.id === T3.id)) === JSON.stringify(seen));
+check("11 another company sees none of it", (await loadPoolNights(requireDb(), B.orgId, day(299), day(307))).length === 0);
+const deskAsks = (from: number, to: number) => createBookingByTypeAction(null, (() => { const f = new FormData(); for (const [k, v] of Object.entries({ assetTypeId: T3.id, checkIn: day(from), checkOut: day(to), guestName: "Long Guest", adults: "2", grossAmount: "300" })) f.set(k, v); return f; })()).catch((e: { digest?: string; message: string }) => ({ ok: !!e.digest, error: e.message }));
+const split = await deskAsks(300, 304);
+const none = await sql`select 1 from bookings where organization_id = ${A.orgId} and sales_type_id = ${T3.id} and check_in = ${day(300)}`;
+check("11 a stay that would need two villas is refused, though each night has a free one", !split.ok && none.length === 0, JSON.stringify(split));
+await deskAsks(302, 304);
+const [half] = await sql`select villa_id from bookings where organization_id = ${A.orgId} and sales_type_id = ${T3.id} and check_in = ${day(302)}`;
+check("11 the part that fits one villa is taken", half?.villa_id === P1 && (await overlaps()) === 0, code(half?.villa_id));
+await sql`update villa_pool_members set from_date = ${day(301)} where villa_id = ${S1}`;
+const later = (await loadPoolNights(requireDb(), A.orgId, day(299), day(303))).find((x) => x.id === T.id)!;
+check("11 a villa counts from the day it joins the pool", later.nights.map((n) => n.of).join() === "1,1,2,2", later.nights.map((n) => n.of).join());
 await done();

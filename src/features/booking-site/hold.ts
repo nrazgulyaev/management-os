@@ -39,6 +39,7 @@ export async function createSiteHold(
   input: { villaId: string; checkIn: string; checkOut: string; guests: number; coupon?: string | null },
   who: { ip: string | null; userAgent: string | null },
 ): Promise<BookResult> {
+  // `villaIds` of a public site are listings, so a pool is asked for by its main villa.
   if (site.preview || !site.villaIds.includes(input.villaId) || !Number.isInteger(input.guests) || input.guests < 1) return no("failed");
   if (stayProblem(input.checkIn, input.checkOut, baliDate())) return no("unavailable");
   const [villa] = await loadVillas(site.organizationId, [input.villaId]);

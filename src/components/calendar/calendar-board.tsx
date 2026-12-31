@@ -87,6 +87,7 @@ export function CalendarBoard({
     }
   }, []);
   const { rows, groups } = React.useMemo(() => groupVillas(shown, folded), [shown, folded]);
+  const pools = React.useMemo(() => store.pools.filter((p) => shown.some((v) => p.villaIds.includes(v.id))), [store, shown]);
   const fold = (projectId: string) => {
     const next = new Set(folded);
     if (!next.delete(projectId)) next.add(projectId);
@@ -267,11 +268,11 @@ export function CalendarBoard({
           }}
         >
           {phone ? (
-            <BoardPhone {...{ store, byVilla, start, end, filters, selection, groups }} onFold={fold} villas={rows} today={initial.today} onNeed={need} onSelect={select} onOpenStay={open} />
+            <BoardPhone {...{ store, byVilla, start, end, filters, selection, groups, pools }} onFold={fold} villas={rows} today={initial.today} onNeed={need} onSelect={select} onOpenStay={open} />
           ) : (
             <BoardGrid
               ref={grid}
-              {...{ store, byVilla, start, totalDays, filters, selection, groups }}
+              {...{ store, byVilla, start, totalDays, filters, selection, groups, pools }}
               onFold={fold}
               villas={rows}
               today={initial.today}

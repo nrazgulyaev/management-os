@@ -12,7 +12,9 @@ import { getDepositForRequest } from "@/features/direct-booking/deposits";
 import { calculateBalanceDue } from "@/features/direct-booking/finance-pure";
 import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
 import { getRequestDetailById } from "@/features/direct-booking/services";
+import { soldAs } from "@/features/direct-booking/sold-as";
 import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { onlineCharge } from "@/features/direct-booking/stay-payments";
 import { guestsSaid, incomeSaid, requestSaid, stageSaid, sum } from "@/features/direct-booking/words";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { getDb } from "@/lib/db/client";
@@ -39,11 +41,12 @@ export default async function DirectBookingRequestDetailPage({
   const organizationId = await requireOrgId();
   const detail = await getRequestDetailById(id, organizationId);
   if (!detail) notFound();
-  // Director / super_admin / booking_manager (holders of `direct_booking.manage`)
-  // may convert without a paid deposit. Same flag the action re-checks.
+  // Who may book without a paid deposit. The action checks the same.
   const ctx = await getCurrentUserContext();
-  const canOverrideConvert = hasPermission(ctx, "direct_booking.manage");
   const { request: r, hold, villaName, villaCode, events, booking } = detail;
+  const canOverrideConvert =
+    hasPermission(ctx, "direct_booking.manage") ||
+    (hasPermission(ctx, "direct_booking.convert") && !!hold && !(await onlineCharge(organizationId, hold.totalMinor, hold.currency)));
   const canSeeMoney = hasPermission(ctx, "direct_booking.deposit.read");
   const deposit = canSeeMoney ? await getDepositForRequest(r.id, organizationId) : null;
   const money = canSeeMoney && deposit ? await safeQuery("request.money", getStayMoney(organizationId, { requestId: r.id }), null, 8000) : null;
@@ -108,6 +111,7 @@ export default async function DirectBookingRequestDetailPage({
     guestThread = thread ?? null;
   }
   const photos = await getVillaHeroUrls([r.villaId]).catch((): Record<string, string> => ({}));
+  const pool = soldAs(hold?.quoteSnapshotJson);
   const canPay = canSeeMoney && hasPermission(ctx, "direct_booking.deposit.write");
   const payable = !!deposit && ["draft", "pending", "requires_action"].includes(deposit.status);
   const paid = !!deposit && ["paid", "manually_marked_paid"].includes(deposit.status);
@@ -137,7 +141,7 @@ export default async function DirectBookingRequestDetailPage({
         villa={villaName ?? "Villa"}
         code={villaCode}
         title={[r.guestFirstName, r.guestLastName].filter(Boolean).join(" ")}
-        facts={[guestsSaid(r.guestCount), r.requestCode, `Sent ${stayMoment(r.createdAt)}`]}
+        facts={[...(pool ? [`Asked for: ${pool.name}`] : []), guestsSaid(r.guestCount), r.requestCode, `Sent ${stayMoment(r.createdAt)}`]}
         said={requestSaid(r.status)}
         price={hold ? sum(hold.totalMinor, hold.currency) : "No price"}
         priceSub={paid ? (balance > 0n ? `${sum(balance, hold!.currency)} to pay later` : "Paid") : "Not paid yet"}
@@ -195,6 +199,7 @@ export default async function DirectBookingRequestDetailPage({
           </section>
           <section>
             <h2>The stay</h2>
+            {pool && !booking && <p>{`The dates are held in ${villaName ?? villaCode ?? "one villa"}. The system may still choose another villa of ${pool.name}.`}</p>}
             <p>{[r.guestCountry && `From ${r.guestCountry}`, r.purposeOfStay && humanize(r.purposeOfStay), r.arrivalTime ? `Arrives at ${r.arrivalTime}` : "Arrival time not known"].filter(Boolean).join(". ")}</p>
             <div className="ways">
               <Link href={`${HOME}/${r.holdId}`}>Held dates</Link>

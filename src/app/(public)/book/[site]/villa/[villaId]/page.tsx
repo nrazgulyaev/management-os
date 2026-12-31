@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ActionBar, SiteShell } from "@/components/booking-site/site-shell";
@@ -10,10 +10,11 @@ import { requireDb } from "@/lib/db/client";
 import { baliDate } from "@/features/availability/villa-availability";
 import { bookStayAction } from "@/features/booking-site/guest-actions";
 import { couponAttemptAllowed } from "@/features/booking-site/hold";
+import { listingOf } from "@/features/booking-site/pools";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
 import { formatDay, formatMoney, isIsoDate, stayProblem, stayTerms, type CouponProblem } from "@/features/booking-site/pure";
-import { applyCoupon, findCoupon, fits, getPublicSite, loadVillas, normalizeCode, payPreview, quoteVillas, siteLang } from "@/features/booking-site/services";
+import { applyCoupon, findCoupon, fits, getPublicSite, leastFree, loadVillas, normalizeCode, poolsOf, payPreview, quoteVillas, siteLang } from "@/features/booking-site/services";
 import { tripText } from "@/features/booking-site/trip-text";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,14 @@ type Props = { params: Promise<{ site: string; villaId: string }>; searchParams:
 async function load(props: Props) {
   const { site: slug, villaId } = await props.params;
   const site = await getPublicSite(slug);
-  if (!site || !site.villaIds.includes(villaId)) return null;
+  if (!site) return null;
+  // An old link to a villa that is now sold as a pool opens the pool.
+  const listing = listingOf(await poolsOf(site.organizationId), villaId);
+  if (!site.villaIds.includes(listing)) return null;
+  if (listing !== villaId) {
+    const q = Object.entries(await props.searchParams).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []));
+    permanentRedirect(`/book/${site.slug}/villa/${listing}?${new URLSearchParams(q)}`);
+  }
   const [villa] = await loadVillas(site.organizationId, [villaId]);
   return villa ? { site, villa } : null;
 }
@@ -72,7 +80,7 @@ export default async function SiteVillaPage(props: Props) {
   if (month < today.slice(0, 7) || month > monthOf(today, 17)) month = today.slice(0, 7);
   const months = [month, monthOf(month, 1)];
   const from = checkIn && checkIn < `${month}-01` && !checkOut ? checkIn : `${month}-01`;
-  const window = (await quoteVillas(site.organizationId, [villa], from, `${monthOf(month, 2)}-01`, { ignoreStayLimits: true })).get(villa.id);
+  const window = (await quoteVillas(site.organizationId, [villa], from, `${monthOf(month, 2)}-01`, { ignoreStayLimits: true, window: true })).get(villa.id);
   const nights = (window?.nightly ?? []).map((n) => ({ date: n.date, free: n.available && n.date >= today, priceMinor: n.finalRateMinor }));
 
   // The stay the guest picked, with every rule applied.
@@ -109,7 +117,9 @@ export default async function SiteVillaPage(props: Props) {
               ? t.villa.closedDeparture
               : quote.available
                 ? t.villa.noPrice
-                : t.villa.unavailable
+                : quote.split
+                  ? t.villa.split
+                  : t.villa.unavailable
         : quote === null
           ? t.villa.noPrice
           : null;
@@ -163,8 +173,9 @@ export default async function SiteVillaPage(props: Props) {
         <header className="flex flex-col gap-1">
           <h1 className="text-display text-3xl md:text-4xl font-medium break-words">{villa.name}</h1>
           <p className="text-sm text-ink-tertiary break-words">
-            {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.location].filter(Boolean).join(" · ")}
+            {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.sameVillas > 1 ? t.search.sameVillas(villa.sameVillas) : null, villa.location].filter(Boolean).join(" · ")}
           </p>
+          {villa.sameVillas > 1 && <p className="max-w-[640px] pt-1 text-sm text-ink-secondary">{t.villa.poolNote}</p>}
           <div className="not-framed flex flex-wrap items-start gap-2 pt-2">
             {!site.preview && <ShareButton path={`${path}?${shared}`} title={villa.name} lang={lang} />}
             <Link href={`/book/${site.slug}/together?villa=${villa.id}&${shared}`} rel="nofollow" className="btn btn-secondary btn-sm min-h-11">
@@ -320,6 +331,7 @@ export default async function SiteVillaPage(props: Props) {
                   <span>{t.villa.total}</span>
                   <span className="text-right">{money(total)}</span>
                 </p>
+                {stay.villasFree && <p className="text-ink-secondary">{t.search.left(leastFree(stay.villasFree))}</p>}
                 <CancelLine terms={terms} lang={lang} />
                 {pay && (
                   <>

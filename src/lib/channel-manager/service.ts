@@ -253,7 +253,7 @@ async function findSpot(
     current: standing ?? undefined,
   });
   if (placed) return { ...placed, conflicts: [] };
-  if (locked.length === 0) throw new Error(`The type "${type.name}" has no villas.`);
+  if (locked.length === 0) throw new Error(`The pool "${type.name}" has no villas.`);
   const ways = await Promise.all(locked.map(async (villaId) => ({ villaId, conflicts: await inVilla(villaId), movedBookingIds: [] })));
   // A villa outside its time in the type can look free, but it is not for this guest.
   const taken = ways.filter((w) => w.conflicts.length > 0);
@@ -698,7 +698,7 @@ async function acceptIntoType(
       if (applied.outcome === "conflict_pending") {
         const [now] = await tx.select({ against: channelReservations.conflictWithBookingId }).from(channelReservations).where(eq(channelReservations.id, row.id));
         const [old] = now?.against ? await tx.select({ id: bookings.id, status: bookings.status }).from(bookings).where(and(eq(bookings.id, now.against), eq(bookings.organizationId, orgId))) : [];
-        if (!old) return { error: "No villa of this type is free for the whole stay, and what is in the way is not a booking. Free a villa in the calendar first." };
+        if (!old) return { error: "No villa of this pool is free for the whole stay, and what is in the way is not a booking. Free a villa in the calendar first." };
         // The person agreed to cancel the booking they were shown, not another one.
         if (old.id !== row.conflictWithBookingId) return { error: "Another booking is in the way now. Reload the page and look again." };
         if (!["confirmed", "tentative", "inquiry"].includes(old.status)) {
@@ -712,7 +712,7 @@ async function acceptIntoType(
       return { cancelledBookingId, bookingId: applied.internalBookingId ?? null, movedBookingIds: applied.movedBookingIds };
     });
   } catch (err) {
-    if (err === undo) return { error: "More than one booking is in the way in every villa of this type. Move or cancel them one by one first." };
+    if (err === undo) return { error: "More than one booking is in the way in every villa of this pool. Move or cancel them one by one first." };
     throw err;
   }
 }
@@ -1133,7 +1133,7 @@ export async function syncInventoryForConnection(
   }
   const { villaId } = connection;
   // A type of villas has direct connections only; its numbers go out through the queue.
-  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a type of villas and is sent by itself." });
+  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a pool of villas and is sent by itself." });
 
   const horizon = opts.horizonMonths ?? 18;
   // Channels work in the villa's own dates: "today" is today in Bali.
@@ -1259,7 +1259,7 @@ export async function syncRatesForConnection(
   }
   const { villaId } = connection;
   // A type of villas has direct connections only; its numbers go out through the queue.
-  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a type of villas and is sent by itself." });
+  if (!villaId) return zeroOrchestrationResult({ error: "This connection sells a pool of villas and is sent by itself." });
 
   const horizon = opts.horizonMonths ?? 18;
   // Channels work in the villa's own dates: "today" is today in Bali.
