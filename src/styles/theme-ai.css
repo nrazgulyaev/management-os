@@ -52,3 +52,20 @@
 }
 .fin-form + .ask-talk { margin-top: 24px; }
 .fin-form + .chat-write { margin-top: 18px; }
+
+/* Rules that make tasks from bookings. */
+.stays.task-rules > li { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) 120px auto; }
+.stays.task-rules .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 6px; }
+.stays.task-rules .acts > .btn { background: var(--t-accent-weak); color: var(--t-accent-deep); }
+.stays.task-rules .said small { white-space: normal; }
+.rule-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 34px; margin: 0; padding: 0; list-style: none; }
+.rule-steps b { font-family: var(--t-display); font-size: 20px; font-weight: 400; color: var(--t-ink); }
+.rule-steps p { margin: 5px 0 0; font-size: 15px; line-height: 1.55; color: var(--t-ink-2); }
+.rule-steps a { color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; }
+.rule-example { grid-column: 1 / -1; margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--t-canvas); font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
+.rule-example:empty { display: none; }
+@media (max-width: 1080px) {
+  .work .stays.task-rules > li > .acts { grid-area: 4 / 1 / auto / -1; justify-self: start; justify-content: flex-start; margin-top: 6px; }
+  .rule-steps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) { .stays.task-rules .acts .btn { min-height: 44px; } }

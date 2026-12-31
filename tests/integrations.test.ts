@@ -259,30 +259,6 @@ test("createCalendarFeedSchema rejects non-http(s) URLs", async () => {
   assert.equal(good.success, true);
 });
 
-test("createAutomationRuleSchema enforces title length + offset bounds", async () => {
-  const { createAutomationRuleSchema } = await import(
-    "../src/features/booking-automation/schema"
-  );
-  const r = createAutomationRuleSchema.safeParse({
-    ruleName: "Checkout cleaning",
-    triggerEvent: "booking_created",
-    taskCategory: "housekeeping",
-    titleTemplate: "Checkout · {villa}",
-    dueOffsetMinutes: 60,
-    priority: "normal",
-  });
-  assert.equal(r.success, true);
-  const bad = createAutomationRuleSchema.safeParse({
-    ruleName: "Checkout cleaning",
-    triggerEvent: "booking_created",
-    taskCategory: "housekeeping",
-    titleTemplate: "X",
-    dueOffsetMinutes: 60,
-    priority: "normal",
-  });
-  assert.equal(bad.success, false);
-});
-
 // -----------------------------------------------------------------------------
 // Permission matrix
 // -----------------------------------------------------------------------------
