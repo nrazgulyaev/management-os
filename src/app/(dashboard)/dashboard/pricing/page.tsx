@@ -215,6 +215,7 @@ export default async function PricingProductionView({
     override: c.overrideMinor !== null ? Number(c.overrideMinor) / 100 : null,
   }));
 
+  const newRules = `/dashboard/pricing/rule-sets/new${selectedVillaId ? `?villa=${selectedVillaId}` : ""}`;
   const peers = compRows.filter((r) => r.adrUsd > 0).sort((a, b) => b.adrUsd - a.adrUsd);
   const topRate = peers[0]?.adrUsd ?? 1;
 
@@ -235,7 +236,7 @@ export default async function PricingProductionView({
             <Link href="/dashboard/pricing/autopilot" className="btn btn-secondary">
               Autopilot
             </Link>
-            <Link href={ruleSet ? `/dashboard/pricing/rule-sets/${ruleSet.id}` : "/dashboard/pricing/rule-sets/new"} className="btn btn-accent">
+            <Link href={ruleSet ? `/dashboard/pricing/rule-sets/${ruleSet.id}` : newRules} className="btn btn-accent">
               {ruleSet ? "Change rules" : "Make price rules"}
             </Link>
           </>
@@ -270,7 +271,7 @@ export default async function PricingProductionView({
                 : "Set a base price, then say how it changes: weekends, busy weeks, last days before arrival. The line for the next two months appears here."}
             </p>
             {!ruleSet && (
-              <Link href="/dashboard/pricing/rule-sets/new" className="btn btn-primary">
+              <Link href={newRules} className="btn btn-primary">
                 Make price rules
               </Link>
             )}

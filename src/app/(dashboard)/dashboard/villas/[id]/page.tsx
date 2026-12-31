@@ -96,7 +96,7 @@ export default async function VillaDetailPage({
         <div className="say">
           <StateDot tone={state?.tone ?? "quiet"}>{state?.label ?? villa.status}</StateDot>
           <strong>{villa.currentNightlyRateUsd !== null ? `$${villa.currentNightlyRateUsd.toLocaleString("en-US")}` : "No price"}</strong>
-          <p>{villa.currentNightlyRateUsd !== null ? "a night, before price rules" : "Set the usual price a night in Edit."}</p>
+          <p>{villa.currentNightlyRateUsd !== null ? "starting price a night" : "Add it any time in Edit, or set prices in Prices."}</p>
           <dl>
             <div>
               <dt>Bedrooms</dt>
