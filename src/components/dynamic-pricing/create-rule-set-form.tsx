@@ -13,9 +13,9 @@ export interface RulePlaces {
 }
 
 /** The first step: who the prices are for and the base price. Rules are added on the next page. */
-export function CreateRuleSetForm({ projects, villas, onCancel }: RulePlaces & { onSuccess?: () => void; onCancel?: () => void }) {
+export function CreateRuleSetForm({ projects, villas, onCancel, start: from }: RulePlaces & { /** The villa the person came from: its starting price is the first base price. */ start?: { villaId: string; base: number | null }; onSuccess?: () => void; onCancel?: () => void }) {
   const router = useRouter();
-  const [scope, setScope] = React.useState("global");
+  const [scope, setScope] = React.useState(from ? "villa" : "global");
   const [error, setError] = React.useState<string | null>(null);
   const [busy, start] = React.useTransition();
 
@@ -66,7 +66,7 @@ export function CreateRuleSetForm({ projects, villas, onCancel }: RulePlaces & {
         )}
         {scope === "villa" && (
           <Field label="Villa" htmlFor="new-set-villa">
-            <select id="new-set-villa" className="select" name="villaId" required>
+            <select id="new-set-villa" className="select" name="villaId" defaultValue={from?.villaId} required>
               {villas.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -78,7 +78,7 @@ export function CreateRuleSetForm({ projects, villas, onCancel }: RulePlaces & {
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-4">
         <Field label="Base price of a night" htmlFor="new-set-base">
-          <input id="new-set-base" className="input" name="base" type="number" min={0} step="any" inputMode="decimal" required placeholder="250" />
+          <input id="new-set-base" className="input" name="base" type="number" min={0} step="any" inputMode="decimal" required defaultValue={from?.base ?? undefined} placeholder="250" />
         </Field>
         <Field label="Currency" htmlFor="new-set-currency">
           <input id="new-set-currency" className="input" name="currency" required minLength={3} maxLength={8} defaultValue="USD" />
