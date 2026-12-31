@@ -179,3 +179,18 @@
     border-radius: 20px 20px 0 0; box-shadow: var(--shadow-floating);
   }
 }
+
+/* free villas of each pool, above the villas */
+[data-product] .lc-pools { position: relative; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
+[data-product] .lc-pool { position: relative; }
+[data-product] .lc-pool + .lc-pool { border-top: 1px solid var(--line-soft); }
+[data-product] .lc-pool > [role="rowheader"] { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; gap: 6px; width: 200px; height: 100%; padding: 0 14px; border-right: 1px solid var(--line-strong); background: var(--paper); font-size: 13px; }
+[data-product] .lc-pool strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-product] .lc-pool small { flex: none; font-size: 12px; color: var(--ink-3); }
+[data-product] .lc-pool > [role="gridcell"] { position: absolute; top: 0; display: grid; place-items: center; width: 64px; height: 100%; border-right: 1px solid var(--line-soft); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+[data-product] .lc-pool > .is-past { font-weight: 400; color: var(--ink-3); }
+[data-product] :is(.lc-pool, .lc-phone-pool) [data-full] { font-weight: 400; color: var(--terra); }
+[data-product] .lc-phone-pool { margin: 10px 0 14px; }
+[data-product] .lc-phone-pool > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+[data-product] .lc-phone-pool span { padding: 9px 0; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; }
+[data-product] .lc-phone-pool span + span { border-left: 1px solid var(--line-soft); }

@@ -3,8 +3,9 @@
 import { ChannelMark } from "@/components/channels/channel-mark";
 import * as React from "react";
 import type { BoardStay, BoardVilla } from "@/features/calendar/board-types";
+import { poolHint, poolText } from "@/features/sales-types/pool-count";
 import { CellFace, cellLabel, Dot } from "./board-grid";
-import { addDaysIso, channelLabel, dayMonth, daysBetween, isWeekend, longDay, matches, plural, stayOn, weekday, type BoardStore, type Filters, type Group, type Selection } from "./board-math";
+import { addDaysIso, channelLabel, dayMonth, daysBetween, isWeekend, longDay, matches, plural, stayOn, weekday, type BoardPool, type BoardStore, type Filters, type Group, type Selection } from "./board-math";
 
 const WEEK = 7;
 
@@ -16,6 +17,7 @@ export function BoardPhone({
   store,
   villas,
   groups,
+  pools,
   onFold,
   byVilla,
   start,
@@ -30,6 +32,7 @@ export function BoardPhone({
   store: BoardStore;
   villas: BoardVilla[];
   groups: Group[];
+  pools: BoardPool[];
   onFold: (projectId: string) => void;
   byVilla: Map<string, BoardStay[]>;
   start: string;
@@ -80,6 +83,23 @@ export function BoardPhone({
           </span>
         ))}
       </div>
+      {pools.map((pool) => (
+        <section key={pool.id} className="lc-phone-pool" aria-label={`${pool.name}: free villas`}>
+          <h3>
+            {pool.name} <small>free villas</small>
+          </h3>
+          <div>
+            {dates.map((d) => {
+              const n = store.poolNight(pool.id, d);
+              return (
+                <span key={d} data-full={n && n.of > 0 && n.free.length === 0 ? "" : undefined} aria-label={n ? `${longDay(d)}: ${n.of ? `${poolText(n)} free. ` : ""}${poolHint(n)}` : undefined} role="img">
+                  {n && poolText(n)}
+                </span>
+              );
+            })}
+          </div>
+        </section>
+      ))}
       {(groups.length > 0 ? groups : [null]).map((g, at) => (
         <React.Fragment key={g?.id ?? "all"}>
           {g && (

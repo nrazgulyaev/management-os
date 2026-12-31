@@ -9,6 +9,7 @@ import { CarePopover } from "@/components/villa-care/care-popover";
 import { CARE, CARE_KINDS } from "@/features/villa-care/care-plan";
 import type { CareVisit } from "@/features/villa-care/board";
 import type { CalendarBlock, CalendarVillaRow } from "@/features/bookings/bookings-cabinet-queries";
+import { poolHint, poolText, type PoolNights } from "@/features/sales-types/pool-count";
 import { blockSpan, lanes, occupancy } from "@/features/bookings/occupancy";
 import { nightsBetween, stayDay } from "@/lib/stay-dates";
 
@@ -59,6 +60,7 @@ export function OccupancyCalendar({
   today,
   photos = {},
   care = [],
+  pools = [],
   canPlanCare = false,
 }: {
   timeline: CalendarVillaRow[];
@@ -71,6 +73,8 @@ export function OccupancyCalendar({
   photos?: Record<string, string>;
   /** Care visits inside the window. */
   care?: CareVisit[];
+  /** Pools sold as one listing: how many of their villas are free each night. */
+  pools?: PoolNights[];
   canPlanCare?: boolean;
 }) {
   const [open, setOpen] = React.useState<{ villaId: string; date: string; anchor: DOMRect } | null>(null);
@@ -138,6 +142,20 @@ export function OccupancyCalendar({
               ))}
             </div>
           </div>
+          {pools.map((p) => (
+            <div key={p.id} className="nt-row free pool">
+              <div className="name" title={p.name}>
+                <span>{p.name}</span>
+              </div>
+              <div className="cells">
+                {p.nights.map((n, i) => (
+                  <div key={days[i]!.iso} data-mark={days[i]!.mark} data-full={n.of > 0 && n.free.length === 0 ? "" : undefined} title={poolHint(n)}>
+                    {poolText(n)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
           {timeline.map((v) => {
             const placed = lanes(v.blocks);
             const count = Math.max(1, ...placed.map((p) => p.lane + 1));

@@ -528,7 +528,7 @@ export default async function BookingDetailPage({
         <p>{[b.villaCode, b.projectName].filter(Boolean).join(", ")}</p>
         {b.salesType && (
           <p>
-            Sold as {b.salesType.name}.{" "}
+            Pool: {b.salesType.name}.{" "}
             {b.salesType.pinned
               ? "A person chose this villa, so it stays."
               : villaSettled({ salesTypeId: b.salesType.id, villaPinnedAt: null, status: b.status, checkIn: b.checkIn }, b.salesType.settleDays, baliDate())

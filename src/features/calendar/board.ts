@@ -14,6 +14,7 @@ import { channelNights } from "@/features/dynamic-pricing/quote-pure";
 import { loadVillaPricing } from "@/features/dynamic-pricing/services";
 import { readyDot } from "@/features/readiness/lifecycle";
 import { listSalesTypes, typeMembers } from "@/features/sales-types/calendar";
+import { loadPoolNights } from "@/features/sales-types/pool-nights";
 import { FLAG, type BoardData, type BoardNights, type BoardStay, type BoardVilla } from "./board-types";
 
 /**
@@ -74,7 +75,7 @@ export async function loadCalendarBoard(input: {
   const channelKey = input.channelKey ?? "direct";
   const today = baliDate();
   const db = getDb();
-  if (!db) return { from, to, today, villas: [], nights: {}, reasons: [], stays: [] };
+  if (!db) return { from, to, today, villas: [], nights: {}, reasons: [], stays: [], pools: [] };
 
   const list = await listBoardVillas(db, organizationId);
   const ids = list.map((v) => v.id);
@@ -132,7 +133,8 @@ export async function loadCalendarBoard(input: {
     nights[v.id] = out;
   }
 
-  return { from, to, today, villas: list, nights, reasons, stays: await describe(db, organizationId, taken) };
+  const [stays, pools] = await Promise.all([describe(db, organizationId, taken), loadPoolNights(db, organizationId, from, to, facts)]);
+  return { from, to, today, villas: list, nights, reasons, stays, pools };
 }
 
 const BLOCK_NAMES: Record<string, string> = {

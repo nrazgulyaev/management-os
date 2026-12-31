@@ -184,7 +184,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     villaId: b.villaId,
     villaCode: row.villaCode ?? null,
     villaName: row.villaName ?? null,
-    salesType: b.salesTypeId ? { id: b.salesTypeId, name: row.typeName ?? "a type", settleDays: row.settleDays ?? 0, pinned: b.villaPinnedAt !== null } : null,
+    salesType: b.salesTypeId ? { id: b.salesTypeId, name: row.typeName ?? "a pool", settleDays: row.settleDays ?? 0, pinned: b.villaPinnedAt !== null } : null,
     projectId: row.projectId ?? null,
     projectName: row.projectName ?? null,
     channelKey: row.channelKey ?? null,

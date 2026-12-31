@@ -1,3 +1,4 @@
+import type { PoolNights } from "@/features/sales-types/pool-count";
 import { addDaysIso } from "@/features/availability/villa-availability";
 import { FLAG, type BoardData, type BoardNights, type BoardStay, type BoardVilla } from "@/features/calendar/board-types";
 
@@ -63,10 +64,13 @@ export function filterVillas(villas: BoardVilla[], stays: BoardStay[], f: Filter
 /** Stays that do not match the channel or status are still taken, only paler. */
 export const matches = (s: BoardStay, f: Filters) => (!f.channel || s.channelKey === f.channel) && (!f.status || s.status === f.status);
 
+export type BoardPool = Pick<PoolNights, "id" | "name" | "villaIds">;
+
 /** Loaded pieces of the calendar joined into one, by villa and date. */
 export class BoardStore {
   readonly villas: BoardVilla[];
   readonly stays: BoardStay[];
+  readonly pools: BoardPool[];
   private readonly parts: BoardData[];
 
   constructor(parts: BoardData[]) {
@@ -75,6 +79,16 @@ export class BoardStore {
     const seen = new Map<string, BoardStay>();
     for (const p of this.parts) for (const s of p.stays) seen.set(`${s.kind}:${s.id}`, s);
     this.stays = [...seen.values()];
+    const pools = new Map<string, BoardPool>();
+    for (const p of this.parts) for (const { id, name, villaIds } of p.pools) pools.set(id, { id, name, villaIds });
+    this.pools = [...pools.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Null = not loaded yet. */
+  poolNight(poolId: string, date: string): PoolNights["nights"][number] | null {
+    const p = this.parts.find((x) => x.from <= date && date < x.to);
+    if (!p) return null;
+    return p.pools.find((x) => x.id === poolId)?.nights[daysBetween(p.from, date)] ?? { of: 0, free: [] };
   }
 
   night(villaId: string, date: string): { price: number | null; minStay: number; flags: number; why: string } | null {

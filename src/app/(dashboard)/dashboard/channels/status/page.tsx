@@ -134,7 +134,7 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
       <div className="ch-row">
         <div className="ch-label">
           <strong>{v.name}</strong>
-          <span className="ch-sub">{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one type` : v.project}</span>
+          <span className="ch-sub">{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one pool` : v.project}</span>
         </div>
         <VillaStateBadge state={v.state} companyStopped={companyStopped} />
       </div>
