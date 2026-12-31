@@ -54,9 +54,9 @@
 .picks > label:focus-within, .picks > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
 .picks > button:disabled { cursor: default; }
 .picks > button[aria-pressed="false"]:disabled { opacity: 0.55; }
-.picks > button[aria-pressed="true"] { background: var(--t-hero); color: #fff; }
-.picks > button[aria-pressed="true"]:is([data-pick="fail"], [data-pick="failed"]) { background: var(--danger); }
-.picks > button[aria-pressed="true"]:is([data-pick="na"], [data-pick="skipped"], [data-pick="not_applicable"]) { background: var(--t-ink-3); }
+.picks > button[aria-pressed="true"] { background: var(--t-accent-weak); color: var(--t-accent-deep); box-shadow: inset 0 0 0 1.5px var(--t-accent); }
+.picks > button[aria-pressed="true"]:is([data-pick="fail"], [data-pick="failed"]) { background: var(--danger); color: #fff; box-shadow: none; }
+.picks > button[aria-pressed="true"]:is([data-pick="na"], [data-pick="skipped"], [data-pick="not_applicable"]) { background: var(--t-ink-3); color: #fff; box-shadow: none; }
 .sheet-form.take { width: 100%; }
 
 /* A villa check, point by point */
