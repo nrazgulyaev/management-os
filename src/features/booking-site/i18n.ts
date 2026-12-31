@@ -4,6 +4,24 @@ import type { CouponProblem, SiteLang, StayProblem } from "./pure";
 
 const en = {
   langName: "English",
+  widget: {
+    checkIn: "Check-in",
+    checkOut: "Check-out",
+    guests: "Guests",
+    dates: "Dates of your stay",
+    addDate: "Add date",
+    check: "Check dates",
+    book: "Book your stay",
+    close: "Close",
+    fewer: "One guest fewer",
+    more: "One guest more",
+    earlier: "Earlier",
+    later: "Later",
+    clear: "Clear dates",
+    pickIn: "Choose your arrival day",
+    pickOut: "Now choose your departure day",
+    openPage: "Open in a new window",
+  },
   search: {
     checkIn: "Check-in",
     checkOut: "Check-out",
@@ -152,6 +170,7 @@ const en = {
     expired: { title: "The hold has ended", body: "The dates were released. Choose them again to book." },
     cancelled: { title: "This booking was cancelled", body: "The dates are no longer held." },
     keepLink: "Keep this link. It is the only way back to your booking, and we do not send it by email.",
+    saveLink: "Save the link",
     status: "Booking status",
     again: "Choose dates again",
     errors: {
@@ -187,7 +206,7 @@ const en = {
     title: "Your request is with our team",
     body: "A person checks the dates and answers you. Nothing has been paid.",
     next: "What happens next",
-    steps: ["We check the dates with the team at the villa.", "We contact you with the answer and how to pay.", "If the dates cannot be taken, we suggest others."],
+    steps: ["We hold the dates for you for 24 hours and check them with the team at the villa.", "We contact you with the answer and how to pay.", "If the dates cannot be taken, we suggest others."],
   },
   ended: {
     expiredBadge: "Expired",
@@ -284,6 +303,24 @@ export type SiteText = typeof en;
 
 const ru: SiteText = {
   langName: "Русский",
+  widget: {
+    checkIn: "Заезд",
+    checkOut: "Выезд",
+    guests: "Гости",
+    dates: "Даты проживания",
+    addDate: "Выбрать дату",
+    check: "Проверить даты",
+    book: "Забронировать",
+    close: "Закрыть",
+    fewer: "На одного гостя меньше",
+    more: "На одного гостя больше",
+    earlier: "Раньше",
+    later: "Позже",
+    clear: "Сбросить даты",
+    pickIn: "Выберите день заезда",
+    pickOut: "Теперь выберите день выезда",
+    openPage: "Открыть в новом окне",
+  },
   search: {
     checkIn: "Заезд",
     checkOut: "Выезд",
@@ -432,6 +469,7 @@ const ru: SiteText = {
     expired: { title: "Удержание закончилось", body: "Даты освобождены. Чтобы забронировать, выберите их снова." },
     cancelled: { title: "Бронирование отменено", body: "Даты больше не удерживаются." },
     keepLink: "Сохраните эту ссылку. Это единственный путь к вашей брони, по почте мы её не присылаем.",
+    saveLink: "Сохранить ссылку",
     status: "Статус брони",
     again: "Выбрать даты снова",
     errors: {
@@ -467,7 +505,7 @@ const ru: SiteText = {
     title: "Ваша заявка у команды",
     body: "Сотрудник проверит даты и ответит вам. Ничего не оплачено.",
     next: "Что дальше",
-    steps: ["Проверим даты с командой виллы.", "Свяжемся с ответом и способом оплаты.", "Если даты занять нельзя, предложим другие."],
+    steps: ["Держим даты за вами 24 часа и проверяем их с командой виллы.", "Свяжемся с ответом и способом оплаты.", "Если даты занять нельзя, предложим другие."],
   },
   ended: {
     expiredBadge: "Истекло",
@@ -568,6 +606,24 @@ function ruNights(n: number): string {
 
 const id: SiteText = {
   langName: "Bahasa Indonesia",
+  widget: {
+    checkIn: "Check-in",
+    checkOut: "Check-out",
+    guests: "Tamu",
+    dates: "Tanggal menginap",
+    addDate: "Pilih tanggal",
+    check: "Cek tanggal",
+    book: "Pesan sekarang",
+    close: "Tutup",
+    fewer: "Kurangi satu tamu",
+    more: "Tambah satu tamu",
+    earlier: "Sebelumnya",
+    later: "Berikutnya",
+    clear: "Hapus tanggal",
+    pickIn: "Pilih hari kedatangan",
+    pickOut: "Sekarang pilih hari keberangkatan",
+    openPage: "Buka di jendela baru",
+  },
   search: {
     checkIn: "Check-in",
     checkOut: "Check-out",
@@ -716,6 +772,7 @@ const id: SiteText = {
     expired: { title: "Masa tahan habis", body: "Tanggal sudah dilepas. Pilih lagi untuk memesan." },
     cancelled: { title: "Pemesanan dibatalkan", body: "Tanggal tidak lagi ditahan." },
     keepLink: "Simpan tautan ini. Ini satu-satunya jalan kembali ke pemesanan Anda, dan kami tidak mengirimnya lewat email.",
+    saveLink: "Simpan tautan",
     status: "Status pemesanan",
     again: "Pilih tanggal lagi",
     errors: {
@@ -751,7 +808,7 @@ const id: SiteText = {
     title: "Permintaan Anda sudah diterima tim",
     body: "Staf kami memeriksa tanggal lalu menjawab Anda. Belum ada pembayaran.",
     next: "Langkah berikutnya",
-    steps: ["Kami memeriksa tanggal dengan tim di vila.", "Kami menghubungi Anda dengan jawaban dan cara membayar.", "Jika tanggal tidak bisa, kami tawarkan yang lain."],
+    steps: ["Kami menahan tanggal untuk Anda selama 24 jam dan memeriksanya dengan tim di vila.", "Kami menghubungi Anda dengan jawaban dan cara membayar.", "Jika tanggal tidak bisa, kami tawarkan yang lain."],
   },
   ended: {
     expiredBadge: "Berakhir",

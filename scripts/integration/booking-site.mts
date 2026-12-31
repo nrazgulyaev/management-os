@@ -81,6 +81,16 @@ for (const f of found.free) {
 }
 check("search: the weekend rule is in the price", found.free[1].stay.totalMinor > 600000000n);
 
+// ── a request while online payment is off: the team has a day to answer ───────
+{
+  const asked = await holds.createSiteHold(S, { villaId: v1, checkIn: "2027-05-10", checkOut: "2027-05-13", guests: 2 }, { ip: "10.3.0.1", userAgent: "t" });
+  const hours = async () => Number((await sql`select extract(epoch from expires_at - now()) / 3600 as h from direct_booking_holds where hold_token_hash = ${hashHoldToken(asked.ok ? asked.token : "")}`)[0].h);
+  check("request: the hold starts at 15 minutes", asked.ok && (await hours()) < 0.26);
+  const sent = asked.ok ? await pub.handleSubmitHold({ token: asked.token, input: { guestFirstName: "Ann", guestEmail: "ask@example.test", guestCount: 2, termsAccepted: true } }) : null;
+  check("request: once sent, the nights stay held for 24 hours", sent?.status === 200 && Math.abs((await hours()) - 24) < 0.1, String(await hours()));
+  check("request: nobody else can take them meanwhile", !(await holds.createSiteHold(S, { villaId: v1, checkIn: "2027-05-11", checkOut: "2027-05-12", guests: 2 }, { ip: "10.3.0.2", userAgent: "t" })).ok);
+}
+
 // ── payment account, through the providers screen ────────────────────────────
 loginAs(A);
 const account = { provider: "xendit" as const, accountName: "Main", callbackToken: fx.token, mode: "test" as const };

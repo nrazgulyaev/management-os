@@ -65,7 +65,7 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
         />
       )}
       <div className="flex flex-col gap-6">
-        <header className="flex flex-col gap-2">
+        <header className="not-framed flex flex-col gap-2">
           <h1 className="text-display text-3xl md:text-5xl font-medium break-words">{site.title}</h1>
           {siteIntro(site, lang) && <p className="max-w-[640px] whitespace-pre-line text-ink-secondary">{siteIntro(site, lang)}</p>}
           {!site.preview && (

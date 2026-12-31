@@ -165,7 +165,7 @@ export default async function SiteVillaPage(props: Props) {
           <p className="text-sm text-ink-tertiary break-words">
             {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.location].filter(Boolean).join(" · ")}
           </p>
-          <div className="flex flex-wrap items-start gap-2 pt-2">
+          <div className="not-framed flex flex-wrap items-start gap-2 pt-2">
             {!site.preview && <ShareButton path={`${path}?${shared}`} title={villa.name} lang={lang} />}
             <Link href={`/book/${site.slug}/together?villa=${villa.id}&${shared}`} rel="nofollow" className="btn btn-secondary btn-sm min-h-11">
               {tripText(lang).together}
@@ -176,8 +176,8 @@ export default async function SiteVillaPage(props: Props) {
         {villa.photos.length > 0 ? (
           <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto rounded-2xl md:grid md:grid-cols-4 md:overflow-visible">
             {villa.photos.slice(0, 12).map((p, i, all) => (
-              <div key={p.url} className={`relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted md:w-auto ${i === 0 ? "md:col-span-2 md:row-span-2" : wideTile(i, all.length) ? "md:col-span-2 md:aspect-auto md:min-h-48" : ""}`}>
-                <Photo url={p.url} alt={p.caption || villa.name} sizes={i === 0 ? "(min-width: 768px) 540px, 90vw" : "(min-width: 768px) 270px, 90vw"} priority={i === 0} />
+              <div key={p.url} className={`relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted md:w-auto ${all.length === 1 ? "!w-full md:col-span-4 md:aspect-[21/9]" : i === 0 ? "md:col-span-2 md:row-span-2" : wideTile(i, all.length) ? "md:col-span-2 md:aspect-auto md:min-h-48" : ""}`}>
+                <Photo url={p.url} alt={p.caption || villa.name} sizes={all.length === 1 ? "(min-width: 768px) 1048px, 100vw" : i === 0 ? "(min-width: 768px) 540px, 90vw" : "(min-width: 768px) 270px, 90vw"} priority={i === 0} />
               </div>
             ))}
           </div>
