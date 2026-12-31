@@ -3,7 +3,9 @@ import { monthName } from "@/features/finance/month-pure";
 import { formatMoneyMinor, fractionDigits } from "@/lib/money";
 import { UTILITY, type ItemCharge, type ItemSource, type Serves, type Split, type Utility } from "./kinds";
 import { jobsInWords } from "@/features/finance/salary-line-pure";
+import type { Membership, OwnStay } from "@/features/villa-pools/pure";
 import { daysWithin, dueIn, includedCleanings } from "./norm-pure";
+import { poolPaying, splitCleanings } from "./who-pays-pure";
 
 /**
  * The bills of one complex for one month, out of what is recorded. No I/O: the page shows
@@ -17,11 +19,14 @@ export interface BillVilla {
   areaSqm: number | null;
   /** Null = nobody has recorded them. */
   acUnits: number | null;
-  /** In a rental pool on the last day of the month: the pool pays for what is beyond the charge. */
-  pooled: boolean;
+  /** While the villa is rented in a pool, the pool pays for what is beyond the charge. */
+  memberships: Membership[];
+  /** While its owner lives there, the villa pays, also in a pool. */
+  stays: OwnStay[];
   from: string | null;
   to: string | null;
-  cleaningsDone: number;
+  /** Days it was cleaned on. */
+  cleanings: string[];
 }
 
 export interface BillItem {
@@ -72,7 +77,7 @@ export interface BillInput {
   meters: BillMeter[];
   prices: Partial<Record<Utility, bigint>>;
   costs: BillCost[];
-  laundry: { villaId: string; kg: number; inBase: boolean; amountMinor: bigint; currency: string }[];
+  laundry: { villaId: string; date: string; kg: number; inBase: boolean; amountMinor: bigint; currency: string }[];
   corrections: { villaId: string; name: string; amountMinor: bigint; currency: string }[];
   cleaningsPerWeek: number;
   extraCleaningMinor: bigint | null;
@@ -313,8 +318,7 @@ export function computeBills(input: BillInput): BillResult {
     const washed = laundry.filter((l) => l.villaId === v.id);
     for (const inBase of [true, false]) {
       // The pool divides what is beyond the base between its villas.
-      if (!inBase && v.pooled) continue;
-      const loads = washed.filter((l) => l.inBase === inBase);
+      const loads = washed.filter((l) => l.inBase === inBase && (inBase || !poolPaying(v.memberships, v.stays, v.id, l.date)));
       const kg = loads.reduce((s, l) => s + l.kg, 0);
       put(v.id, {
         section: inBase ? "service" : "extra",
@@ -334,10 +338,14 @@ export function computeBills(input: BillInput): BillResult {
   // Cleanings beyond the included number -------------------------------------------
   const uncharged: string[] = [];
   for (const v of villas) {
-    const extra = v.cleaningsDone - includedFor(v.days);
-    if (extra <= 0 || v.pooled) continue;
+    const { own, pools } = splitCleanings({ ...v, villaId: v.id, month, perWeek: input.cleaningsPerWeek });
+    if (own.extra === 0) continue;
+    const detail =
+      pools.size === 0 ? `${v.cleanings.length} done, ${includedFor(v.days)} included`
+      : own.inStay === own.done ? `${own.done} during the owner's stay, ${own.done - own.extra} of them included`
+      : `${own.done} outside the rental pool, ${own.done - own.extra} of them included`;
     if (input.extraCleaningMinor === null) uncharged.push(v.code);
-    else put(v.id, { section: "extra", category: "cleaning", name: "Extra cleanings", detail: `${v.cleaningsDone} done, ${includedFor(v.days)} included, ${extra} × ${money(input.extraCleaningMinor)}`, amountMinor: BigInt(extra) * input.extraCleaningMinor });
+    else put(v.id, { section: "extra", category: "cleaning", name: "Extra cleanings", detail: `${detail}, ${own.extra} × ${money(input.extraCleaningMinor)}`, amountMinor: BigInt(own.extra) * input.extraCleaningMinor });
   }
   function includedFor(days: number) {
     const all = daysWithin(month, null, null);
@@ -363,7 +371,7 @@ export function computeBills(input: BillInput): BillResult {
   const bills = villas.map((v, i): Bill => {
     const own = [...lines.get(v.id)!].sort((a, b) => ORDER[a.section] - ORDER[b.section]);
     return {
-      villaId: v.id, code: v.code, areaSqm: v.areaSqm, areaPercent: percentOf(i), cleaningsIncluded: includedFor(v.days), cleaningsDone: v.cleaningsDone, lines: own,
+      villaId: v.id, code: v.code, areaSqm: v.areaSqm, areaPercent: percentOf(i), cleaningsIncluded: includedFor(v.days), cleaningsDone: v.cleanings.length, lines: own,
       serviceMinor: sum(own, "service"), utilitiesMinor: sum(own, "utility"), extrasMinor: sum(own, "extra"), totalMinor: sum(own),
     };
   });

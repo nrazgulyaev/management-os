@@ -4,7 +4,7 @@ import { computeBills, partOf, splitExactly, statementGroups, usedCost, type Bil
 import { madeOf, readyForOwners } from "../src/features/service-charge/made-of-pure";
 import { daysWithin, dueIn, includedCleanings, monthEnd } from "../src/features/service-charge/norm-pure";
 
-const villa = (id: string, areaSqm: number | null, more: Partial<BillVilla> = {}): BillVilla => ({ id, code: id, name: null, areaSqm, acUnits: 3, pooled: false, from: null, to: null, cleaningsDone: 0, ...more });
+const villa = (id: string, areaSqm: number | null, more: Partial<BillVilla> = {}): BillVilla => ({ id, code: id, name: null, areaSqm, acUnits: 3, memberships: [], stays: [], from: null, to: null, cleanings: [], ...more });
 const item = (id: string, source: BillItem["source"], more: Partial<BillItem> = {}): BillItem => ({
   id, name: id, source, staffId: null, expenseTypes: [], meterUtility: null, meterServes: null, amountMinor: null, split: "area", sharePercent: 100, everyMonths: 1, firstMonth: null, charge: "included", extraVillaIds: [], ...more,
 });
@@ -112,15 +112,29 @@ test("air conditioners and mosquitoes: in the charge for all, or extra for those
   assert.equal(computeBills(input({ villas, items: [item("f", "fixed", { amountMinor: 3_00n }), item("ac", "per_ac", { ...ac, everyMonths: 2, firstMonth: "2026-11-01" })] })).totalMinor, 3_00n);
 });
 
-test("extra cleanings and extra laundry are charged, except to villas in a pool", () => {
-  const laundry = (villaId: string) => [{ villaId, kg: 10, inBase: true, amountMinor: 100_00n, currency: "IDR" }, { villaId, kg: 5, inBase: false, amountMinor: 50_00n, currency: "IDR" }];
+const dec = (...n: number[]) => n.map((d) => `2026-12-${String(d).padStart(2, "0")}`);
+const eleven = dec(1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21);
+const inPool = (villaId: string) => [{ poolId: "p", villaId, from: "2026-01-01", to: null }];
+const wash = (villaId: string, date: string) => [{ villaId, date, kg: 10, inBase: true, amountMinor: 100_00n, currency: "IDR" }, { villaId, date, kg: 5, inBase: false, amountMinor: 50_00n, currency: "IDR" }];
+
+test("extra cleanings and extra laundry are charged, except to villas rented in a pool", () => {
   const r = computeBills(input({
-    villas: [villa("A", 100, { cleaningsDone: 11 }), villa("B", 100, { cleaningsDone: 11, pooled: true })], items: [item("f", "fixed", { amountMinor: 2_00n })], extraCleaningMinor: 150_000_00n, laundry: [...laundry("A"), ...laundry("B")],
+    villas: [villa("A", 100, { cleanings: eleven }), villa("B", 100, { cleanings: eleven, memberships: inPool("B") })], items: [item("f", "fixed", { amountMinor: 2_00n })], extraCleaningMinor: 150_000_00n,
+    laundry: [...wash("A", "2026-12-14"), ...wash("B", "2026-12-14")],
   }));
   assert.equal(r.bills[0]!.extrasMinor, 300_050_00n);
+  assert.match(r.bills[0]!.lines.find((l) => l.category === "cleaning")!.detail!, /^11 done, 9 included, 2 × /);
   assert.equal(r.bills[1]!.extrasMinor, 0n);
   assert.equal(r.bills[0]!.serviceMinor, 101_00n);
   assert.equal(r.bills[1]!.serviceMinor, 101_00n);
+});
+
+test("an owner who lives in a pooled villa pays for the extras of the stay", () => {
+  const b = villa("B", 100, { cleanings: eleven, memberships: inPool("B"), stays: [{ villaId: "B", from: "2026-12-10", to: "2026-12-15" }] });
+  const r = computeBills(input({ villas: [b], extraCleaningMinor: 150_000_00n, laundry: [...wash("B", "2026-12-14"), ...wash("B", "2026-12-20")] }));
+  // On the 11th, 13th and 15th; two of them are included.
+  assert.equal(r.bills[0]!.extrasMinor, 150_050_00n);
+  assert.match(r.bills[0]!.lines.find((l) => l.category === "cleaning")!.detail!, /^3 during the owner's stay, .* 1 × /);
 });
 
 test("another currency is never added up", () => {

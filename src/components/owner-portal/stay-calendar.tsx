@@ -224,6 +224,7 @@ function Side({ villa, month, from, to, problem, asked, onClear, onAsked }: { vi
           }}
         >
           <p aria-live="polite">{preview ? <Cost preview={preview} agreed={villa.freeNights !== null} /> : nights(nightsBetween(from, to))}</p>
+          {villa.pool && <p>On these nights your villa is out of the pool {villa.pool.name} and gets no part of its income. Cleanings above the included number are added to your bill. Then it goes back into the pool.</p>}
           <label>
             <span>People</span>
             <input type="number" min={1} max={40} required value={guests} onChange={(e) => setGuests(e.target.value)} />

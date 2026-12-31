@@ -1,5 +1,6 @@
 import "server-only";
-import { cleaningDays } from "./cleanings";
+import { memberships } from "@/features/villa-pools/queries";
+import { cleaningsOf, ownStays } from "./cleanings";
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { requireDb, rowsOf, type DB } from "@/lib/db/client";
@@ -105,15 +106,11 @@ export interface ChargeVilla extends BillVilla {
 export async function villasOf(db: Reader, organizationId: string, projectId: string, month: string): Promise<ChargeVilla[]> {
   const from = `${month}-01`;
   const to = monthEnd(month);
-  // Both tables come with work of their own (migrations 0290 and 0300), before or after this one.
-  const [has] = await list<{ ac: boolean; pools: boolean }>(db, sql`SELECT to_regclass('public.villa_ac_units') IS NOT NULL AS ac, to_regclass('public.villa_pool_members') IS NOT NULL AS pools`);
-  const rows = await list<{ id: string; code: string; name: string | null; area: string | null; ac: number | null; pooled: boolean; from: string | null; to: string | null; cleanings: number; owners: string[] }>(
+  const rows = await list<{ id: string; code: string; name: string | null; area: string | null; ac: number | null; from: string | null; to: string | null; owners: string[] }>(
     db,
     sql`SELECT v.id::text AS id, v.unit_code AS code, v.name, v.built_area_sqm::text AS area,
-               ${has!.ac ? sql`(SELECT sum(u.units)::int FROM villa_ac_units u WHERE u.villa_id = v.id)` : sql`NULL::int`} AS ac,
-               ${has!.pools ? sql`EXISTS (SELECT 1 FROM villa_pool_members m WHERE m.villa_id = v.id AND m.from_date <= ${to}::date AND (m.to_date IS NULL OR m.to_date >= ${to}::date))` : sql`false`} AS pooled,
+               (SELECT sum(u.units)::int FROM villa_ac_units u WHERE u.villa_id = v.id) AS ac,
                c.from_date::text AS from, c.to_date::text AS to,
-               (SELECT count(*)::int FROM ${cleaningDays(sql`(v.id)`, from, to)} d) AS cleanings,
                ARRAY(SELECT DISTINCT o.display_name FROM ownership_shares s JOIN owners o ON o.id = s.owner_id
                       WHERE s.villa_id = v.id AND s.status = 'active' AND s.starts_on <= ${to}::date AND (s.ends_on IS NULL OR s.ends_on >= ${from}::date)) AS owners
           FROM villas v
@@ -122,9 +119,15 @@ export async function villasOf(db: Reader, organizationId: string, projectId: st
          WHERE v.project_id = ${projectId}::uuid AND p.organization_id = ${organizationId}::uuid AND v.status <> 'archived'
          ORDER BY v.unit_code`,
   );
+  // One after another: inside a transaction there is one connection.
+  const ids = rows.map((r) => r.id);
+  const inPools = await memberships(db, organizationId, from, to);
+  const stays = await ownStays(db, organizationId, ids, from, to);
+  const cleaned = await cleaningsOf(db, ids, from, to);
   return rows.map((r) => ({
-    id: r.id, code: r.code, name: r.name, areaSqm: Number(r.area ?? 0) > 0 ? Number(r.area) : null, acUnits: r.ac, pooled: r.pooled,
-    from: r.from, to: r.to, cleaningsDone: r.cleanings, owners: r.owners,
+    id: r.id, code: r.code, name: r.name, areaSqm: Number(r.area ?? 0) > 0 ? Number(r.area) : null, acUnits: r.ac,
+    from: r.from, to: r.to, owners: r.owners,
+    memberships: inPools.filter((m) => m.villaId === r.id), stays: stays.filter((s) => s.villaId === r.id), cleanings: cleaned.filter((c) => c.villaId === r.id).map((c) => c.day),
   }));
 }
 

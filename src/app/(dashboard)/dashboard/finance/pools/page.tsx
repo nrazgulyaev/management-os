@@ -38,7 +38,7 @@ function Levels({ p, month }: { p: PoolMonth; month: string }) {
           <li key={v.id}>
             <span className="who">
               <b>{v.code}</b>
-              <small>{v.leaving ? "owner asked to take it out" : v.from > `${month}-01` ? `from ${stayDay(v.from)}` : v.to ? `until ${stayDay(v.to)}` : v.ownerNames.join(", ") || "no owner yet"}</small>
+              <small>{v.ownerNights > 0 ? `owner here ${v.ownerNights} ${v.ownerNights === 1 ? "night" : "nights"}` : v.leaving ? "owner asked to take it out" : v.from > `${month}-01` ? `from ${stayDay(v.from)}` : v.to ? `until ${stayDay(v.to)}` : v.ownerNames.join(", ") || "no owner yet"}</small>
             </span>
             <span className="bar" aria-hidden>
               <i style={{ width: at(v.earnedMinor) }} />
@@ -79,6 +79,11 @@ function Cleanings({ p }: { p: PoolMonth }) {
             ? `${extra} above the norm. Set a price in Edit, or add the bill as a pool cost.`
             : `${extra} above the norm, ${short(cost)} split between the pool when statements are made.`}
       </p>
+      {p.inStays.map((v) => (
+        <p key={v.code} className="s">
+          {`${v.done} more in ${v.code} during the owner's stay. ${v.extra === 0 ? "Within its included ones" : `${v.extra} above its norm`}, not charged to the pool.`}
+        </p>
+      ))}
     </div>
   );
 }
@@ -129,7 +134,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
       <WorkHead
         crumb={{ href: "/dashboard/finance", label: "Finance" }}
         title="Rental pools"
-        lead="Villas of one kind that share income and guest costs equally, whichever of them was booked. A repair stays with the owner of that villa."
+        lead="Villas of one kind that share income and guest costs equally, whichever of them was booked. A repair stays with the owner of that villa. While an owner lives in a villa, it is out of the pool."
         actions={pools.length > 0 && create}
       />
       <DbStatusNotice />
