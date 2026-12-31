@@ -6,12 +6,13 @@ import { Field, FormShell, inputCls, selectCls } from "@/components/admin/form-s
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
+import { VillaPoolNote } from "@/components/villas/villa-pool-note";
+import type { VillaPool } from "@/features/villa-pools/pure";
 import { createShareAction } from "@/features/shares/actions";
 import type { ActionResult } from "@/features/projects/actions";
 
 export function ShareForm({
   owners,
-  projects,
   villas,
   defaultVillaId,
   defaultOwnerId,
@@ -19,8 +20,7 @@ export function ShareForm({
   onCancel,
 }: {
   owners: { id: string; label: string }[];
-  projects: { id: string; label: string }[];
-  villas: { id: string; label: string }[];
+  villas: { id: string; label: string; pool?: VillaPool | null }[];
   defaultVillaId?: string;
   defaultOwnerId?: string;
   onSuccess?: () => void;
@@ -31,12 +31,12 @@ export function ShareForm({
     { onSuccess },
   );
   const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
-  const [model, setModel] = useState<"individual" | "pooled" | "hybrid">("individual");
+  const [villaId, setVillaId] = useState(defaultVillaId ?? "");
 
   return (
     <form action={submitAction}>
       <FormShell
-        title="Share"
+        title="Who owns the villa"
         description="All shares of one villa together make 100%. We warn when they do not."
         footer={
           <>
@@ -72,41 +72,8 @@ export function ShareForm({
               ))}
             </select>
           </Field>
-          <Field
-            label="How the income is shared"
-            required
-            hint="Shared pool: all villas of the project divide the income. Mixed: own income, shared costs."
-          >
-            <select
-              name="model"
-              defaultValue="individual"
-              onChange={(e) => setModel(e.target.value as typeof model)}
-              className={selectCls}
-            >
-              <option value="individual">The villa keeps its own income</option>
-              <option value="pooled">Shared pool of the project</option>
-              <option value="hybrid">Mixed</option>
-            </select>
-          </Field>
-        </div>
-
-        {model === "pooled" ? (
-          <Field label="Project" required error={errs.projectId?.[0]}>
-            <select name="projectId" required defaultValue="" className={selectCls}>
-              <option value="" disabled>
-                Pick a project
-              </option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <input type="hidden" name="villaId" value="" />
-          </Field>
-        ) : (
           <Field label="Villa" required error={errs.villaId?.[0]}>
-            <select name="villaId" required defaultValue={defaultVillaId ?? ""} className={selectCls}>
+            <select name="villaId" required value={villaId} onChange={(e) => setVillaId(e.target.value)} className={selectCls}>
               <option value="" disabled>
                 Pick a villa
               </option>
@@ -116,12 +83,13 @@ export function ShareForm({
                 </option>
               ))}
             </select>
-            <input type="hidden" name="projectId" value="" />
           </Field>
-        )}
+        </div>
+
+        <VillaPoolNote pool={villas.find((v) => v.id === villaId)?.pool} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Share, %" required hint="Not more than 100" error={errs.sharePercent?.[0]}>
+          <Field label="Part of the villa they own, %" required hint="100 when the villa has one owner. This is not our fee: that one is in the agreement." error={errs.sharePercent?.[0]}>
             <input
               name="sharePercent"
               type="number"
@@ -130,22 +98,22 @@ export function ShareForm({
               max={100}
               step="0.000001"
               className={inputCls}
-              placeholder="100"
+              defaultValue={100}
             />
           </Field>
-          <Field label="From" required error={errs.startsOn?.[0]}>
+          <Field label="Owner since" required hint="The day the villa became theirs, as in the purchase or lease contract." error={errs.startsOn?.[0]}>
             <input name="startsOn" type="date" required className={inputCls} />
           </Field>
-          <Field label="Until">
+          <Field label="Owner until" hint="Leave empty while they own it." error={errs.endsOn?.[0]}>
             <input name="endsOn" type="date" className={inputCls} />
           </Field>
         </div>
 
-        <Field label="Status" required>
+        <Field label="Does this share count now?" required hint="Statements and the owner's cabinet use only the shares that count now. A later owner is not switched on by itself: change this on the day.">
           <select name="status" defaultValue="active" className={selectCls}>
-            <option value="active">Works now</option>
-            <option value="scheduled">Starts later</option>
-            <option value="ended">Ended</option>
+            <option value="active">Yes, they own it now</option>
+            <option value="scheduled">Not yet, they will own it later</option>
+            <option value="ended">No, they owned it before</option>
           </select>
         </Field>
       </FormShell>

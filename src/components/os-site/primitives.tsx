@@ -5,7 +5,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { OS_ROUTES } from "./site-nav";
+import { SIGN_IN, demoHref, trialHref, type OsProduct } from "./site-nav";
 
 /* ---------- headings ---------- */
 
@@ -76,21 +76,42 @@ export function CtaPair({
   light = false,
   demoLabel = "Book a demo",
   trialLabel = "Start 14-day free trial",
+  product,
+  signIn = false,
 }: {
   /** White-on-photo variant. */
   light?: boolean;
   demoLabel?: string;
   trialLabel?: string;
+  /** System this page is about: the demo form and the trial open with it chosen. */
+  product?: OsProduct;
+  /** Adds the "already a customer" line with the sign-in of each system. */
+  signIn?: boolean;
 }) {
+  const systems = SIGN_IN.filter((s) => !product || product === "both" || s.key === product);
   return (
-    <div className="flex flex-wrap gap-3">
-      <Link href={OS_ROUTES.demo} className={`osx-btn ${light ? "osx-btn-light" : "osx-btn-dark"}`}>
-        {demoLabel}
-        <span aria-hidden="true">→</span>
-      </Link>
-      <Link href={OS_ROUTES.trial} className={`osx-btn ${light ? "osx-btn-ghost-w" : "osx-btn-light"}`}>
-        {trialLabel}
-      </Link>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap gap-3">
+        <Link href={demoHref(product)} className={`osx-btn ${light ? "osx-btn-light" : "osx-btn-dark"}`}>
+          {demoLabel}
+          <span aria-hidden="true">→</span>
+        </Link>
+        <Link href={trialHref(product)} className={`osx-btn ${light ? "osx-btn-ghost-w" : "osx-btn-light"}`}>
+          {trialLabel}
+        </Link>
+      </div>
+      {signIn ? (
+        <p className="m-0 text-[14.5px] leading-relaxed" style={{ color: "var(--os-sub)" }}>
+          No credit card for the trial. Already a customer? Log in to{" "}
+          {systems.map((s, i) => (
+            <React.Fragment key={s.key}>
+              {i > 0 ? " or " : null}
+              <a href={s.href} className="osx-link" style={{ color: "var(--os-ink)" }}>{s.name}</a>
+            </React.Fragment>
+          ))}
+          .
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -352,11 +373,13 @@ export function StatStrip({ items }: { items: { value: string; label: string }[]
 export function FinalCta({
   muted = "See it with your own villas.",
   strong = "Book a 30-minute demo.",
+  product,
   body = "We walk you through the product on a sample portfolio, answer your questions and set up a 14-day trial if it fits.",
 }: {
   muted?: React.ReactNode;
   strong?: React.ReactNode;
   body?: React.ReactNode;
+  product?: OsProduct;
 }) {
   return (
     <section className="osx-section">
@@ -372,7 +395,7 @@ export function FinalCta({
               {strong}
             </h2>
             <p className="text-[17px] leading-relaxed mt-6 mb-10" style={{ color: "rgba(255,255,255,0.7)" }}>{body}</p>
-            <CtaPair light />
+            <CtaPair light product={product} />
           </div>
         </div>
       </div>

@@ -70,7 +70,7 @@
 .buy-form fieldset input { grid-row: 1 / span 2; margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--t-accent); }
 .buy-form fieldset b { font-size: 15px; font-weight: 600; color: var(--t-ink); }
 .buy-form fieldset small { font-size: 13.5px; color: var(--t-ink-2); }
-.buy-form fieldset > label[data-on] { background: var(--t-second-weak); }
+.buy-form fieldset > label[data-on] { background: var(--t-accent-weak); }
 .buy-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .work-card > .buy-foot { margin-top: 18px; }
 .pick-lines + .buy-foot { position: sticky; bottom: 0; padding: 16px var(--pop-x) 20px; background: var(--t-canvas); }

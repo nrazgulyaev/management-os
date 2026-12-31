@@ -60,7 +60,7 @@ export function NewComplexForm() {
             <Row label="Area of one villa, m²">
               <input inputMode="decimal" value={t.area} maxLength={9} onChange={(e) => put(i, { area: e.target.value })} />
             </Row>
-            <Row label="Rate a night, $">
+            <Row label="Starting price a night, $ (optional)">
               <input type="number" min={0} value={t.nightlyRateUsd} onChange={(e) => put(i, { nightlyRateUsd: e.target.value })} />
             </Row>
             <AcFields value={t.ac} onChange={(ac) => put(i, { ac })} label="Air conditioners in one villa" />

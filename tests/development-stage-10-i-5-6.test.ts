@@ -33,7 +33,7 @@ function exists(rel: string): boolean {
 
 const MIGRATION = "drizzle/0092_organizations_trial_state.sql";
 const SAAS_SCHEMA = "src/lib/db/schema/saas.ts";
-const SIGNUP_PAGE = "src/app/(public)/signup/page.tsx";
+const SIGNUP_PAGE = "src/app/(os-site)/signup/page.tsx";
 const SIGNUP_FORM = "src/components/signup/signup-form.tsx";
 const SIGNUP_ACTIONS = "src/features/signup/actions.ts";
 const TRIAL_BANNER = "src/components/billing/trial-banner.tsx";

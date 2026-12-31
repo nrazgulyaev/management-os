@@ -115,7 +115,7 @@ export async function createVillaAction(
         ...(formData.has("viewType") && {
           viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
         }),
-        managementModel: d.managementModel,
+        ...(formData.has("managementModel") && { managementModel: d.managementModel }),
         ...(formData.has("currentNightlyRateUsd") && {
           currentNightlyRateUsd:
             d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
@@ -224,7 +224,7 @@ export async function updateVillaAction(
         ...(formData.has("viewType") && {
           viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
         }),
-        managementModel: d.managementModel,
+        ...(formData.has("managementModel") && { managementModel: d.managementModel }),
         ...(formData.has("currentNightlyRateUsd") && {
           currentNightlyRateUsd:
             d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,

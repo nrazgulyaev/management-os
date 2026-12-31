@@ -25,6 +25,7 @@ import {
   TintCard,
   TwoTone,
 } from "@/components/os-site/primitives";
+import { WaysIn } from "@/components/os-site/ways-in";
 import { OS_ROUTES, PORTALS } from "@/components/os-site/site-nav";
 import { PRICING_PLANS } from "@/lib/marketing/pricing-tiers";
 
@@ -61,7 +62,7 @@ export default async function OsHomePage() {
               sales, investors, bookings, housekeeping and owner payouts — with a portal for everyone
               you work with.
             </p>
-            <CtaPair />
+            <CtaPair signIn />
           </div>
 
           <Stage photo="coast" minHeight={640} className="mt-12" priority>
@@ -74,6 +75,8 @@ export default async function OsHomePage() {
           </Stage>
         </div>
       </section>
+
+      <WaysIn />
 
       {/* 2 · Built by an operator */}
       <section className="osx-section-tight">

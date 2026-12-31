@@ -70,7 +70,6 @@ export function VillaRowActions({
             name: villa.name,
             status: villa.status,
             bedrooms: villa.bedrooms,
-            managementModel: villa.managementModel,
             currentNightlyRateUsd: villa.currentNightlyRateUsd,
           }}
           cancelHref="/dashboard/villas"

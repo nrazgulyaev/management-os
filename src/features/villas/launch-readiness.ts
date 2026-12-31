@@ -121,7 +121,7 @@ export async function villaLaunchReadiness(organizationId: string, villaId: stri
 
   const missing = missingEssentials(card ?? null, photos[0]?.n ?? 0);
   const chosen = conns.filter((c) => c.status === "active" || (c.listing && c.plan)).length;
-  const priceHref = prices ? `/dashboard/pricing/rule-sets/${prices.id}` : "/dashboard/pricing/rule-sets/new";
+  const priceHref = prices ? `/dashboard/pricing/rule-sets/${prices.id}` : `/dashboard/pricing/rule-sets/new?villa=${villaId}`;
 
   const steps: LaunchStep[] = [
     {

@@ -271,7 +271,7 @@
   color: var(--ink-2);
   cursor: pointer;
 }
-[data-product] .pc-knob.on { background: var(--accent); color: var(--inverted-fg); border-color: var(--ink); }
+[data-product] .pc-knob.on { background: var(--accent); color: var(--inverted-fg); border-color: var(--accent); }
 [data-product] .pc-knob .k { color: var(--ink-4); }
 [data-product] .pc-knob.on .k { color: color-mix(in srgb, var(--inverted-fg) 60%, transparent); }
 

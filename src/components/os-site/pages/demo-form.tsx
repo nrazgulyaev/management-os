@@ -6,6 +6,9 @@
  * (the route redirects back with ?sent=1) when JavaScript is unavailable.
  */
 import * as React from "react";
+import Link from "next/link";
+import { DEMO_SLOTS } from "@/lib/os-site/demo-times";
+import { OS_ROUTES } from "../site-nav";
 
 type Kind = "demo" | "contact";
 
@@ -18,9 +21,22 @@ const PRODUCTS = [
 
 const SIZES = ["1–5 villas", "6–20 villas", "21–100 villas", "100+ villas", "1 project", "2–5 projects", "6+ projects"];
 
-export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: boolean }) {
+export function DemoForm({
+  kind = "demo",
+  sent = false,
+  product = "",
+  days = [],
+}: {
+  kind?: Kind;
+  sent?: boolean;
+  /** System chosen on the page the visitor came from. */
+  product?: string;
+  /** Days on offer, worked out on the server so both renders agree. */
+  days?: { value: string; label: string }[];
+}) {
   const [status, setStatus] = React.useState<"idle" | "pending" | "done">(sent ? "done" : "idle");
   const [error, setError] = React.useState<string | null>(null);
+  const [asked, setAsked] = React.useState<string | null>(null);
   const isDemo = kind === "demo";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -47,6 +63,8 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
         setStatus("idle");
         return;
       }
+      const day = days.find((d) => d.value === body.demoDay)?.label;
+      setAsked(day ? [day, body.demoSlot && `${body.demoSlot} Bali time`].filter(Boolean).join(", ") : null);
       setStatus("done");
       form.reset();
     } catch {
@@ -64,9 +82,10 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
         </h2>
         <p className="osx-body mt-3 mb-0">
           {isDemo
-            ? "We will email you to confirm a time for the 30-minute walkthrough. If you would rather look around yourself first, the free trial is open."
+            ? `${asked ? `You asked for ${asked}. ` : ""}The time is set once we confirm it by email. You can look around yourself in the meantime.`
             : "Your message is with the team. We will answer by email."}
         </p>
+        {isDemo ? <Link href={OS_ROUTES.trial} className="osx-btn osx-btn-dark mt-6">Start free trial</Link> : null}
       </div>
     );
   }
@@ -88,6 +107,29 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
         </label>
       </div>
 
+      {isDemo && days.length > 0 ? (
+        <>
+          <fieldset className="osx-choices grid-cols-2 sm:grid-cols-3">
+            <legend>Which day suits you?</legend>
+            {days.map((d) => (
+              <label key={d.value} className="osx-choice">
+                <input type="radio" name="demoDay" value={d.value} required />
+                {d.label}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="osx-choices grid-cols-2 sm:grid-cols-4">
+            <legend>What time? Bali time, GMT+8</legend>
+            {DEMO_SLOTS.map((s) => (
+              <label key={s} className="osx-choice whitespace-nowrap">
+                <input type="radio" name="demoSlot" value={s} required />
+                {s}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <label className="osx-field">
           Full name
@@ -106,8 +148,8 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
         </label>
         {isDemo ? (
           <label className="osx-field">
-            Country
-            <input className="osx-input" name="country" maxLength={80} autoComplete="country-name" />
+            Phone or WhatsApp (optional)
+            <input className="osx-input" type="tel" name="phone" maxLength={40} autoComplete="tel" />
           </label>
         ) : null}
       </div>
@@ -117,7 +159,7 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <label className="osx-field">
               Which product?
-              <select className="osx-input" name="product" defaultValue="">
+              <select className="osx-input" name="product" defaultValue={product}>
                 <option value="">Select…</option>
                 {PRODUCTS.map((p) => (
                   <option key={p.value} value={p.value}>{p.label}</option>
@@ -136,12 +178,8 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
           </div>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <label className="osx-field">
-              Phone (optional)
-              <input className="osx-input" type="tel" name="phone" maxLength={40} autoComplete="tel" />
-            </label>
-            <label className="osx-field">
-              Preferred time
-              <input className="osx-input" name="preferredTime" maxLength={120} placeholder="e.g. weekdays after 14:00 Bali time" />
+              Country (optional)
+              <input className="osx-input" name="country" maxLength={80} autoComplete="country-name" />
             </label>
           </div>
         </>
@@ -160,9 +198,9 @@ export function DemoForm({ kind = "demo", sent = false }: { kind?: Kind; sent?: 
 
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className="osx-btn osx-btn-dark" disabled={status === "pending"} aria-busy={status === "pending"}>
-          {status === "pending" ? "Sending…" : isDemo ? "Request a demo" : "Send message"}
+          {status === "pending" ? "Sending…" : isDemo ? "Book this time" : "Send message"}
         </button>
-        <span className="osx-small">We reply within one business day.</span>
+        <span className="osx-small">{isDemo ? "We confirm by email within one business day." : "We reply within one business day."}</span>
       </div>
     </form>
   );

@@ -6,15 +6,17 @@ import { listVillas } from "@/features/villas/services";
 export const metadata = { title: "New price rules" };
 export const dynamic = "force-dynamic";
 
-export default async function NewRuleSetPage() {
+export default async function NewRuleSetPage({ searchParams }: { searchParams: Promise<{ villa?: string }> }) {
+  const { villa } = await searchParams;
   const villas = await listVillas().catch(() => []);
+  const from = villas.find((v) => v.id === villa && v.status !== "archived");
   return (
     <div className="work">
-      <WorkHead crumb={{ href: "/dashboard/pricing/rule-sets", label: "Price rules" }} title="New price rules" lead="Set the base price first. Weekends, busy weeks and last days are added on the next page." />
+      <WorkHead crumb={{ href: "/dashboard/pricing/rule-sets", label: "Price rules" }} title="New price rules" lead="Set the base price first. Weekends, busy weeks, last days and each booking platform are added on the next page." />
       <div className="case-cols">
         <WorkCard title="Base price">
           <div className="page-form">
-            <CreateRuleSetForm {...rulePlaces(villas)} />
+            <CreateRuleSetForm {...rulePlaces(villas)} start={from && { villaId: from.id, base: from.currentNightlyRateUsd || null }} />
           </div>
         </WorkCard>
         <aside className="case-side">
