@@ -30,7 +30,8 @@ export default async function ChannelStatusPage() {
   const prepared = status?.villas.filter((v) => v.state !== "not_prepared") ?? [];
   // What needs a person comes first.
   prepared.sort((a, b) => Number(b.needsPerson > 0 || b.state === "stopped") - Number(a.needsPerson > 0 || a.state === "stopped"));
-  const rest = (status?.villas.length ?? 0) - prepared.length;
+  const inTypes = new Set(prepared.flatMap((v) => v.typeVillaIds ?? []));
+  const rest = (status?.villas ?? []).filter((v) => !prepared.includes(v) && !v.typeVillaIds && !inTypes.has(v.villaId)).length;
 
   return (
     <div className="work ch-screen">
@@ -133,7 +134,7 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
       <div className="ch-row">
         <div className="ch-label">
           <strong>{v.name}</strong>
-          <span className="ch-sub">{v.project}</span>
+          <span className="ch-sub">{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one type` : v.project}</span>
         </div>
         <VillaStateBadge state={v.state} companyStopped={companyStopped} />
       </div>

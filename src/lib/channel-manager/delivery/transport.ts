@@ -79,6 +79,22 @@ export interface VillaListingInput {
   longitude?: string;
   email?: string;
   maxGuests: number;
+  /** For a type of identical villas: how many there are, and what the type is called. */
+  units?: number;
+  roomTitle?: string;
+  /** Another type of the same complex is there already: this one is added next to it. */
+  propertyId?: string;
+}
+
+/** One room of a booking: a guest can take several villas of a type, or of two types, at once. */
+export interface BookedRoom {
+  roomTypeId: string | null;
+  /** Null = the dates, the money or the guests of the whole booking. */
+  from: string | null;
+  to: string | null;
+  amountMinor: bigint | null;
+  adults: number | null;
+  children: number | null;
 }
 
 /** A change of one booking as the platform reported it. */
@@ -157,8 +173,10 @@ export interface ChannelTransport {
   /** Also tells which group of the account new listings go to. */
   checkConnection(): Promise<{ ok: true; groupId: string | null } | { ok: false; message: string }>;
 
-  // Our side of the mapping: one listing per villa, one rate plan per channel.
+  // Our side of the mapping: one listing per villa or per type of villas, one rate plan per channel.
   createListing(villa: VillaListingInput): Promise<ListingRef>;
+  /** How many villas a type has now. Safe to repeat. */
+  resizeListing(listing: ListingRef, units: number): Promise<void>;
   createRatePlan(input: {
     listing: ListingRef;
     title: string;
@@ -204,6 +222,8 @@ export interface ChannelTransport {
   fetchReservationChanges(): Promise<ReservationChange[]>;
   /** Pure: a stored payload in our terms. Throws when it cannot be read. */
   readReservation(payload: Record<string, unknown>): ChannelReservationData;
+  /** Pure: what the booking consists of. Empty when the platform does not say. */
+  readRooms(payload: Record<string, unknown>): BookedRoom[];
   acknowledge(revisionId: string): Promise<void>;
 
   /** Messages and reviews of one listing. The service may charge for them, so a person decides. */

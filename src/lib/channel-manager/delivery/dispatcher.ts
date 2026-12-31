@@ -13,16 +13,19 @@ import {
   type ChannelVillaLink,
 } from "@/lib/db/schema/channel-delivery";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
+import { typesOfVillas } from "@/features/sales-types/calendar";
 import { logger } from "@/lib/observability/logger";
 import { openTransport, type TransportFor } from "./accounts";
 import { raiseAlert, resolveAlert } from "./alerts";
 import { availabilityRanges, desiredAvailability, desiredRates, HORIZON_NIGHTS, rateRanges } from "./desired";
 import { MAX_ATTEMPTS, covers, mergeRanges, overlaps, retryDelayMs } from "./ranges";
+import type { SalesUnit } from "./desired";
 import type { NightRange, RateRange, RejectedItem, SalesChannel, SendResult } from "./transport";
 import { safeErrorText } from "./transport";
 
 /**
- * Empties the outbox, villa by villa.
+ * Empties the outbox, villa by villa. A type of identical villas counts as one
+ * "villa" here: one listing, one lease, one queue (`unitId`).
  *
  * - One worker per villa: a lease in the database, not a lock held while the
  *   network answers, so it is safe behind the connection pooler.
@@ -50,7 +53,7 @@ export interface DispatchTotals {
   needsPerson: number;
 }
 
-/** With `villaIds` only those villas are looked at. */
+/** With `villaIds` only those villas, and the types they are in, are looked at. */
 export async function dispatchDue(opts: { until: number; transportFor?: TransportFor; villaIds?: string[] }): Promise<DispatchTotals> {
   const totals: DispatchTotals = { villas: 0, sent: 0, observed: 0, failed: 0, needsPerson: 0 };
   // Rows that ran out of attempts during an outage are asked again every hour, so
@@ -58,8 +61,9 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
   await requireDb().execute(sql`
     update channel_outbox set status = 'pending', finished_at = null
      where status = 'needs_person' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
+  const only = opts.villaIds && [...opts.villaIds, ...(await typesOfVillas(requireDb(), opts.villaIds))];
   while (Date.now() < opts.until) {
-    const batch = await claimVillas(4, opts.villaIds);
+    const batch = await claimVillas(4, only);
     if (batch.length === 0) break;
     // Villas do not depend on each other; a slow one must not hold up the rest.
     await Promise.all(
@@ -71,10 +75,10 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
           totals.failed++;
           logger.error("channel sending failed", {
             area: "channel.outbox",
-            villaId: c.link.villaId,
+            unitId: c.link.unitId,
             error: safeErrorText(err),
           });
-          await postpone(c.link.villaId, "internal", "Something went wrong on our side. Trying again.");
+          await postpone(c.link.unitId, "internal", "Something went wrong on our side. Trying again.");
         } finally {
           await releaseVilla(c.link);
         }
@@ -96,12 +100,12 @@ async function claimVillas(limit: number, only?: string[]): Promise<Claimed[]> {
            from channel_villa_links l
            join channel_transport_accounts a on a.id = l.account_id
           where (l.lease_until is null or l.lease_until < now())
-            ${only ? sql`and l.villa_id in (${sql.join(only.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
+            ${only ? sql`and l.unit_id in (${sql.join(only.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
             and l.sending_stopped_at is null and a.sending_stopped_at is null and a.status <> 'disabled'
             and exists (select 1 from channel_outbox o
-                         where o.villa_id = l.villa_id and o.status = 'pending' and o.next_attempt_at <= now()
+                         where o.unit_id = l.unit_id and o.status = 'pending' and o.next_attempt_at <= now()
                            and o.kind in ('availability', 'rates', 'restrictions'))
-          order by (select min(o.next_attempt_at) from channel_outbox o where o.villa_id = l.villa_id and o.status = 'pending' and o.kind in ('availability', 'rates', 'restrictions'))
+          order by (select min(o.next_attempt_at) from channel_outbox o where o.unit_id = l.unit_id and o.status = 'pending' and o.kind in ('availability', 'rates', 'restrictions'))
           limit ${limit}
           for update of l skip locked)
       returning id`),
@@ -157,7 +161,7 @@ async function sendVilla(c: Claimed, transportFor: TransportFor, totals: Dispatc
     .from(channelOutbox)
     .where(
       and(
-        eq(channelOutbox.villaId, c.link.villaId),
+        eq(channelOutbox.unitId, c.link.unitId),
         eq(channelOutbox.status, "pending"),
         inArray(channelOutbox.kind, [...ARI]),
         sql`${channelOutbox.nextAttemptAt} <= now()`,
@@ -171,7 +175,7 @@ async function sendVilla(c: Claimed, transportFor: TransportFor, totals: Dispatc
 
   if (availability.length > 0) {
     const ranges = (
-      await Promise.all(nightsOf(availability).map((r) => desiredAvailability(db, c.link.villaId, r)))
+      await Promise.all(nightsOf(availability).map((r) => desiredAvailability(db, c.link, r)))
     ).flatMap(availabilityRanges);
     const result = transport ? await transport.pushAvailability(listing, ranges) : null;
     const summary = {
@@ -180,23 +184,23 @@ async function sendVilla(c: Claimed, transportFor: TransportFor, totals: Dispatc
     };
     const arrived = await settle(c, availability, result, summary, totals);
     // A price on a night that may still look free is worse than a late price.
-    if (!arrived) return void (await holdPrices(c.link.villaId));
-  } else if (rates.length > 0 && (await holdPrices(c.link.villaId))) return;
+    if (!arrived) return void (await holdPrices(c.link.unitId));
+  } else if (rates.length > 0 && (await holdPrices(c.link.unitId))) return;
   if (rates.length > 0) await sendRates(c, rates, transport, totals);
 }
 
 /** While free dates of the villa have not arrived, its due prices wait as long as they do. True = they wait. */
-async function holdPrices(villaId: string): Promise<boolean> {
+async function holdPrices(unitId: string): Promise<boolean> {
   const held = rowsOf(
     await requireDb().execute(sql`
       with dates as (
         select min(next_attempt_at) as next from channel_outbox
-         where villa_id = ${villaId} and kind = 'availability'
+         where unit_id = ${unitId} and kind = 'availability'
            and (status = 'pending' or (status = 'needs_person' and last_error_code is distinct from 'refused')))
       update channel_outbox o
          set next_attempt_at = greatest(now() + interval '10 seconds', least(dates.next, now() + interval '5 minutes'))
         from dates
-       where dates.next is not null and o.villa_id = ${villaId} and o.kind in ('rates', 'restrictions')
+       where dates.next is not null and o.unit_id = ${unitId} and o.kind in ('rates', 'restrictions')
          and o.status = 'pending' and o.next_attempt_at <= now()
       returning o.id`),
   );
@@ -215,7 +219,7 @@ async function sendRates(
     .from(channelConnections)
     .where(
       and(
-        eq(channelConnections.villaId, c.link.villaId),
+        eq(channelConnections.unitId, c.link.unitId),
         eq(channelConnections.transportAccountId, c.account.id),
         ne(channelConnections.status, "archived"),
         isNotNull(channelConnections.externalRatePlanId),
@@ -234,7 +238,7 @@ async function sendRates(
     for (const r of nights) {
       const channel = conn.channel as SalesChannel;
       const d = await desiredRates(
-        { villaId: c.link.villaId, organizationId: c.link.organizationId, currency: c.link.currency, channels: [channel] },
+        { unit: c.link, currency: c.link.currency, channels: [channel] },
         r,
       );
       if (!d.ok) noPrice = d.reason;
@@ -248,8 +252,9 @@ async function sendRates(
     await raiseAlert({
       organizationId: c.link.organizationId,
       villaId: c.link.villaId,
+      salesTypeId: c.link.salesTypeId,
       kind: "no_prices",
-      key: c.link.villaId,
+      key: c.link.unitId,
       title: "A villa has no prices for its channels",
       detail:
         noPrice === "currency"
@@ -257,7 +262,7 @@ async function sendRates(
           : "Set prices for the villa. Until then its nights stay closed on the channels.",
     });
   } else {
-    await resolveAlert(c.link.organizationId, "no_prices", c.link.villaId);
+    await resolveAlert(c.link.organizationId, "no_prices", c.link.unitId);
   }
 }
 
@@ -348,14 +353,14 @@ async function clearOlder(c: Claimed, rows: ChannelOutboxRow[]): Promise<void> {
   const waiting = await db
     .select()
     .from(channelOutbox)
-    .where(and(eq(channelOutbox.villaId, c.link.villaId), eq(channelOutbox.status, "needs_person"), inArray(channelOutbox.kind, [...kinds])));
+    .where(and(eq(channelOutbox.unitId, c.link.unitId), eq(channelOutbox.status, "needs_person"), inArray(channelOutbox.kind, [...kinds])));
   const everyChannel = nightsOf(rows.filter((r) => !r.channel));
   const settled = waiting.filter((r) => {
     const sent = r.channel ? nightsOf(rows.filter((x) => !x.channel || x.channel === r.channel)) : everyChannel;
     return nightsOf([r]).every((n) => covers(sent, n));
   });
   await finish(settled, { status: "sent", lastError: null, lastErrorCode: null });
-  if (settled.length === waiting.length) await resolveAlert(c.link.organizationId, "rejected", `${c.link.villaId}:${kinds[0]}`);
+  if (settled.length === waiting.length) await resolveAlert(c.link.organizationId, "rejected", `${c.link.unitId}:${kinds[0]}`);
 }
 
 async function alertRejected(c: Claimed, kind: string, reason: string): Promise<void> {
@@ -363,36 +368,38 @@ async function alertRejected(c: Claimed, kind: string, reason: string): Promise<
   await raiseAlert({
     organizationId: c.link.organizationId,
     villaId: c.link.villaId,
+    salesTypeId: c.link.salesTypeId,
     kind: "rejected",
-    key: `${c.link.villaId}:${what}`,
+    key: `${c.link.unitId}:${what}`,
     title: what === "availability" ? "The platforms did not take the free dates of a villa" : "The platforms did not take the prices of a villa",
     detail: reason,
   });
 }
 
-async function postpone(villaId: string, code: string, message: string): Promise<void> {
+async function postpone(unitId: string, code: string, message: string): Promise<void> {
   await requireDb().execute(sql`
     update channel_outbox
        set attempts = attempts + 1, last_error = ${message}, last_error_code = ${code},
            next_attempt_at = now() + make_interval(secs => least(3600, 30 * power(2, attempts))),
            status = case when attempts + 1 >= ${MAX_ATTEMPTS} then 'needs_person' else 'pending' end,
            finished_at = case when attempts + 1 >= ${MAX_ATTEMPTS} then now() end
-     where villa_id = ${villaId} and status = 'pending' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
+     where unit_id = ${unitId} and status = 'pending' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
 }
 
-/** Everything of a villa again: after going live, after a stop, or because a person asked. */
+/** Everything of a villa or a type again: after going live, after a stop, or because a person asked. */
 export async function enqueueEverything(
-  input: { organizationId: string; villaId: string; reason: string; channel?: string; ranges?: NightRange[]; kinds?: Array<"availability" | "rates"> },
+  input: { unit: SalesUnit; reason: string; channel?: string; ranges?: NightRange[]; kinds?: Array<"availability" | "rates"> },
 ): Promise<void> {
   const rows = (input.kinds ?? ["availability", "rates"]).flatMap((kind) =>
     (input.ranges ?? [window()]).map((r) => ({
-      organizationId: input.organizationId,
-      villaId: input.villaId,
+      organizationId: input.unit.organizationId,
+      villaId: input.unit.villaId,
+      salesTypeId: input.unit.salesTypeId,
       kind,
       channel: kind === "rates" ? (input.channel ?? null) : null,
       dateFrom: r.from,
       dateTo: r.to,
-      mergeKey: `${input.villaId}:${kind}:${(kind === "rates" && input.channel) || "*"}`,
+      mergeKey: `${input.unit.salesTypeId ?? input.unit.villaId}:${kind}:${(kind === "rates" && input.channel) || "*"}`,
       reason: input.reason,
     })),
   );

@@ -329,7 +329,7 @@ export async function detectDoubleBookings(opts: { villaId?: string } = {}): Pro
 // ---------------------------------------------------------------------------
 export interface ConnectionSyncHealth {
   connectionId: string;
-  villaId: string;
+  villaId: string | null;
   villaName: string | null;
   unitCode: string | null;
   channel: ChannelName;

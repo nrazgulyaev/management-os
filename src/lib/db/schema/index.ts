@@ -193,4 +193,5 @@ export * from "./owner-taxes";
 export * from "./owner-agreements";
 export * from "./service-charge";
 export * from "./villa-pools";
+export * from "./sales-types";
 export * from "./cleaning";

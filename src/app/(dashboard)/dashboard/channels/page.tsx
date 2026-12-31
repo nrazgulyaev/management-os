@@ -33,7 +33,7 @@ export default async function ChannelsPage() {
   const linked = (id: string) => links.find((x) => x.id === id)?.connectedCount ?? 0;
   const wizardChannels = baseChannels.map((c) => ({ ...c, connectedCount: linked(c.id) }));
   const prepared = status?.villas.filter((v) => v.state !== "not_prepared") ?? [];
-  const live = prepared.filter((v) => v.state === "live").length;
+  const live = new Set(prepared.filter((v) => v.state === "live").flatMap((v) => v.typeVillaIds ?? [v.villaId])).size;
 
   const shown = [...channels].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
   const active = channels.filter((c) => c.status === "active");
@@ -165,7 +165,7 @@ export default async function ChannelsPage() {
               <li key={v.villaId}>
                 <div className="who">
                   <Link href={`/dashboard/channels/connect/${v.villaId}`}>{v.name}</Link>
-                  <small>{v.project}</small>
+                  <small>{v.typeVillaIds ? `${v.project}, ${v.typeVillaIds.length} villas as one type` : v.project}</small>
                 </div>
                 <div className="ch-chips">
                   {v.channels.length === 0 && <span className="case-none">No platform added yet</span>}

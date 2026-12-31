@@ -439,7 +439,10 @@ export async function loadBookingFacts(organizationId: string, now: Date = new D
   const rows = rowsOf<Record<string, unknown>>(
     await db.execute(sql`
       select b.id, b.booking_code, b.status, b.check_in::text as check_in, b.check_out::text as check_out, b.nights,
-             v.id as villa_id, v.name as villa_name, v.coordinates,
+             v.id as villa_id, v.coordinates,
+             case when st.id is not null and b.villa_pinned_at is null and b.status in ('confirmed', 'tentative')
+                       and b.check_in > (now() at time zone 'Asia/Makassar')::date + st.settle_days
+                  then st.name else v.name end as villa_name,
              to_char(coalesce(l.check_in_from, tp.default_checkin_time), 'HH24:MI') as check_in_time,
              to_char(coalesce(l.check_out_until, tp.default_checkout_time), 'HH24:MI') as check_out_time,
              c.key as channel_key, g.id as guest_id, g.full_name as guest_name, nullif(trim(g.preferred_language), '') as language,
@@ -467,6 +470,7 @@ export async function loadBookingFacts(organizationId: string, now: Date = new D
         join villas v on v.id = b.villa_id
         left join guests g on g.id = b.guest_id
         left join booking_channels c on c.id = b.channel_id
+        left join villa_sales_types st on st.id = b.sales_type_id
         left join villa_listing_profiles l on l.villa_id = v.id and l.organization_id = b.organization_id
         left join org_turnover_policy tp on tp.organization_id = b.organization_id
         left join lateral (select x.reservation_created_at, x.cancellation_date from channel_reservations x

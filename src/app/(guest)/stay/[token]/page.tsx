@@ -81,6 +81,7 @@ export default async function StayHomePage({
       <StayHome
         basePath={basePath}
         villaName={villaLabel}
+        villaKnownFrom={summary.base.villaKnownFrom}
         place={summary.base.projectName === villaLabel ? null : summary.base.projectName}
         guestName={summary.base.guestDisplayName}
         photoUrl={photoUrl}
@@ -91,7 +92,7 @@ export default async function StayHomePage({
         today={baliDate()}
         wifiName={summary.wifi[0]?.networkName}
         coordinates={arrival.coordinates}
-        driverAddress={arrival.driverAddress}
+        driverAddress={summary.base.villaKnownFrom ? null : arrival.driverAddress}
         phone={summary.emergencyContacts[0]?.phone}
         checkInState={key.open ? "key" : checkin?.status === "code_issued" ? "approved" : checkin?.submittedAt ? "sent" : "todo"}
       >

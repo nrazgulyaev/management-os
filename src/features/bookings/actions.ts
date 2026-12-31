@@ -21,6 +21,7 @@ import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availab
 import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { sendSoon } from "@/lib/channel-manager/delivery/send-soon";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
+import { followVilla } from "@/features/sales-types/calendar";
 import type { ActionResult } from "@/features/projects/actions";
 
 const idSchema = z.string().uuid();
@@ -242,6 +243,8 @@ export async function updateBookingAction(
         .update(bookings)
         .set({
           villaId: d.villaId,
+          // Sold as a type: from now on the villa is this person's choice.
+          ...(before.salesTypeId && d.villaId !== before.villaId ? { villaPinnedAt: new Date() } : {}),
           channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
           guestId: d.guestId && d.guestId !== "" ? d.guestId : null,
           bookingCode: d.bookingCode,
@@ -261,6 +264,7 @@ export async function updateBookingAction(
           notes: d.notes && d.notes !== "" ? d.notes : null,
         })
         .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
+      if (d.villaId !== before.villaId) await followVilla(tx, organizationId, id.data, d.villaId);
       return null;
     });
     if (refused) return { ok: false, error: refused, fieldErrors: { checkIn: [refused] } };

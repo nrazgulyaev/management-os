@@ -17,9 +17,12 @@ export async function loadChannelScreen() {
     canManageEntity("channel"),
     getCurrentUserContext(),
   ]);
-  const wizardVillas: WizardVilla[] = villas
-    .filter((v) => v.status !== "archived")
-    .map((v) => ({ id: v.id, unitCode: v.unitCode, projectName: v.projectName, projectId: v.projectId }));
+  const wizardVillas: WizardVilla[] = [
+    ...(status?.villas ?? []).flatMap((v) => (v.typeVillaIds ? [{ id: v.villaId, unitCode: v.name, projectName: v.project, projectId: "", size: v.typeVillaIds.length }] : [])),
+    ...villas
+      .filter((v) => v.status !== "archived")
+      .map((v) => ({ id: v.id, unitCode: v.unitCode, projectName: v.projectName, projectId: v.projectId })),
+  ];
   const wizardChannels: WizardChannel[] = channels
     .filter((c) => c.status !== "archived")
     .map((c) => ({ id: c.id, key: c.key, name: c.name, type: c.type, connectedCount: 0 }));

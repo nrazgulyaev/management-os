@@ -13,9 +13,9 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
 import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { withVillaLock } from "@/features/availability/occupancy";
+import { afterMoves, bestVilla, getSalesType, placeInType, typeVillaIds } from "@/features/sales-types/calendar";
 import { listAvailableVillaTypes, type AvailableVillaType } from "./type-availability";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -45,8 +45,9 @@ const schema = z.object({
 });
 
 /**
- * Create a booking by TYPE: auto-assign the first free villa of the chosen
- * type for the dates, re-checking availability atomically before insert.
+ * Create a booking by TYPE: the villa is the one where the stay fits tightest
+ * between its neighbours. A sales type may also move later bookings to make room.
+ * Everything is checked and written under the lock of all villas in question.
  */
 export async function createBookingByTypeAction(
   _prev: ActionResult | null,
@@ -70,11 +71,10 @@ export async function createBookingByTypeAction(
   // Re-resolve free villas of that type NOW (don't trust a stale client list).
   const types = await listAvailableVillaTypes(d.checkIn, d.checkOut);
   const t = types.find((x) => x.assetTypeId === d.assetTypeId);
-  if (!t || t.freeVillaIds.length === 0) {
+  if (!t || (t.freeVillaIds.length === 0 && !t.fitsAfterMoves)) {
     const msg = "No free villa of that type for those dates — pick another type or dates.";
     return { ok: false, error: msg, fieldErrors: { assetTypeId: [msg] } };
   }
-  const villaId = t.freeVillaIds[0];
 
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -82,19 +82,28 @@ export async function createBookingByTypeAction(
   const organizationId = await requireOrgId();
   const code = `BK-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 
+  const salesType = await getSalesType(db, organizationId, d.assetTypeId);
+  const villaIds = salesType ? await typeVillaIds(db, salesType) : t.freeVillaIds;
+  const stay = { from: d.checkIn, to: d.checkOut };
+
   let id: string;
+  let villaId: string;
+  let moved: string[];
   try {
-    await askPlatformsNow(villaId);
-    const savedId = await withVillaLock(villaId, async (tx) => {
-      const avail = await assertHoldDatesStillAvailable(
-        villaId, d.checkIn, d.checkOut, undefined, undefined, tx,
-      );
-      if (!avail.available) return null;
+    await askPlatformsNow(villaIds);
+    const saved = await withVillaLock(villaIds, async (tx) => {
+      const best = salesType ? null : await bestVilla(tx, villaIds, stay);
+      const placed = salesType
+        ? await placeInType(tx, salesType, { ...stay, lockedVillaIds: villaIds, actorUserId: me?.id ?? null })
+        : best && { villaId: best, movedBookingIds: [] };
+      if (!placed) return null;
+      const { villaId } = placed;
       const [row] = await tx
       .insert(bookings)
       .values({
         organizationId,
         villaId,
+        salesTypeId: salesType?.id ?? null,
         channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
         bookingCode: code,
         status: "confirmed",
@@ -112,10 +121,10 @@ export async function createBookingByTypeAction(
         notes: d.guestName && d.guestName !== "" ? d.guestName : null,
       })
       .returning({ id: bookings.id });
-      return row.id;
+      return { id: row.id, ...placed };
     });
-    if (!savedId) return { ok: false, error: "That villa was just taken. Try again." };
-    id = savedId;
+    if (!saved) return { ok: false, error: "The last free villa was just taken. Choose other dates or another type." };
+    ({ id, villaId, movedBookingIds: moved } = saved);
   } catch (err) {
     const msg = dbErrorText(err);
     return {
@@ -124,6 +133,7 @@ export async function createBookingByTypeAction(
     };
   }
 
+  await afterMoves(moved);
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "booking.create",
@@ -131,7 +141,7 @@ export async function createBookingByTypeAction(
     entityId: id,
     after: {
       villaId,
-      assetTypeId: d.assetTypeId,
+      ...(salesType ? { salesTypeId: salesType.id, movedBookingIds: moved } : { assetTypeId: d.assetTypeId }),
       autoAssigned: true,
       nights,
       checkIn: d.checkIn,

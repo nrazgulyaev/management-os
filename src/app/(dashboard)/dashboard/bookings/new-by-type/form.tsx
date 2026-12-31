@@ -31,8 +31,8 @@ export function NewByTypeForm({ channels }: { channels: { id: string; label: str
     };
   }, [checkIn, checkOut]);
 
-  const free = (types ?? []).filter((t) => t.freeVillaIds.length > 0);
-  const full = (types ?? []).filter((t) => t.freeVillaIds.length === 0);
+  const free = (types ?? []).filter((t) => t.freeVillaIds.length > 0 || t.fitsAfterMoves);
+  const full = (types ?? []).filter((t) => t.freeVillaIds.length === 0 && !t.fitsAfterMoves);
 
   return (
     <form action={action} className="sheet-form">
@@ -67,7 +67,7 @@ export function NewByTypeForm({ channels }: { channels: { id: string; label: str
                 <span>
                   <b>{t.typeName}</b>
                   <small>
-                    {t.freeVillaIds.length} of {t.totalVillas} free
+                    {t.fitsAfterMoves ? "Fits after moving another booking to a villa of the same type" : `${t.freeVillaIds.length} of ${t.totalVillas} free`}
                   </small>
                 </span>
               </label>

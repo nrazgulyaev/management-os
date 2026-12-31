@@ -320,6 +320,11 @@ export function CalendarBoard({
               canBlock={can.block}
               onMove={(to) => setMove({ stay: openStay, to })}
               onSaved={saved}
+              onChanged={(text) => {
+                setOpenStay(null);
+                setNote({ text });
+                void reload();
+              }}
               onClose={closePanel}
             />
           )}

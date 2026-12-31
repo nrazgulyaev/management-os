@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { channelTransportAccounts, channelVillaLinks } from "@/lib/db/schema/channel-delivery";
 import { channelCalendarFeeds } from "@/lib/db/schema/integrations";
+import { typesOfVillas } from "@/features/sales-types/calendar";
 import { logger } from "@/lib/observability/logger";
 import { syncCalendarFeed } from "./sync-engine";
 
@@ -27,6 +28,8 @@ export async function askPlatformsNow(villaIds: string | string[]): Promise<void
   if (!db || ids.length === 0) return;
   try {
     const before = new Date(Date.now() - FRESH_MS);
+    // A villa is also sold through the types it is in.
+    const types = await typesOfVillas(db, ids);
     const [feeds, accounts] = await Promise.all([
       // Marked as it is taken, so ten requests at once ask the platform once.
       db
@@ -46,7 +49,7 @@ export async function askPlatformsNow(villaIds: string | string[]): Promise<void
         .innerJoin(channelTransportAccounts, eq(channelTransportAccounts.id, channelVillaLinks.accountId))
         .where(
           and(
-            inArray(channelVillaLinks.villaId, ids),
+            inArray(channelVillaLinks.unitId, [...ids, ...types]),
             eq(channelTransportAccounts.status, "active"),
             or(isNull(channelTransportAccounts.lastFeedAt), lt(channelTransportAccounts.lastFeedAt, before)),
           ),

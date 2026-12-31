@@ -13,17 +13,19 @@ import {
   type ChannelVillaLink,
 } from "@/lib/db/schema/channel-delivery";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { villaSalesTypes } from "@/lib/db/schema/sales-types";
 import { logger } from "@/lib/observability/logger";
 import { recordAuditEvent } from "@/features/audit/services";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { getApplicablePricingRuleSet } from "@/features/dynamic-pricing/services";
+import { getSalesType, typesOfVillas, typeVillaIds } from "@/features/sales-types/calendar";
 import { villaLaunchReadiness } from "@/features/villas/launch-readiness";
 import { channelCredentialsSecret } from "../credentials";
 import { openTransport, sealSecret, type TransportFor } from "./accounts";
 import { ChannexTransport, errorMessage } from "./channex";
-import { availabilityRanges, desiredAvailability, desiredRates, HORIZON_NIGHTS, rateRanges } from "./desired";
+import { availabilityRanges, desiredAvailability, desiredRates, HORIZON_NIGHTS, rateRanges, type SalesUnit } from "./desired";
 import { enqueueEverything, leaseVilla, releaseVilla } from "./dispatcher";
-import { reopenUnmapped } from "./intake";
+import { connectionKey, reopenUnmapped } from "./intake";
 import { safeErrorText, TransportError, type ChannelTransport, type ListingRef, type PlatformListing, type SalesChannel } from "./transport";
 
 /**
@@ -121,70 +123,120 @@ export async function saveAccount(
 // A villa and its channels
 // ---------------------------------------------------------------------------
 
-async function villaOf(actor: Actor, villaId: string) {
+/** What is put on sale: a villa, or a type of identical villas. Functions here take the id of either. */
+export interface UnitForSale extends SalesUnit {
+  id: string;
+  name: string;
+  bedrooms: number | null;
+  project: string;
+  projectId: string;
+  location: string | null;
+  /** Whose prices, listing card and photos are used: the villa itself, or the type's lead villa. */
+  leadVillaId: string;
+  /** Every villa that can be sold under it. */
+  villaIds: string[];
+}
+
+export async function unitOf(actor: Pick<Actor, "organizationId">, unitId: string): Promise<UnitForSale | null> {
+  const type = await getSalesType(requireDb(), actor.organizationId, unitId);
+  if (type?.archivedAt) return null;
+  const villa = await villaOf(actor, type?.leadVillaId ?? unitId);
+  if (!villa) return null;
+  return {
+    id: unitId,
+    organizationId: actor.organizationId,
+    villaId: type ? null : villa.id,
+    salesTypeId: type?.id ?? null,
+    name: type?.name ?? villa.name ?? villa.unitCode,
+    bedrooms: villa.bedrooms,
+    project: villa.project,
+    projectId: villa.projectId,
+    location: villa.location,
+    leadVillaId: villa.id,
+    villaIds: type ? await typeVillaIds(requireDb(), type) : [villa.id],
+  };
+}
+
+const entity = (u: Pick<SalesUnit, "salesTypeId">) => (u.salesTypeId ? "villa_sales_type" : "villa");
+
+async function villaOf(actor: Pick<Actor, "organizationId">, villaId: string) {
   const [row] = await requireDb()
-    .select({ id: villas.id, name: villas.name, unitCode: villas.unitCode, bedrooms: villas.bedrooms, project: projects.name, location: projects.location })
+    .select({ id: villas.id, name: villas.name, unitCode: villas.unitCode, bedrooms: villas.bedrooms, projectId: projects.id, project: projects.name, location: projects.location })
     .from(villas)
     .innerJoin(projects, eq(projects.id, villas.projectId))
     .where(and(eq(villas.id, villaId), eq(projects.organizationId, actor.organizationId)));
   return row ?? null;
 }
 
-async function linkOf(actor: Actor, villaId: string): Promise<{ link: ChannelVillaLink; account: ChannelTransportAccount } | null> {
+async function linkOf(actor: Actor, unitId: string): Promise<{ link: ChannelVillaLink; account: ChannelTransportAccount } | null> {
   const [row] = await requireDb()
     .select({ link: channelVillaLinks, account: channelTransportAccounts })
     .from(channelVillaLinks)
     .innerJoin(channelTransportAccounts, eq(channelTransportAccounts.id, channelVillaLinks.accountId))
-    .where(and(eq(channelVillaLinks.villaId, villaId), eq(channelVillaLinks.organizationId, actor.organizationId)));
+    .where(and(eq(channelVillaLinks.unitId, unitId), eq(channelVillaLinks.organizationId, actor.organizationId)));
   return row ?? null;
 }
 
 const listingOf = (l: ChannelVillaLink): ListingRef => ({ propertyId: l.externalPropertyId, roomTypeId: l.externalRoomTypeId });
 
-/** Make the villa known to the delivery service. It starts in observation. */
-export async function linkVilla(actor: Actor, villaId: string, transportFor: TransportFor = openTransport): Promise<Result> {
+/** Make the villa or the type known to the delivery service. It starts in observation. */
+export async function linkVilla(actor: Actor, unitId: string, transportFor: TransportFor = openTransport): Promise<Result> {
   const db = requireDb();
-  const villa = await villaOf(actor, villaId);
-  if (!villa) return fail("Villa not found.");
-  if (await linkOf(actor, villaId)) return { ok: true };
+  const unit = await unitOf(actor, unitId);
+  if (!unit) return fail("Villa not found.");
+  if (await linkOf(actor, unitId)) return { ok: true };
+  if (unit.villaIds.length === 0) return fail("This type has no villas yet.");
   const account = await accountOf(actor.organizationId);
   if (!account) return fail("Your company has no channel connection yet. An administrator adds it in Channels, Connection settings.");
-  const prices = await getApplicablePricingRuleSet(villaId, actor.organizationId);
+  const prices = await getApplicablePricingRuleSet(unit.leadVillaId, actor.organizationId);
   if (!prices || prices.baseRateMinor <= 0n) return fail("Set a price for this villa first. Without one its nights cannot be sold on any channel.");
-  const [card] = await db.select().from(villaListingProfiles).where(eq(villaListingProfiles.villaId, villaId));
+  const [card] = await db.select().from(villaListingProfiles).where(eq(villaListingProfiles.villaId, unit.leadVillaId));
+  // Two types of one complex are two kinds of room in one hotel.
+  const [sibling] = unit.salesTypeId
+    ? await db
+        .select({ propertyId: channelVillaLinks.externalPropertyId })
+        .from(channelVillaLinks)
+        .innerJoin(villaSalesTypes, eq(villaSalesTypes.id, channelVillaLinks.salesTypeId))
+        .where(and(eq(channelVillaLinks.accountId, account.id), eq(villaSalesTypes.projectId, unit.projectId), eq(channelVillaLinks.currency, prices.currency)))
+        .limit(1)
+    : [];
   try {
     const ref = await transportFor(account).createListing({
-      title: card?.title || [villa.project, villa.name ?? villa.unitCode].join(" "),
+      title: unit.salesTypeId ? unit.project : card?.title || [unit.project, unit.name].join(" "),
       currency: prices.currency,
       timezone: "Asia/Makassar",
       country: "ID",
-      city: villa.location,
-      maxGuests: card?.maxGuests ?? Math.max(2, (villa.bedrooms ?? 1) * 2),
+      city: unit.location ?? undefined,
+      maxGuests: guestsOf(card, unit),
+      ...(unit.salesTypeId ? { units: unit.villaIds.length, roomTitle: unit.name, propertyId: sibling?.propertyId } : {}),
     });
     await db.insert(channelVillaLinks).values({
       organizationId: actor.organizationId,
-      villaId,
+      villaId: unit.villaId,
+      salesTypeId: unit.salesTypeId,
       accountId: account.id,
       externalPropertyId: ref.propertyId,
       externalRoomTypeId: ref.roomTypeId,
       currency: prices.currency,
     });
     await reopenUnmapped(account.id, ref.propertyId);
-    await enqueueEverything({ organizationId: actor.organizationId, villaId, reason: "linked" });
-    await audit(actor, "channels.villa.link", "villa", villaId, { mode: "observe" });
+    await enqueueEverything({ unit, reason: "linked" });
+    await audit(actor, "channels.villa.link", entity(unit), unitId, { mode: "observe" });
     return { ok: true };
   } catch (err) {
     return fail(errorMessage(err));
   }
 }
 
-/** The villa's place on one channel, with its own price list there. */
-async function ensureConnection(actor: Actor, villaId: string, channel: SalesChannel, transport: ChannelTransport, link: ChannelVillaLink) {
+const guestsOf = (card: { maxGuests: number | null } | undefined, unit: UnitForSale) => card?.maxGuests ?? Math.max(2, (unit.bedrooms ?? 1) * 2);
+
+/** The place of a villa or a type on one channel, with its own price list there. */
+async function ensureConnection(actor: Actor, unit: UnitForSale, channel: SalesChannel, transport: ChannelTransport, link: ChannelVillaLink) {
   const db = requireDb();
   const [own] = await db
     .select({ credentials: channelConnections.credentials, status: channelConnections.status, account: channelConnections.transportAccountId })
     .from(channelConnections)
-    .where(and(eq(channelConnections.organizationId, actor.organizationId), eq(channelConnections.villaId, villaId), eq(channelConnections.channel, channel)));
+    .where(and(eq(channelConnections.organizationId, actor.organizationId), eq(channelConnections.unitId, unit.id), eq(channelConnections.channel, channel)));
   if (own && !own.account && own.status !== "archived" && (own.credentials || own.status === "active")) {
     throw new TransportError("connected_otherwise", `${channelName(channel)} already works for this villa through another connection. Archive that one first.`, "rejected");
   }
@@ -192,7 +244,8 @@ async function ensureConnection(actor: Actor, villaId: string, channel: SalesCha
     .insert(channelConnections)
     .values({
       organizationId: actor.organizationId,
-      villaId,
+      villaId: unit.villaId,
+      salesTypeId: unit.salesTypeId,
       channel,
       externalPropertyId: link.externalPropertyId,
       transportAccountId: link.accountId,
@@ -200,7 +253,7 @@ async function ensureConnection(actor: Actor, villaId: string, channel: SalesCha
       connectedBy: actor.userId,
     })
     .onConflictDoUpdate({
-      target: [channelConnections.organizationId, channelConnections.villaId, channelConnections.channel],
+      ...connectionKey(unit),
       set: {
         transportAccountId: link.accountId,
         externalPropertyId: link.externalPropertyId,
@@ -211,18 +264,17 @@ async function ensureConnection(actor: Actor, villaId: string, channel: SalesCha
     })
     .returning();
   if (conn.externalRatePlanId) return conn;
-  const prices = (await getApplicablePricingRuleSet(villaId, actor.organizationId))!;
-  const [card] = await db.select().from(villaListingProfiles).where(eq(villaListingProfiles.villaId, villaId));
-  const villa = (await villaOf(actor, villaId))!;
+  const prices = (await getApplicablePricingRuleSet(unit.leadVillaId, actor.organizationId))!;
+  const [card] = await db.select().from(villaListingProfiles).where(eq(villaListingProfiles.villaId, unit.leadVillaId));
   const externalRatePlanId = await transport.createRatePlan({
     listing: listingOf(link),
-    title: channelName(channel),
+    title: unit.salesTypeId ? `${unit.name}, ${channelName(channel)}` : channelName(channel),
     currency: link.currency,
-    maxGuests: card?.maxGuests ?? Math.max(2, (villa.bedrooms ?? 1) * 2),
+    maxGuests: guestsOf(card, unit),
     priceMinor: prices.baseRateMinor,
   });
   await db.update(channelConnections).set({ externalRatePlanId }).where(eq(channelConnections.id, conn.id));
-  await enqueueEverything({ organizationId: actor.organizationId, villaId, channel, reason: "channel_added", kinds: ["rates"] });
+  await enqueueEverything({ unit, channel, reason: "channel_added", kinds: ["rates"] });
   return { ...conn, externalRatePlanId };
 }
 
@@ -244,10 +296,11 @@ export async function startConnection(
   transportFor: TransportFor = openTransport,
 ): Promise<Result<{ connectionId: string; signInUrl?: string; listings?: PlatformListing[] }>> {
   const found = await linkOf(actor, input.villaId);
-  if (!found) return fail("Prepare the villa first.");
+  const unit = found && (await unitOf(actor, input.villaId));
+  if (!unit) return fail("Prepare the villa first.");
   try {
     const transport = transportFor(found.account);
-    const conn = await ensureConnection(actor, input.villaId, input.channel, transport, found.link);
+    const conn = await ensureConnection(actor, unit, input.channel, transport, found.link);
     if (conn.status === "active") return fail(`${channelName(input.channel)} already works for this villa.`);
     if (transport.capabilities(input.channel).connect === "property_id") {
       if (!input.platformPropertyId?.trim()) return fail("Enter the property number from the platform.");
@@ -307,7 +360,7 @@ export async function finishSignIn(
     .select()
     .from(channelConnections)
     .where(and(eq(channelConnections.id, id), eq(channelConnections.organizationId, actor.organizationId)));
-  const found = conn && (await linkOf(actor, conn.villaId));
+  const found = conn && (await linkOf(actor, conn.unitId));
   if (!found) return fail("Connection not found.");
   try {
     // The id came through the browser: make sure our account really has it.
@@ -317,8 +370,8 @@ export async function finishSignIn(
   }
   await db.update(channelConnections).set({ externalChannelId: input.channelId, updatedAt: new Date() }).where(eq(channelConnections.id, id));
   await audit(actor, "channels.connection.sign_in", "channel_connection", id, { channel: conn.channel });
-  const villa = await villaOf(actor, conn.villaId);
-  return { ok: true, connectionId: id, villaId: conn.villaId, villaName: villa?.name ?? villa?.unitCode ?? "the villa" };
+  const unit = await unitOf(actor, conn.unitId);
+  return { ok: true, connectionId: id, villaId: conn.unitId, villaName: unit?.name ?? "the villa" };
 }
 
 export async function listPlatformListings(
@@ -327,7 +380,7 @@ export async function listPlatformListings(
   transportFor: TransportFor = openTransport,
 ): Promise<Result<{ listings: PlatformListing[] }>> {
   const conn = await connectionOf(actor, connectionId);
-  const found = conn && (await linkOf(actor, conn.villaId));
+  const found = conn && (await linkOf(actor, conn.unitId));
   if (!conn || !found) return fail("Connection not found.");
   if (!conn.externalChannelId) return fail("Sign in at the platform first.");
   try {
@@ -362,7 +415,7 @@ export async function chooseListing(
 ): Promise<Result> {
   const db = requireDb();
   const conn = await connectionOf(actor, input.connectionId);
-  const found = conn && (await linkOf(actor, conn.villaId));
+  const found = conn && (await linkOf(actor, conn.unitId));
   if (!conn || !found) return fail("Connection not found.");
   if (conn.status === "active") return fail("This channel is already live. Its listing cannot be changed here.");
   const channel = conn.channel as SalesChannel;
@@ -381,7 +434,7 @@ export async function chooseListing(
     if (!listing) return fail("The platform no longer shows this listing.");
     if (listing.rates.length > 0 && !listing.rates.some((r) => r.id === input.rateId)) return fail("Choose a rate.");
     const [taken] = await db
-      .select({ villaId: channelConnections.villaId })
+      .select({ id: channelConnections.id })
       .from(channelConnections)
       .where(
         and(
@@ -408,9 +461,10 @@ export async function chooseListing(
 // ---------------------------------------------------------------------------
 
 /** What still keeps a villa from going live. Empty = it may. */
-export async function goLiveProblems(actor: Actor, villaId: string): Promise<string[]> {
-  const found = await linkOf(actor, villaId);
-  if (!found) return ["The villa is not prepared for channels."];
+export async function goLiveProblems(actor: Actor, unitId: string): Promise<string[]> {
+  const found = await linkOf(actor, unitId);
+  const unit = found && (await unitOf(actor, unitId));
+  if (!unit) return ["The villa is not prepared for channels."];
   const out: string[] = [];
   if (found.account.status !== "active") out.push("The company's channel connection does not work. An administrator has to check it.");
   if (found.account.sendingStoppedAt) out.push("Sending is stopped for the whole company.");
@@ -418,14 +472,22 @@ export async function goLiveProblems(actor: Actor, villaId: string): Promise<str
   const conns = await requireDb()
     .select({ channel: channelConnections.channel, listing: channelConnections.platformListing, plan: channelConnections.externalRatePlanId })
     .from(channelConnections)
-    .where(and(eq(channelConnections.villaId, villaId), eq(channelConnections.transportAccountId, found.account.id)));
+    .where(and(eq(channelConnections.unitId, unitId), eq(channelConnections.transportAccountId, found.account.id)));
   if (!conns.some((c) => c.listing && c.plan)) out.push("Choose the villa's listing on at least one platform.");
   // Prices and channels are checked here in more detail (currency, a listing ready to map).
-  for (const step of (await villaLaunchReadiness(actor.organizationId, villaId))?.steps ?? []) {
-    if (step.mandatory && !step.done && step.key !== "prices" && step.key !== "channels") out.push(`${step.title}: ${step.detail}`);
+  // Every villa of a type earns for its own owner; the text and photos are the lead villa's.
+  for (const id of unit.villaIds) {
+    const villa = await villaLaunchReadiness(actor.organizationId, id);
+    for (const step of villa?.steps ?? []) {
+      if (!step.mandatory || step.done || step.key === "prices" || step.key === "channels") continue;
+      if (step.key === "listing" && id !== unit.leadVillaId) continue;
+      out.push(`${unit.salesTypeId ? `${villa!.villaName}, ` : ""}${step.title}: ${step.detail}`);
+    }
   }
+  if (unit.salesTypeId && !unit.villaIds.includes(unit.leadVillaId)) out.push("The villa whose prices and text the type uses is no longer in it. Choose another one in the type.");
+  out.push(...(await calendarLinksInTheWay(unit, conns.map((c) => c.channel))));
   const rates = await desiredRates(
-    { villaId, organizationId: actor.organizationId, currency: found.link.currency, channels: ["airbnb"] },
+    { unit, currency: found.link.currency, channels: ["airbnb"] },
     { from: baliDate(), to: addDaysIso(baliDate(), 30) },
   );
   if (!rates.ok) {
@@ -434,11 +496,11 @@ export async function goLiveProblems(actor: Actor, villaId: string): Promise<str
   return out;
 }
 
-export async function goLive(actor: Actor, villaId: string, transportFor: TransportFor = openTransport): Promise<Result<{ live: string[]; failed: Array<{ channel: string; reason: string }> }>> {
-  const problems = await goLiveProblems(actor, villaId);
+export async function goLive(actor: Actor, unitId: string, transportFor: TransportFor = openTransport): Promise<Result<{ live: string[]; failed: Array<{ channel: string; reason: string }> }>> {
+  const problems = await goLiveProblems(actor, unitId);
   if (problems.length > 0) return fail(problems.join(" "));
   // The queue worker holds the same lease, so an older calendar can never land after a newer one.
-  const link = await leaseVilla((await linkOf(actor, villaId))!.link.id);
+  const link = await leaseVilla((await linkOf(actor, unitId))!.link.id);
   if (!link) return fail("Changes of this villa are being sent right now. Try again in a minute.");
   try {
     return await switchOn(actor, link, transportFor);
@@ -449,7 +511,7 @@ export async function goLive(actor: Actor, villaId: string, transportFor: Transp
 
 async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: TransportFor): Promise<Result<{ live: string[]; failed: Array<{ channel: string; reason: string }> }>> {
   const db = requireDb();
-  const { villaId } = link;
+  const { unitId } = link;
   const account = (await accountOf(actor.organizationId))!;
   let transport: ChannelTransport;
   try {
@@ -462,7 +524,7 @@ async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: Tran
     await db
       .select()
       .from(channelConnections)
-      .where(and(eq(channelConnections.villaId, villaId), eq(channelConnections.transportAccountId, account.id)))
+      .where(and(eq(channelConnections.unitId, unitId), eq(channelConnections.transportAccountId, account.id)))
   ).filter((c) => c.platformListing && c.externalRatePlanId && c.status !== "active");
   if (conns.length === 0) return fail("Every chosen channel of this villa is already live.");
 
@@ -477,11 +539,11 @@ async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: Tran
   // 1. Put the right dates and prices in place, and read them back, BEFORE a platform listens.
   const range = { from: baliDate(), to: addDaysIso(baliDate(), HORIZON_NIGHTS) };
   try {
-    const nights = await desiredAvailability(db, villaId, range);
+    const nights = await desiredAvailability(db, link, range);
     const a = await transport.pushAvailability(listing, availabilityRanges(nights));
     if (!a.ok) return giveBack(a.message);
     const channels = conns.map((c) => c.channel as SalesChannel);
-    const rates = await desiredRates({ villaId, organizationId: actor.organizationId, currency: link.currency, channels }, range);
+    const rates = await desiredRates({ unit: link, currency: link.currency, channels }, range);
     const p = await transport.pushRates(listing, conns.flatMap((c) => rateRanges(c.externalRatePlanId!, rates.byChannel.get(c.channel as SalesChannel)!)));
     if (!p.ok) return giveBack(p.message);
     const refused = [...a.rejected, ...p.rejected];
@@ -499,7 +561,7 @@ async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: Tran
   for (const c of conns) {
     const channel = c.channel as SalesChannel;
     const choice = c.platformListing!;
-    let channelId = c.externalChannelId;
+    let channelId = c.externalChannelId ?? (link.salesTypeId ? await channelOfHotel(account, link, c) : null);
     /** Does the platform take this villa's calendar from us? Null = it cannot be asked now. */
     const listens = async () => {
       if (!channelId) return false;
@@ -532,7 +594,7 @@ async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: Tran
         .set({ status: "active", connectedAt: new Date(), updatedAt: new Date() })
         .where(eq(channelConnections.id, c.id));
       live.push(channelName(channel));
-      await pauseCalendarImport(actor, villaId, channel);
+      if (link.villaId) await pauseCalendarImport(actor, link.villaId, channel);
       await transport.importFutureReservations(channel, channelId!).catch(() => false);
     } catch (err) {
       let reason = errorMessage(err);
@@ -542,14 +604,14 @@ async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: Tran
         reason = `The platform did not confirm. Dates and prices are sent to be safe; press Go live again to finish. ${reason}`;
         await db.update(channelConnections).set({ status: "error", updatedAt: new Date() }).where(eq(channelConnections.id, c.id));
       }
-      logger.error("channel not switched on", { area: "channel.go_live", villaId, channel, unsure, error: safeErrorText(err) });
+      logger.error("channel not switched on", { area: "channel.go_live", unitId, channel, unsure, error: safeErrorText(err) });
       failed.push({ channel: channelName(channel), reason });
     }
   }
   if (live.length === 0 && unsure) return fail(failed.map((f) => `${f.channel}: ${f.reason}`).join(" "));
   if (live.length === 0) return giveBack(failed.map((f) => `${f.channel}: ${f.reason}`).join(" "));
   await db.update(channelTransportAccounts).set({ feedSignalAt: new Date() }).where(eq(channelTransportAccounts.id, account.id));
-  await audit(actor, "channels.villa.go_live", "villa", villaId, { live, failed });
+  await audit(actor, "channels.villa.go_live", entity(link), unitId, { live, failed });
   return { ok: true, live, failed };
 }
 
@@ -561,6 +623,40 @@ async function arrived(t: ChannelTransport, l: ListingRef, range: { from: string
     await new Promise((r) => setTimeout(r, 2_000));
   }
   return false;
+}
+
+/** Another type of the same complex may be linked to this very hotel already: a hotel is connected once. */
+async function channelOfHotel(account: ChannelTransportAccount, link: ChannelVillaLink, c: typeof channelConnections.$inferSelect): Promise<string | null> {
+  const [other] = await requireDb()
+    .select({ id: channelConnections.externalChannelId })
+    .from(channelConnections)
+    .where(
+      and(
+        eq(channelConnections.transportAccountId, account.id),
+        eq(channelConnections.channel, c.channel),
+        eq(channelConnections.externalPropertyId, link.externalPropertyId),
+        ne(channelConnections.id, c.id),
+        isNotNull(channelConnections.externalChannelId),
+        sql`${channelConnections.platformListing}->>'propertyNumber' = ${c.platformListing!.propertyNumber}`,
+      ),
+    )
+    .limit(1);
+  return other?.id ?? null;
+}
+
+/** A calendar link of a single villa cannot tell which bookings the type already brings: they would come in twice. */
+async function calendarLinksInTheWay(unit: UnitForSale, channels: string[]): Promise<string[]> {
+  if (!unit.salesTypeId || channels.length === 0 || unit.villaIds.length === 0) return [];
+  const keys = channels.map((c) => (c === "booking_com" ? "booking" : c));
+  const rows = rowsOf<{ villa: string; channel: string }>(
+    await requireDb().execute(sql`
+      select coalesce(v.name, v.unit_code) as villa, c.name as channel
+        from channel_calendar_feeds f join booking_channels c on c.id = f.booking_channel_id join villas v on v.id = f.villa_id
+       where f.organization_id = ${unit.organizationId} and f.status = 'active'
+         and f.villa_id in (${sql.join(unit.villaIds.map((id) => sql`${id}::uuid`), sql`, `)})
+         and c.key in (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})`),
+  );
+  return rows.map((r) => `${r.villa} still has a calendar link from ${r.channel}. Pause it first, or its bookings come in twice.`);
 }
 
 /** One channel never feeds a villa twice. Dates it imported stay closed until the real bookings replace them. */
@@ -578,7 +674,8 @@ export async function isConnectedDirectly(organizationId: string, villaId: strin
   const rows = rowsOf(
     await requireDb().execute(sql`
       select 1 from channel_connections cc join booking_channels c on c.id = ${bookingChannelId}
-       where cc.organization_id = ${organizationId} and cc.villa_id = ${villaId} and cc.status = 'active'
+       where cc.organization_id = ${organizationId} and cc.status = 'active'
+         and cc.unit_id in (${sql.join([villaId, ...(await typesOfVillas(requireDb(), [villaId]))].map((id) => sql`${id}::uuid`), sql`, `)})
          and cc.transport_account_id is not null
          and cc.channel = case c.key when 'booking' then 'booking_com' else c.key end`),
   );
@@ -627,6 +724,7 @@ export async function openLeftoverNights(actor: Actor, blockId: string): Promise
 // Stop and go
 // ---------------------------------------------------------------------------
 
+/** `villaId`: a villa or a type. */
 export type StopScope = { kind: "company" } | { kind: "villa"; villaId: string } | { kind: "channel"; connectionId: string };
 
 /**
@@ -645,9 +743,9 @@ export async function setStopped(actor: Actor, scope: StopScope, stopped: boolea
     const [r] = await db
       .update(channelVillaLinks)
       .set(mark)
-      .where(and(eq(channelVillaLinks.villaId, scope.villaId), eq(channelVillaLinks.organizationId, actor.organizationId)))
-      .returning({ id: channelVillaLinks.villaId });
-    target = r && { id: r.id, type: "villa" };
+      .where(and(eq(channelVillaLinks.unitId, scope.villaId), eq(channelVillaLinks.organizationId, actor.organizationId)))
+      .returning({ id: channelVillaLinks.unitId, salesTypeId: channelVillaLinks.salesTypeId });
+    target = r && { id: r.id, type: entity(r) };
   } else {
     const conn = await connectionOf(actor, scope.connectionId);
     if (conn) {
@@ -655,7 +753,7 @@ export async function setStopped(actor: Actor, scope: StopScope, stopped: boolea
         .update(channelConnections)
         .set({ pricesStoppedAt: mark.sendingStoppedAt, pricesStoppedBy: mark.sendingStoppedBy, updatedAt: new Date() })
         .where(eq(channelConnections.id, conn.id));
-      if (!stopped) await enqueueEverything({ organizationId: actor.organizationId, villaId: conn.villaId, channel: conn.channel, reason: "resumed", kinds: ["rates"] });
+      if (!stopped) await enqueueEverything({ unit: conn, channel: conn.channel, reason: "resumed", kinds: ["rates"] });
       target = { id: conn.id, type: "channel_connection" };
     }
   }
@@ -665,21 +763,21 @@ export async function setStopped(actor: Actor, scope: StopScope, stopped: boolea
 }
 
 /** Try what waits for a person again, now. */
-export async function retryVilla(actor: Actor, villaId: string): Promise<Result<{ count: number }>> {
+export async function retryVilla(actor: Actor, unitId: string): Promise<Result<{ count: number }>> {
   const rows = await requireDb()
     .update(channelOutbox)
     .set({ status: "pending", attempts: 0, nextAttemptAt: new Date(), finishedAt: null })
     .where(
       and(
         eq(channelOutbox.organizationId, actor.organizationId),
-        eq(channelOutbox.villaId, villaId),
+        eq(channelOutbox.unitId, unitId),
         inArray(channelOutbox.status, ["needs_person", "pending"]),
         // A message to a guest is sent again from its conversation, never in bulk.
         inArray(channelOutbox.kind, ["availability", "rates", "restrictions"]),
       ),
     )
-    .returning({ id: channelOutbox.id });
-  if (rows.length > 0) await audit(actor, "channels.sending.retry", "villa", villaId, { count: rows.length });
+    .returning({ id: channelOutbox.id, salesTypeId: channelOutbox.salesTypeId });
+  if (rows.length > 0) await audit(actor, "channels.sending.retry", entity(rows[0]), unitId, { count: rows.length });
   return { ok: true, count: rows.length };
 }
 
@@ -688,8 +786,8 @@ export async function retryVilla(actor: Actor, villaId: string): Promise<Result<
 // ---------------------------------------------------------------------------
 
 /** Read this villa's messages and reviews here, and answer them once the villa is live. */
-export async function setMessages(actor: Actor, villaId: string, on: boolean, transportFor: TransportFor = openTransport): Promise<Result> {
-  const found = await linkOf(actor, villaId);
+export async function setMessages(actor: Actor, unitId: string, on: boolean, transportFor: TransportFor = openTransport): Promise<Result> {
+  const found = await linkOf(actor, unitId);
   if (!found) return fail("Prepare the villa for channels first.");
   if (on) {
     try {
@@ -699,6 +797,6 @@ export async function setMessages(actor: Actor, villaId: string, on: boolean, tr
     }
   }
   await requireDb().update(channelVillaLinks).set({ messagesEnabledAt: on ? new Date() : null }).where(eq(channelVillaLinks.id, found.link.id));
-  await audit(actor, on ? "channels.messages.on" : "channels.messages.off", "villa", villaId);
+  await audit(actor, on ? "channels.messages.on" : "channels.messages.off", entity(found.link), unitId);
   return { ok: true };
 }

@@ -713,3 +713,36 @@
   .place[data-count] > label:first-child { grid-column: 1 / -1; }
   .sheet-foot > * { flex: 1; justify-content: center; }
 }
+
+/* ---------- Villa types: a month of every villa, and what is for sale ---- */
+.type-month { --label: 92px; margin: 24px 0 0; }
+.type-scroll { display: flex; flex-direction: column; gap: 6px; }
+.type-month :is(.type-days, .type-count, ul > li) { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; }
+.type-days > div { position: relative; height: 20px; }
+.type-days i { position: absolute; font-style: normal; font-size: 13px; white-space: nowrap; color: var(--t-ink-3); }
+.type-month ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.type-month b { font-family: var(--t-display); font-size: 18px; font-weight: 400; color: var(--t-ink); }
+.type-month b { white-space: nowrap; }
+.type-month b small { display: inline; margin-left: 7px; font-family: var(--font-sans); font-size: 13px; color: var(--t-ink-3); }
+.type-month ul > li > div { position: relative; height: 34px; overflow: hidden; border-radius: 10px; background: repeating-linear-gradient(90deg, var(--t-line-soft) 0 1px, transparent 1px calc(100% / var(--nights))) var(--t-canvas); }
+.type-month ul i { position: absolute; top: 3px; bottom: 3px; border: 2px solid var(--t-canvas); border-width: 0 2px; border-radius: 9px; background: var(--t-second); }
+.type-month ul i[data-kind="moves"] { background: color-mix(in srgb, var(--t-second) 38%, var(--t-paper)); }
+.type-month ul i[data-kind="closed"] { background: repeating-linear-gradient(135deg, var(--t-line-strong) 0 2px, transparent 2px 7px); }
+.type-count ol { display: grid; grid-template-columns: repeat(var(--nights), minmax(0, 1fr)); margin: 4px 0 0; padding: 0; list-style: none; }
+.type-count li { font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; color: var(--t-ink); }
+.type-count li[data-none] { color: var(--t-ink-3); }
+.type-count li[data-held] { border-radius: 7px; background: var(--t-canvas); }
+.type-month figcaption { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font-size: 14px; color: var(--t-ink-3); }
+.type-month figcaption span::before { content: ""; display: inline-block; width: 22px; height: 12px; margin-right: 8px; border-radius: 4px; vertical-align: -1px; background: var(--t-second); }
+.type-month figcaption .k-moves::before { background: color-mix(in srgb, var(--t-second) 38%, var(--t-paper)); }
+.type-month figcaption .k-held::before { background: var(--t-canvas); box-shadow: inset 0 0 0 1px var(--t-line-strong); }
+.type-month figcaption .k-closed::before { background: repeating-linear-gradient(135deg, var(--t-line-strong) 0 2px, transparent 2px 7px); }
+.type-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--t-line-soft); }
+.type-foot p { margin: 0; max-width: 100ch; font-size: 15px; line-height: 1.5; color: var(--t-ink-2); }
+@media (max-width: 760px) {
+  .type-month { --label: 76px; }
+  .type-month b small { display: none; }
+  .type-scroll { overflow-x: auto; margin-right: -16px; padding-bottom: 6px; scrollbar-width: none; }
+  .type-scroll > * { width: 860px; }
+  .type-scroll :is(ul > li, .type-count) > b, .type-days > span { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; background: var(--t-paper); }
+}

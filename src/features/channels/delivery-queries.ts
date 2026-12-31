@@ -1,12 +1,14 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { getWorkTools } from "@/features/workspace/tools";
 import { requireOrgId } from "@/features/auth/require-org";
 import { channelConnections } from "@/lib/db/schema/channel-manager";
 import { channelAlerts, channelVillaLinks } from "@/lib/db/schema/channel-delivery";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { villaSalesTypes } from "@/lib/db/schema/sales-types";
+import { activeSalesTypes, typeMembers } from "@/features/sales-types/calendar";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { openTransport, type TransportFor } from "@/lib/channel-manager/delivery/accounts";
 import { desiredAvailability, desiredRates } from "@/lib/channel-manager/delivery/desired";
@@ -64,8 +66,14 @@ export interface SendCounts {
   needsPerson: number;
 }
 
+/** A villa, or a type of identical villas: the platforms see either as one listing. */
 export interface VillaStatusRow {
+  /** The villa's id, or the type's. */
   villaId: string;
+  /** For a type: the villas it sells. Null: this is one villa. */
+  typeVillaIds: string[] | null;
+  /** The villa whose text, photos and prices are used. */
+  leadVillaId: string;
   name: string;
   project: string;
   state: VillaSendState;
@@ -122,7 +130,8 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
   if (!account) return empty;
 
   const leftovers = await leftoverNights(organizationId);
-  const [villaRows, connRows, counts, problems, alerts, speedRows] = await Promise.all([
+  const types = await activeSalesTypes(db, organizationId);
+  const [villaRows, members, typeProjects, typeLinks, connRows, counts, problems, alerts, speedRows] = await Promise.all([
     db
       .select({ villaId: villas.id, name: villas.name, unitCode: villas.unitCode, project: projects.name, link: channelVillaLinks })
       .from(villas)
@@ -130,27 +139,31 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
       .leftJoin(channelVillaLinks, eq(channelVillaLinks.villaId, villas.id))
       .where(and(eq(projects.organizationId, organizationId), sql`${villas.status} <> 'archived'`))
       .orderBy(asc(projects.name), asc(villas.unitCode)),
+    typeMembers(db, types),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, organizationId)),
+    db.select().from(channelVillaLinks).where(and(eq(channelVillaLinks.organizationId, organizationId), isNotNull(channelVillaLinks.salesTypeId))),
     db
       .select()
       .from(channelConnections)
       .where(and(eq(channelConnections.organizationId, organizationId), eq(channelConnections.transportAccountId, account.id)))
       .orderBy(asc(channelConnections.channel)),
     db.execute(sql`
-      select villa_id, kind = 'availability' as is_dates,
+      select unit_id, kind = 'availability' as is_dates,
              count(*) filter (where status = 'observed' and finished_at > now() - interval '24 hours') as observed,
              count(*) filter (where status = 'sent' and finished_at > now() - interval '24 hours') as sent,
              count(*) filter (where status = 'pending') as waiting,
              count(*) filter (where status = 'needs_person') as needs
         from channel_outbox where organization_id = ${organizationId} group by 1, 2`),
     db.execute(sql`
-      select distinct on (villa_id, kind, last_error) villa_id, kind, last_error, created_at
+      select distinct on (unit_id, kind, last_error) unit_id, kind, last_error, created_at
         from channel_outbox
        where organization_id = ${organizationId} and status in ('needs_person', 'pending') and last_error is not null
-       order by villa_id, kind, last_error, created_at desc limit 500`),
+       order by unit_id, kind, last_error, created_at desc limit 500`),
     db
-      .select({ a: channelAlerts, villaName: villas.name, unitCode: villas.unitCode })
+      .select({ a: channelAlerts, villaName: villas.name, unitCode: villas.unitCode, typeName: villaSalesTypes.name })
       .from(channelAlerts)
       .leftJoin(villas, eq(villas.id, channelAlerts.villaId))
+      .leftJoin(villaSalesTypes, eq(villaSalesTypes.id, channelAlerts.salesTypeId))
       .where(and(eq(channelAlerts.organizationId, organizationId), isNull(channelAlerts.resolvedAt)))
       .orderBy(desc(channelAlerts.openedAt))
       .limit(100),
@@ -164,20 +177,32 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
   ]);
   const byVilla = new Map<string, { dates: SendCounts; prices: SendCounts; observed: number }>();
   const none = (): SendCounts => ({ sent: 0, waiting: 0, needsPerson: 0 });
-  for (const r of rowsOf<{ villa_id: string; is_dates: boolean; observed: string; sent: string; waiting: string; needs: string }>(counts)) {
-    const v = byVilla.get(r.villa_id) ?? { dates: none(), prices: none(), observed: 0 };
+  for (const r of rowsOf<{ unit_id: string; is_dates: boolean; observed: string; sent: string; waiting: string; needs: string }>(counts)) {
+    const v = byVilla.get(r.unit_id) ?? { dates: none(), prices: none(), observed: 0 };
     v[r.is_dates ? "dates" : "prices"] = { sent: Number(r.sent), waiting: Number(r.waiting), needsPerson: Number(r.needs) };
     v.observed += Number(r.observed);
-    byVilla.set(r.villa_id, v);
+    byVilla.set(r.unit_id, v);
   }
   const reasons = new Map<string, string[]>();
-  for (const p of rowsOf<{ villa_id: string; kind: string; last_error: string }>(problems)) {
+  for (const p of rowsOf<{ unit_id: string; kind: string; last_error: string }>(problems)) {
     const line = `${p.kind === "availability" ? "Free dates" : "Prices"}: ${p.last_error}`;
-    reasons.set(p.villa_id, [...new Set([...(reasons.get(p.villa_id) ?? []), line])]);
+    reasons.set(p.unit_id, [...new Set([...(reasons.get(p.unit_id) ?? []), line])]);
   }
   const [s] = rowsOf<{ sent: string; failed: string; fast: string; median: string | null }>(speedRows);
   const sent = Number(s?.sent ?? 0);
   const failed = Number(s?.failed ?? 0);
+
+  const units = [
+    ...types.map((t) => ({
+      villaId: t.id,
+      name: t.name,
+      project: typeProjects.find((p) => p.id === t.projectId)?.name ?? "",
+      leadVillaId: t.leadVillaId,
+      link: typeLinks.find((l) => l.salesTypeId === t.id) ?? null,
+      typeVillaIds: [...new Set(members.filter((m) => m.salesTypeId === t.id).map((m) => m.villaId))],
+    })),
+    ...villaRows.map((v) => ({ villaId: v.villaId, name: v.name ?? v.unitCode, project: v.project, link: v.link, typeVillaIds: null, leadVillaId: v.villaId })),
+  ];
 
   return {
     connected: true,
@@ -187,25 +212,27 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
     lastBookingsReadAt: iso(account.lastFeedAt),
     queue: [...byVilla.values()].reduce((n, r) => n + r.dates.waiting + r.prices.waiting, 0),
     speed: sent > 0 ? { withinMinutePct: Math.round((Number(s.fast) / sent) * 100), medianSeconds: Math.round(Number(s.median ?? 0)), sent, failedPct: Math.round((failed / (sent + failed)) * 100) } : null,
-    alerts: alerts.map(({ a, villaName, unitCode }) => ({
+    alerts: alerts.map(({ a, villaName, unitCode, typeName }) => ({
       id: a.id,
       kind: a.kind,
       title: a.title,
       detail: a.detail,
-      villaId: a.villaId,
-      villaName: a.villaId ? (villaName ?? unitCode) : null,
+      villaId: a.villaId ?? a.salesTypeId,
+      villaName: a.villaId ? (villaName ?? unitCode) : typeName,
       channelName: a.channel ? channelName(a.channel) : null,
       openedAt: a.openedAt.toISOString(),
     })),
-    villas: villaRows.map((v) => {
+    villas: units.map((v) => {
       const c = byVilla.get(v.villaId);
       return {
         villaId: v.villaId,
-        name: v.name ?? v.unitCode,
+        typeVillaIds: v.typeVillaIds,
+        leadVillaId: v.leadVillaId,
+        name: v.name,
         project: v.project,
         state: !v.link ? "not_prepared" : v.link.sendingStoppedAt ? "stopped" : v.link.mode === "live" ? "live" : "observing",
         channels: connRows
-          .filter((x) => x.villaId === v.villaId && x.channel !== "direct")
+          .filter((x) => (x.salesTypeId ?? x.villaId) === v.villaId && x.channel !== "direct")
           .map((x) => ({
             connectionId: x.id,
             channel: x.channel as SalesChannel,
@@ -259,6 +286,8 @@ export interface ConflictSide {
 export interface ChannelConflict {
   id: string;
   villaName: string;
+  /** Sold as a type of villas: none of them could take the whole stay. */
+  isType: boolean;
   platform: string;
   /** The booking's number at the platform. */
   number: string;
@@ -287,6 +316,7 @@ export async function listChannelConflicts(): Promise<ChannelConflict[]> {
   const rows = rowsOf<{
     id: string;
     villa: string;
+    is_type: boolean;
     channel: string;
     number: string;
     first: string | null;
@@ -297,18 +327,20 @@ export async function listChannelConflicts(): Promise<ChannelConflict[]> {
     against: ConflictSide | null;
   }>(
     await db.execute(sql`
-      select r.id, coalesce(v.name, v.unit_code) as villa, cc.channel, r.external_reservation_id as number,
+      select r.id, coalesce(t.name, v.name, v.unit_code) as villa, cc.sales_type_id is not null as is_type, cc.channel, r.external_reservation_id as number,
              r.guest_first_name as first, r.guest_last_name as last, r.check_in::text as check_in, r.check_out::text as check_out,
              ${side("r.internal_booking_id")} as own, ${side("r.conflict_with_booking_id")} as against
         from channel_reservations r
         join channel_connections cc on cc.id = r.channel_connection_id
-        join villas v on v.id = cc.villa_id
+        left join villas v on v.id = cc.villa_id
+        left join villa_sales_types t on t.id = cc.sales_type_id
        where r.organization_id = ${organizationId} and r.conflict_pending
        order by r.check_in limit 100`),
   );
   return rows.map((r) => ({
     id: r.id,
     villaName: r.villa,
+    isType: r.is_type,
     platform: channelName(r.channel),
     number: r.number,
     guest: [r.first, r.last].filter(Boolean).join(" ") || "Guest",
@@ -336,20 +368,22 @@ export interface GoLivePreview {
   nights: Array<{
     date: string;
     free: boolean;
+    /** Of a type: how many villas are for sale. */
+    units: number;
     /** Keyed by channel. Minor units as text. */
     after: Record<string, { priceMinor: string | null; minStay: number; closed: boolean }>;
   }>;
 }
 
 /** "On the platform now" beside "after switching on". Reads only. */
-export async function getGoLivePreview(villaId: string, opts: { nights?: number; transportFor?: TransportFor } = {}): Promise<GoLivePreview | null> {
+export async function getGoLivePreview(unitId: string, opts: { nights?: number; transportFor?: TransportFor } = {}): Promise<GoLivePreview | null> {
   const db = getDb();
   if (!db) return null;
   const organizationId = await requireOrgId();
   const [link] = await db
     .select()
     .from(channelVillaLinks)
-    .where(and(eq(channelVillaLinks.villaId, villaId), eq(channelVillaLinks.organizationId, organizationId)));
+    .where(and(eq(channelVillaLinks.unitId, unitId), eq(channelVillaLinks.organizationId, organizationId)));
   const account = await accountOf(organizationId);
   if (!link || !account) return null;
   const range = { from: baliDate(), to: addDaysIso(baliDate(), Math.min(180, opts.nights ?? 60)) };
@@ -357,20 +391,20 @@ export async function getGoLivePreview(villaId: string, opts: { nights?: number;
     await db
       .select()
       .from(channelConnections)
-      .where(and(eq(channelConnections.villaId, villaId), eq(channelConnections.organizationId, organizationId), eq(channelConnections.transportAccountId, account.id)))
+      .where(and(eq(channelConnections.unitId, unitId), eq(channelConnections.organizationId, organizationId), eq(channelConnections.transportAccountId, account.id)))
       .orderBy(asc(channelConnections.channel))
   ).filter((c) => c.channel !== "direct");
   const channels = conns.map((c) => c.channel as SalesChannel);
   const [free, rates, imported, problems] = await Promise.all([
-    desiredAvailability(db, villaId, range),
-    desiredRates({ villaId, organizationId, currency: link.currency, channels }, range),
+    desiredAvailability(db, link, range),
+    desiredRates({ unit: link, currency: link.currency, channels }, range),
     db.execute(sql`
       select case c.key when 'booking' then 'booking_com' else c.key end as channel, e.check_in::text as from, e.check_out::text as to
         from channel_calendar_feeds f
         join booking_channels c on c.id = f.booking_channel_id
         left join channel_calendar_events e on e.feed_id = f.id and e.status = 'active' and e.check_out > ${range.from}
-       where f.villa_id = ${villaId} and f.organization_id = ${organizationId} and f.status = 'active'`),
-    goLiveProblems({ organizationId, userId: null }, villaId),
+       where f.villa_id = ${unitId} and f.organization_id = ${organizationId} and f.status = 'active'`),
+    goLiveProblems({ organizationId, userId: null }, unitId),
   ]);
   const events = rowsOf<{ channel: string; from: string | null; to: string | null }>(imported);
   const transport = (opts.transportFor ?? openTransport)(account);
@@ -397,7 +431,8 @@ export async function getGoLivePreview(villaId: string, opts: { nights?: number;
     ),
     nights: free.map((n, i) => ({
       date: n.date,
-      free: n.units === 1,
+      free: n.units > 0,
+      units: n.units,
       after: Object.fromEntries(
         channels.map((ch) => {
           const r = rates.byChannel.get(ch)![i];
@@ -409,7 +444,7 @@ export async function getGoLivePreview(villaId: string, opts: { nights?: number;
 }
 
 /** Null = the company has not switched the guest inbox on, or the villa is not connected. */
-export async function getVillaMessages(villaId: string): Promise<{ on: boolean } | null> {
+export async function getVillaMessages(unitId: string): Promise<{ on: boolean } | null> {
   const db = getDb();
   if (!db) return null;
   const organizationId = await requireOrgId();
@@ -417,6 +452,6 @@ export async function getVillaMessages(villaId: string): Promise<{ on: boolean }
   const [link] = await db
     .select({ at: channelVillaLinks.messagesEnabledAt })
     .from(channelVillaLinks)
-    .where(and(eq(channelVillaLinks.villaId, villaId), eq(channelVillaLinks.organizationId, organizationId)));
+    .where(and(eq(channelVillaLinks.unitId, unitId), eq(channelVillaLinks.organizationId, organizationId)));
   return link ? { on: link.at !== null } : null;
 }

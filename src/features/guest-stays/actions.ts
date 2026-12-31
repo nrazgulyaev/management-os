@@ -29,6 +29,9 @@ import {
 } from "./token";
 import { recordStayAccessEvent } from "./access-log";
 import { getStayByToken } from "./services";
+import { getSalesType } from "@/features/sales-types/calendar";
+import { villaSettled } from "@/features/sales-types/settled";
+import { baliDate } from "@/lib/stay-dates";
 import { issueVerificationCode } from "./verification";
 import {
   createOrGetStubSmartLockCode,
@@ -116,8 +119,10 @@ export async function issueGuestStayTokenAction(
     .returning({ id: guestStayTokens.id });
 
   // Eagerly create the smart-lock stub so operators see something on the
-  // booking detail page.
-  await createOrGetStubSmartLockCode(parsed.data.bookingId, me?.id ?? null);
+  // booking detail page. A code belongs to a villa, so it waits until the villa is final.
+  const type = booking.salesTypeId ? await getSalesType(db, organizationId, booking.salesTypeId) : null;
+  if (villaSettled(booking, type?.settleDays ?? null, baliDate()))
+    await createOrGetStubSmartLockCode(parsed.data.bookingId, me?.id ?? null);
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,

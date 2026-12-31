@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { removeBlockAction } from "@/features/calendar/actions";
+import { letSystemChooseVillaAction, removeBlockAction } from "@/features/calendar/actions";
 import type { BoardStay, BoardVilla } from "@/features/calendar/board-types";
 import type { UndoOffer } from "@/features/calendar/changes";
 import { CONFLICT_HREF } from "@/features/availability/calendar";
@@ -27,6 +27,7 @@ export function StayPanel({
   canBlock,
   onMove,
   onSaved,
+  onChanged,
   onClose,
 }: {
   stay: BoardStay;
@@ -36,6 +37,8 @@ export function StayPanel({
   canBlock: boolean;
   onMove: (to: MoveTarget) => void;
   onSaved: (undo: UndoOffer, text: string) => void;
+  /** Something changed that needs no undo. */
+  onChanged: (text: string) => void;
   onClose: () => void;
 }) {
   const [to, setTo] = React.useState<MoveTarget>({ villaId: stay.villaId, checkIn: stay.from, checkOut: stay.to });
@@ -74,6 +77,16 @@ export function StayPanel({
           {stay.code ? `, ${stay.code}` : ""}
         </p>
       )}
+      {stay.type && (
+        <p>
+          Sold as {stay.type.name}.{" "}
+          {stay.status === "checked_in" || stay.status === "checked_out"
+            ? ""
+            : stay.type.pinned
+              ? "The villa was chosen by a person and stays."
+              : "The system chose the villa and may change it while the arrival is some days away."}
+        </p>
+      )}
       {link && (
         <Link className="btn btn-secondary btn-sm" href={link.href}>
           {link.text}
@@ -88,19 +101,20 @@ export function StayPanel({
             onMove(to);
           }}
         >
-          <h3>Change villa or dates</h3>
+          <h3>{stay.onlyVilla ? "Change villa" : "Change villa or dates"}</h3>
+          {stay.onlyVilla && <p>The dates belong to {stay.channelName ?? "the platform"}. You can choose another villa of the same type.</p>}
           {stay.onlyCheckout && <p>The guest is already in the villa, so only the check-out can change.</p>}
           <label className="lc-field">
             <span>Villa</span>
             <select className="select" value={to.villaId} disabled={stay.onlyCheckout} onChange={(e) => setTo({ ...to, villaId: e.target.value })}>
-              {villas.map((v) => (
+              {villas.filter((v) => !stay.onlyVilla || v.id === stay.villaId || stay.type?.villaIds.includes(v.id)).map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
               ))}
             </select>
           </label>
-          <div className="lc-pair">
+          {!stay.onlyVilla && <div className="lc-pair">
             <label className="lc-field">
               <span>Check-in</span>
               <input type="date" className="input" required value={to.checkIn} disabled={stay.onlyCheckout} onChange={(e) => setTo({ ...to, checkIn: e.target.value })} />
@@ -109,11 +123,27 @@ export function StayPanel({
               <span>Check-out</span>
               <input type="date" className="input" required min={today} value={to.checkOut} onChange={(e) => setTo({ ...to, checkOut: e.target.value })} />
             </label>
-          </div>
+          </div>}
           <button type="submit" className="btn btn-primary" disabled={same || !to.checkIn || !to.checkOut}>
-            Check and see the price
+            {stay.onlyVilla ? "Check the villa" : "Check and see the price"}
           </button>
         </form>
+      )}
+      {stay.type?.pinned && canMove && !stay.locked && !stay.onlyCheckout && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() =>
+            start(async () => {
+              const res = await letSystemChooseVillaAction({ bookingId: stay.id }).catch(() => ({ ok: false as const, error: "That did not work. Check your connection and try again." }));
+              if (res.ok) onChanged(`${stay.label}: the system chooses the villa again.`);
+              else setError(res.error);
+            })
+          }
+        >
+          Let the system choose the villa
+        </button>
       )}
 
       {stay.kind === "block" && !stay.removable && <p>These nights were closed by another part of the system, for example a calendar link of a platform or a relocated owner stay. Change them there.</p>}

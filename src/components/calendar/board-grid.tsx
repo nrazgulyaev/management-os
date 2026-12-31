@@ -396,7 +396,7 @@ export const BoardGrid = React.forwardRef<
                           </small>
                         )}
                       </span>
-                      {s.kind === "booking" && p.canMove && !s.locked && (
+                      {s.kind === "booking" && p.canMove && !s.locked && !s.onlyVilla && (
                         <span className="lc-stretch" aria-hidden title="Drag to change the check-out" onPointerDown={(e) => startStay(e, s, "checkout")} />
                       )}
                     </div>

@@ -19,6 +19,7 @@ export async function findReview(organizationId: string, reviewId: string) {
 export interface ReplyTarget {
   source: string;
   villaId: string | null;
+  salesTypeId: string | null;
   transportAccountId: string | null;
   externalReviewId: string | null;
   platformHidden: boolean;
@@ -28,10 +29,10 @@ export interface ReplyTarget {
 export async function replyBlock(organizationId: string, r: ReplyTarget): Promise<string | null> {
   if (!r.transportAccountId || !r.externalReviewId || !isPlatformChannel(r.source)) return "This review did not come from a connected platform, so answer it where it was left.";
   if (r.platformHidden) return "Hidden by the platform until you review the guest. Review the guest on the platform first.";
-  const blocked = await whyNotSendable(organizationId, r.villaId);
+  const blocked = await whyNotSendable(organizationId, r);
   if (blocked) return blocked;
   const [link] = rowsOf<{ account_id: string }>(
-    await requireDb().execute(sql`select account_id from channel_villa_links where villa_id = ${r.villaId} and organization_id = ${organizationId}`),
+    await requireDb().execute(sql`select account_id from channel_villa_links where unit_id = ${r.salesTypeId ?? r.villaId} and organization_id = ${organizationId}`),
   );
   return link?.account_id === r.transportAccountId ? null : "The villa was reconnected since this review arrived. Answer on the platform.";
 }
@@ -92,7 +93,7 @@ export async function sendReviewReply(organizationId: string, reviewId: string, 
     if (claimed.length === 0) return false;
     const again = rowsOf(
       await tx.execute(sql`
-        update channel_outbox set status = 'pending', villa_id = ${review.villaId}, next_attempt_at = now(), finished_at = null, lease_until = null, attempts = 0, last_error = null
+        update channel_outbox set status = 'pending', villa_id = ${review.salesTypeId ? null : review.villaId}, sales_type_id = ${review.salesTypeId}, next_attempt_at = now(), finished_at = null, lease_until = null, attempts = 0, last_error = null
          where id = (select id from channel_outbox where review_id = ${reviewId} and organization_id = ${organizationId} and status in ('needs_person', 'pending') order by version desc limit 1)
         returning id`),
     );

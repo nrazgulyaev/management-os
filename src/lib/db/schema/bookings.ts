@@ -101,6 +101,11 @@ export const bookings = pgTable(
     /** Per-stay VIP override (migration 0175), tri-state: NULL = inherit the
      *  guest flag; true = flag this stay; false = exclude this stay. */
     isVip: boolean("is_vip"),
+    /** Migration 0315. The type it was sold as; null = booked for this very villa.
+     *  A plain id: the tables of types import this folder's other files. */
+    salesTypeId: uuid("sales_type_id"),
+    /** A person chose the villa: the system does not change it by itself. */
+    villaPinnedAt: timestamp("villa_pinned_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -10,6 +10,7 @@ import {
   bookingMeta,
 } from "@/lib/db/schema/booking-detail";
 import { villas, projects } from "@/lib/db/schema/projects";
+import { villaSalesTypes } from "@/lib/db/schema/sales-types";
 import { requireOrgId } from "@/features/auth/require-org";
 import { owners, ownershipShares } from "@/lib/db/schema/ownership";
 import { ownerBookingSummaries } from "@/lib/db/schema/owner-bookings";
@@ -55,6 +56,8 @@ export interface BookingDetail {
   villaId: string;
   villaCode: string | null;
   villaName: string | null;
+  /** Sold as a type of identical villas. */
+  salesType: { id: string; name: string; settleDays: number; pinned: boolean } | null;
   projectId: string | null;
   projectName: string | null;
   channelKey: string | null;
@@ -84,6 +87,8 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
       b: bookings,
       villaCode: villas.unitCode,
       villaName: villas.name,
+      typeName: villaSalesTypes.name,
+      settleDays: villaSalesTypes.settleDays,
       projectId: villas.projectId,
       projectName: projects.name,
       channelKey: bookingChannels.key,
@@ -97,6 +102,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     .from(bookings)
     .innerJoin(villas, eq(villas.id, bookings.villaId))
     .leftJoin(projects, eq(projects.id, villas.projectId))
+    .leftJoin(villaSalesTypes, eq(villaSalesTypes.id, bookings.salesTypeId))
     .leftJoin(bookingChannels, eq(bookingChannels.id, bookings.channelId))
     .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(and(eq(bookings.id, id), eq(bookings.organizationId, organizationId)))
@@ -178,6 +184,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     villaId: b.villaId,
     villaCode: row.villaCode ?? null,
     villaName: row.villaName ?? null,
+    salesType: b.salesTypeId ? { id: b.salesTypeId, name: row.typeName ?? "a type", settleDays: row.settleDays ?? 0, pinned: b.villaPinnedAt !== null } : null,
     projectId: row.projectId ?? null,
     projectName: row.projectName ?? null,
     channelKey: row.channelKey ?? null,
