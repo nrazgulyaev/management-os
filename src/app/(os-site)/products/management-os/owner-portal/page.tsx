@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import { OwnerPortalMock } from "@/components/os-site/mock-screens";
-import {
-  OccupancyByMonthMock,
-  OwnerDocsInboxMock,
-  OwnerStaysMock,
-  PayoutsMock,
-  StatementMock,
-} from "@/components/os-site/pages/mgmt-mocks";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   CtaPair,
   Eyebrow,
@@ -44,8 +37,8 @@ export default function OwnerPortalPage() {
             <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="hillside" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[440px] osx-float"><OwnerPortalMock /></div>
-            <div className="hidden md:block absolute right-10 bottom-10 w-[400px] osx-float-slow"><StatementMock /></div>
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[600px] lg:w-[760px] osx-float"><Shot name="win-owner" sizes="(min-width: 768px) 760px, 200vw" priority className="osx-hero-shot" /></div>
+            <div className="hidden md:block absolute right-10 bottom-10 osx-float-slow"><PhoneShot name="p-owner-home" width={260} priority /></div>
           </Stage>
         </div>
       </section>
@@ -58,21 +51,21 @@ export default function OwnerPortalPage() {
             muted="Everything about their villa,"
             strong="in one login."
           />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <TintCard tint="lemon" title="Statements" visual={<div className="max-h-[260px] overflow-hidden"><StatementMock /></div>}>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-6">
+            <TintCard tint="lemon" className="md:col-span-3" title="Statements" visual={<Shot name="o-statements" ratio={1.5} />}>
               Monthly statements with revenue, fees and costs. Download as PDF.
             </TintCard>
-            <TintCard tint="sky" title="Payouts" visual={<PayoutsMock />}>
+            <TintCard tint="sky" className="md:col-span-3" title="Payouts" visual={<Shot name="o-withdraw" ratio={1.5} />}>
               Every payout with its date and status.
             </TintCard>
-            <TintCard tint="sand" title="Bookings & stays" visual={<OwnerStaysMock />}>
+            <TintCard tint="sand" className="md:col-span-2" title="Bookings & stays" visual={<Shot name="o-stays" ratio={1.9} />}>
               Guest bookings on the calendar. Request your own stay.
             </TintCard>
-            <TintCard tint="paper" title="Revenue & occupancy" visual={<OccupancyByMonthMock />}>
-              Occupancy and nightly rate by month.
+            <TintCard tint="paper" className="md:col-span-2" title="Income by month" visual={<Shot name="o-chart" ratio={1.9} />}>
+              What each month brought, after fees and costs.
             </TintCard>
-            <TintCard tint="paper" title="Documents & inbox" visual={<OwnerDocsInboxMock />}>
-              Agreements, certificates and messages from your manager.
+            <TintCard tint="paper" className="md:col-span-2" title="All their villas" visual={<Shot name="o-villas" ratio={1.9} />}>
+              Income and occupancy of each villa. Agreements, certificates and messages are here too.
             </TintCard>
           </div>
         </div>
@@ -85,7 +78,7 @@ export default function OwnerPortalPage() {
             title="Clear numbers, every month."
             body="Statements are built from real bookings, fees and costs, so owners can trace each line. Your team reviews and approves before the owner sees it."
             bullets={["Revenue, channel fees, management fee and costs", "PDF download for the owner's records", "Approval before release"]}
-            screen={<ScreenPanel tint="lemon"><StatementMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon"><Shot name="m-statement" /></ScreenPanel>}
           />
           <FeatureRow
             flip
@@ -93,7 +86,7 @@ export default function OwnerPortalPage() {
             title="Owners book their own time."
             body="Owners request stays from their calendar. Your team approves them, and the dates are blocked for guests."
             bullets={["Request from the portal", "Approval by your team", "Blocks the villa calendar"]}
-            screen={<ScreenPanel tint="sky"><OwnerStaysMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sky"><Shot name="o-stays" /></ScreenPanel>}
           />
         </div>
       </section>

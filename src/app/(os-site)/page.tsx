@@ -3,19 +3,7 @@ import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  ActivityFeedMock,
-  AiAnswerMock,
-  ConstructionMock,
-  FieldPhoneMock,
-  GuestPhoneMock,
-  InvestorPortalMock,
-  MgmtDashboardMock,
-  MiniRing,
-  OwnerPortalMock,
-  PaymentScheduleMock,
-  SalesCabinetMock,
-} from "@/components/os-site/mock-screens";
+import { PhoneShot, Shot } from "@/components/os-site/shot";
 import {
   CtaPair,
   Eyebrow,
@@ -66,11 +54,11 @@ export default async function OsHomePage() {
           </div>
 
           <Stage photo="coast" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[560px] osx-float">
-              <MgmtDashboardMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[600px] lg:w-[700px] osx-float">
+              <Shot name="win-mgmt" sizes="(min-width: 768px) 700px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 bottom-10 w-[400px] osx-float-slow">
-              <SalesCabinetMock />
+            <div className="hidden md:block absolute right-10 bottom-10 w-[440px] lg:w-[540px] osx-float-slow">
+              <Shot name="win-dev" sizes="540px" priority />
             </div>
           </Stage>
         </div>
@@ -83,8 +71,8 @@ export default async function OsHomePage() {
         <div className="osx-wrap grid grid-cols-1 gap-8 md:grid-cols-[1fr_2fr] md:items-center">
           <p className="text-[15px] font-medium m-0">Why trust it with your portfolio?</p>
           <p className="text-[22px] md:text-[26px] leading-[1.3] tracking-[-0.02em] m-0">
-            We build and manage villas ourselves. Every screen in Arconique OS runs our own projects
-            first — <span className="osx-mute">so the workflows come from real sites, real owners and real guests.</span>
+            We build and manage villas ourselves,{" "}
+            <span className="osx-mute">so the workflows come from real sites, real owners and real guests.</span>
           </p>
         </div>
       </section>
@@ -104,7 +92,7 @@ export default async function OsHomePage() {
               name="Management OS"
               tint="osx-tint-sky"
               points={["Bookings, calendar and pricing rules", "Housekeeping, maintenance and stock", "Owner statements and payouts"]}
-              screen={<MgmtDashboardMock compact />}
+              screen={<Shot name="m-calendar" ratio={1.25} />}
             />
             <ProductCard
               href={OS_ROUTES.development}
@@ -112,7 +100,7 @@ export default async function OsHomePage() {
               name="Development OS"
               tint="osx-tint-sand"
               points={["Budget, BOQ and every construction cost", "Sales CRM, unit map and payment plans", "Investor capital, calls and distributions"]}
-              screen={<SalesCabinetMock />}
+              screen={<Shot name="d-sales" ratio={1.25} />}
             />
           </div>
         </div>
@@ -124,7 +112,7 @@ export default async function OsHomePage() {
           <SectionHead
             eyebrow="The full villa lifecycle"
             muted="From land to the first guest."
-            strong="Without switching systems."
+            strong="Nothing typed twice."
             action={<Link href={OS_ROUTES.bundle} className="osx-btn osx-btn-light">See the bundle →</Link>}
           />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -132,19 +120,19 @@ export default async function OsHomePage() {
               tint="lemon"
               num={1}
               title="Build"
-              visual={<ConstructionMock />}
+              visual={<Shot name="d-next" ratio={1.4} />}
             >
               Budget, BOQ, purchase orders, site reports and QA — every cost tracked against the plan.
             </TintCard>
-            <TintCard tint="sky" num={2} title="Sell" visual={<PaymentScheduleMock />}>
+            <TintCard tint="sky" num={2} title="Sell" visual={<Shot name="d-sales" ratio={1.4} />}>
               Leads, reservations, contracts and staged payment plans, with a live map of every unit.
             </TintCard>
-            <TintCard tint="olive" num={3} title="Run" visual={<OccupancyVisual />}>
+            <TintCard tint="olive" num={3} title="Run" visual={<Shot name="m-arrivals" ratio={1.4} />}>
               Bookings, turnovers, maintenance, guests and monthly owner statements.
             </TintCard>
           </div>
           <p className="osx-small mt-6 text-center">
-            Finished villas move from Development OS into Management OS with one handover — units, owners and documents carry over.
+            Finished villas move from Development OS into Management OS with one handover: the villa details and owner shares carry over.
           </p>
         </div>
       </section>
@@ -160,14 +148,14 @@ export default async function OsHomePage() {
           />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <PortalCard href={OS_ROUTES.ownerPortal} title="Owner portal" body="Statements, bookings, stays and payouts." tint="osx-tint-lemon">
-              <div className="scale-[0.92] origin-top"><OwnerPortalMock /></div>
+              <div className="flex justify-center"><PhoneShot name="p-owner-home" /></div>
             </PortalCard>
             <PortalCard href={OS_ROUTES.investorPortal} title="Investor portal" body="Every construction cost, every share, every distribution." tint="osx-tint-sky">
-              <div className="scale-[0.92] origin-top"><InvestorPortalMock /></div>
+              <div className="flex justify-center"><PhoneShot name="p-investor" /></div>
             </PortalCard>
             <div className="grid grid-cols-1 gap-5">
-              <PortalCard href={OS_ROUTES.guestApp} title="Guest app" body="Check-in, house guide and services on the phone." tint="osx-tint-sand" phone={<GuestPhoneMock />} />
-              <PortalCard href={OS_ROUTES.fieldApp} title="Field app" body="Turnovers, checklists and tasks for staff." tint="osx-card" phone={<FieldPhoneMock />} />
+              <PortalCard href={OS_ROUTES.guestApp} title="Guest app" body="Check-in, house guide and services on the phone." tint="osx-tint-sand" phone={<PhoneShot name="p-g-home" width={170} />} />
+              <PortalCard href={OS_ROUTES.fieldApp} title="Field app" body="Turnovers, checklists and tasks for staff." tint="osx-card" phone={<PhoneShot name="p-field" width={170} />} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2 mt-6">
@@ -194,7 +182,7 @@ export default async function OsHomePage() {
           </div>
           <Stage photo="courtyard" minHeight={460}>
             <div className="absolute inset-x-5 bottom-5 md:left-auto md:right-8 md:bottom-8 md:w-[420px] osx-float">
-              <AiAnswerMock />
+              <Shot name="m-brief" ratio={1.35} />
             </div>
           </Stage>
         </div>
@@ -265,13 +253,13 @@ export default async function OsHomePage() {
       <section className="osx-section">
         <div className="osx-wrap grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
-            <TwoTone muted="Everything that happened today," strong="in one feed." />
+            <TwoTone muted="Your whole day," strong="on one screen." />
             <p className="osx-lead m-0">
-              Check-ins, finished turnovers, maintenance tickets, statements and payouts — your team
-              and your owners stop asking “what’s the status?”.
+              Booking revenue, arrivals, turnovers, open repairs and owner requests are on the first page
+              you see in the morning.
             </p>
           </div>
-          <ActivityFeedMock />
+          <Shot name="m-day" />
         </div>
       </section>
 
@@ -342,7 +330,7 @@ function PortalCard({
           <p className="osx-body m-0">{body}</p>
           <span className="osx-link self-start mt-auto text-[14px]">Learn more</span>
         </div>
-        <div className="shrink-0 -mb-40 scale-[0.62] origin-top-right -ml-16">{phone}</div>
+        <div className="shrink-0 -mb-28 ml-auto">{phone}</div>
       </Link>
     );
   }
@@ -354,25 +342,5 @@ function PortalCard({
       </div>
       <div className="-mb-12">{children}</div>
     </Link>
-  );
-}
-
-function OccupancyVisual() {
-  return (
-    <div className="rounded-[18px] p-4 flex items-center gap-4" style={{ background: "rgba(255,255,255,0.1)" }} aria-hidden="true">
-      <MiniRing pct={78} size={92} label="78%" sub="occupied" dark />
-      <div className="flex-1 flex flex-col gap-2 text-[12px]">
-        {[
-          ["Arrivals today", "6"],
-          ["Turnovers done", "4 / 5"],
-          ["Statements sent", "12"],
-        ].map(([k, v]) => (
-          <div key={k} className="flex justify-between">
-            <span style={{ opacity: 0.7 }}>{k}</span>
-            <span className="font-medium">{v}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
