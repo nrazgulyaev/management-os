@@ -211,18 +211,11 @@ test("change-order-actions: enforces status transition table", () => {
   assert.match(src, /cannot transition change_order from/);
 });
 
-test("change-order-actions: lookupChangeOrderApproval reuses Stage 4.A approval-helpers", () => {
+test("change-order-actions: approving goes by the approval limits", () => {
   const src = read(
     "src/lib/development/server/change-orders/change-order-actions.ts",
   );
-  assert.match(src, /lookupRequiredApproval/);
-});
-
-test("change-order-actions: uses absolute cost for threshold lookup (downgrades still need approval)", () => {
-  const src = read(
-    "src/lib/development/server/change-orders/change-order-actions.ts",
-  );
-  assert.match(src, /absCost/);
+  assert.match(src, /if \(parsed\.to === "approved"\) \{\s+await assertMayApprove\(/);
 });
 
 test("risk-actions: closing the risk stamps closedAt", () => {

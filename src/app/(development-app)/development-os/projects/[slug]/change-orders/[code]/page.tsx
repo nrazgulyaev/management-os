@@ -9,7 +9,6 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getChangeOrderByCode } from "@/lib/development/server/change-orders/change-order-queries";
 import { lookupChangeOrderApproval } from "@/lib/development/server/change-orders/change-order-actions";
-import { listApprovalThresholds } from "@/lib/development/server/procurement/procurement-actions";
 import { safeQuery } from "@/lib/development/safe-query";
 import { ChangeOrderControls } from "./_controls";
 import { APP_TIME_ZONE } from "@/lib/timezone";
@@ -56,26 +55,9 @@ export default async function ChangeOrderDetailPage({
   const co = await getChangeOrderByCode(decodeURIComponent(code));
   if (!co) notFound();
 
-  // Required approval role — prefer the stored value, else derive it live from
-  // the configurable thresholds matrix via lookupChangeOrderApproval.
-  let requiredApprovalRole: string | null = co.requiredApprovalRole ?? null;
-  if (!requiredApprovalRole) {
-    const thresholds = await safeQuery(
-      "listApprovalThresholds",
-      listApprovalThresholds(),
-      [],
-      4000,
-    );
-    if (thresholds.length > 0) {
-      const lookup = await safeQuery(
-        "lookupChangeOrderApproval",
-        lookupChangeOrderApproval({ changeOrderId: co.id, thresholds }),
-        null,
-        4000,
-      );
-      requiredApprovalRole = lookup?.requiredRole ?? null;
-    }
-  }
+  // Who has to approve this amount, by the company's approval limits.
+  const approval = await safeQuery("lookupChangeOrderApproval", lookupChangeOrderApproval({ changeOrderId: co.id }), null, 4000);
+  const requiredApprovalRole = approval?.requiredRole ?? null;
 
   const organizationId = await requireOrgId();
   const [catRows, commitRows] = await Promise.all([

@@ -10,6 +10,7 @@
 import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { whoApproves } from "@/lib/development/server/procurement/approval-helpers";
 import { transitionChangeOrderAction } from "./_actions";
 
 type Status =
@@ -127,11 +128,9 @@ export function ChangeOrderControls({
     <div className="space-y-3">
       {requiredApprovalRole && (
         <p className="text-xs text-ink-tertiary">
-          Approval requires role:{" "}
-          <span className="font-medium text-ink-secondary">
-            {requiredApprovalRole}
-          </span>
-          .
+          {requiredApprovalRole === "auto_approved"
+            ? "This amount is within the limit anyone on the team may approve."
+            : `Needs approval by ${whoApproves(requiredApprovalRole)}.`}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

@@ -13,6 +13,8 @@ import {
   DISTRIBUTION_TRIGGER_REASONS,
   DISTRIBUTION_TYPES,
 } from "@/lib/development/constants/investor-constants";
+import { assertMayApprove } from "./procurement/approval-gate";
+import { userFacing } from "@/lib/errors/user-error-pure";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -65,6 +67,9 @@ export async function declareDistribution(
   if (total <= 0n) throw new Error("totalAmountUsdMinor must be > 0");
 
   const db = requireDb();
+  await userFacing(() =>
+    assertMayApprove(db, { organizationId, actorRoles: ctx.roles, type: "distribution", amountMinor: total, currency: "USD" }),
+  );
 
   // Compute allocations OUTSIDE the transaction (pure read of a snapshot
   // that's stable on the order of ms — re-reading inside the tx would
