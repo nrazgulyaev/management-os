@@ -99,6 +99,10 @@
       "count": 1,
       "reason": "platform default rules from the seed; read-only to tenants"
     },
+    "src/lib/development/server/procurement/approval-thresholds-store.ts": {
+      "count": 2,
+      "reason": "standard approval limits from the seed; read-only to tenants, a change goes to the company's own copy"
+    },
     "src/features/direct-booking/deposits.ts": {
       "count": 1,
       "reason": "platform manual_stub payment provider without credentials; read-only"
