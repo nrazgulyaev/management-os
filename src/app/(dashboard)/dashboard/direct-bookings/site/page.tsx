@@ -33,7 +33,7 @@ export default async function BookingSiteSettingsPage() {
   const options = (villas ?? []).map((v) => ({
     id: v.id,
     name: v.name,
-    note: [v.currency ? null : "No price rules yet", v.photos === 0 ? "No photo" : null].filter(Boolean).join(", "),
+    note: [v.sameVillas > 1 ? `Pool of ${v.sameVillas} identical villas, sold as one` : null, v.currency ? null : "No price rules yet", v.photos === 0 ? "No photo" : null].filter(Boolean).join(", "),
   }));
 
   return (

@@ -17,6 +17,7 @@ export const MATTER: Record<AttentionKind, string> = {
   turnover_at_risk: "Villa may not be ready",
   channel_alert: "Platform",
   payment_needs_person: "Payment",
+  booking_request: "Booking request",
 };
 
 export const URGENCY: Record<Severity, { label: string; tone: Tone }> = {

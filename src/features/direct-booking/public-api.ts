@@ -8,6 +8,9 @@ import { quoteDynamicStay } from "@/features/dynamic-pricing/services";
 import { createQuoteLog } from "@/features/dynamic-pricing/services";
 import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { withVillaLock, type DbExecutor } from "@/features/availability/occupancy";
+import { poolOf, poolStay, sitePools, takenNights } from "@/features/booking-site/pools";
+import { afterMoves, placeInType } from "@/features/sales-types/calendar";
+import { guestVillaName, soldAs } from "./sold-as";
 import {
   buildHoldSnapshotFromQuote,
   canCreateHold,
@@ -133,15 +136,22 @@ export async function handleCreateHold(args: {
 
   const data = parsed.data as CreateHoldRequestInput;
 
+  // A company's site sells identical villas as one: prices of the main villa, free nights of them all.
+  const poolDb = args.site ? getDb() : null;
+  const pool = poolDb ? poolOf(await sitePools(poolDb, args.site!.organizationId), data.villaId) : null;
+  const listedVillaId = pool?.type.leadVillaId ?? data.villaId;
+
   // Quote.
   let quoteResult;
   try {
+    const taken = pool ? takenNights(await poolStay(poolDb!, pool, data.checkIn, data.checkOut), true) : undefined;
     quoteResult = await quoteDynamicStay({
-      villaId: data.villaId,
+      villaId: listedVillaId,
       checkIn: data.checkIn,
       checkOut: data.checkOut,
       channelKey: data.channelKey,
       publicQuote: true,
+      taken,
       organizationId: args.site?.organizationId,
       ignoreStayLimits: args.site?.ignoreStayLimits,
     });
@@ -207,7 +217,7 @@ export async function handleCreateHold(args: {
     })
     .from(villas)
     .leftJoin(projects, eq(projects.id, villas.projectId))
-    .where(eq(villas.id, data.villaId))
+    .where(eq(villas.id, listedVillaId))
     .limit(1);
   if (!villa) {
     return {
@@ -225,7 +235,7 @@ export async function handleCreateHold(args: {
 
   // Persist a quote log keyed to the hold (best-effort).
   const quoteLogId = await createQuoteLog({
-    villaId: data.villaId,
+    villaId: listedVillaId,
     projectId: villa.projectId,
     channelKey: data.channelKey,
     checkIn: data.checkIn,
@@ -258,20 +268,26 @@ export async function handleCreateHold(args: {
   });
 
   // Checked and held under one lock, so two people cannot hold the same nights.
-  await askPlatformsNow(data.villaId);
-  const hold = await withVillaLock(data.villaId, async (tx) => {
-    const avail = await assertHoldDatesStillAvailable(
-      data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx,
-    );
-    if (!avail.available) return "taken" as const;
+  const lockIds = pool?.villaIds ?? [data.villaId];
+  let moved: string[] = [];
+  await askPlatformsNow(lockIds);
+  const hold = await withVillaLock(lockIds, async (tx) => {
+    const free = pool
+      ? (await poolStay(tx, pool, data.checkIn, data.checkOut, lockIds)).fits
+      : (await assertHoldDatesStillAvailable(data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx)).available;
+    if (!free) return "taken" as const;
     const priced = args.site ? await args.site.price(tx, stay.totalMinor, stay.currency) : null;
     if (priced && "refuse" in priced) return priced;
     const totalMinor = priced?.totalMinor ?? stay.totalMinor;
+    // After the price: from here on other bookings may have changed villa.
+    const placed = pool ? await placeInType(tx, pool.type, { from: data.checkIn, to: data.checkOut, lockedVillaIds: lockIds }) : { villaId: data.villaId, movedBookingIds: [] };
+    if (!placed) return "taken" as const;
+    moved = placed.movedBookingIds;
     return insertHold({
     holdCode,
     holdTokenHash: tokenHash,
     tokenPrefix,
-    villaId: data.villaId,
+    villaId: placed.villaId,
     projectId: villa.projectId,
     organizationId: villa.organizationId ?? null,
     quoteLogId: quoteLogId ?? null,
@@ -285,7 +301,10 @@ export async function handleCreateHold(args: {
     averageNightlyMinor: priced ? totalMinor / BigInt(stay.nights) : stay.averageNightlyMinor,
     couponId: priced?.couponId ?? null,
     offerId: priced?.offerId ?? null,
-    quoteSnapshotJson: priced ? { ...snapshot, totalMinor: totalMinor.toString(), ...priced.snapshot } : snapshot,
+    quoteSnapshotJson: {
+      ...(priced ? { ...snapshot, totalMinor: totalMinor.toString(), ...priced.snapshot } : snapshot),
+      ...(pool ? { salesType: { id: pool.type.id, name: pool.type.name } } : {}),
+    },
     status: "active",
     expiresAt: priced?.expiresAt ?? expiresAt,
     sourceIpHash: hashPublicIp(args.ip),
@@ -305,6 +324,7 @@ export async function handleCreateHold(args: {
       body: { ok: false, reason: "hold_insert_failed" },
     };
   }
+  await afterMoves(moved);
   await createInternalHoldBlockForDirectHold(hold.id);
   await syncGuestStatusForChain({ holdId: hold.id, token: rawToken });
 
@@ -320,7 +340,7 @@ export async function handleCreateHold(args: {
       nights: stay.nights,
       totalMinor: hold.totalMinor.toString(),
       averageNightlyMinor: stay.averageNightlyMinor.toString(),
-      villa: { name: villa.name, code: villa.code },
+      villa: pool ? { name: pool.type.name, code: null } : { name: villa.name, code: villa.code },
       nextUrl: `/book/hold/${rawToken}`,
     },
   };
@@ -367,18 +387,13 @@ export async function handleGetHold(token: string): Promise<{
     | { status: string; guestClaimedPaid: boolean; amountMinor: bigint }
     | null = null;
   if (db) {
-    const [villa] = await db
-      .select({ name: villas.name, code: villas.unitCode })
-      .from(villas)
-      .where(eq(villas.id, hold.villaId))
-      .limit(1);
-    villaLabel = villa?.name ?? villa?.code ?? "Villa";
     const [req] = await db
-      .select({ status: directBookingRequests.status })
+      .select({ status: directBookingRequests.status, bookingId: directBookingRequests.bookingId })
       .from(directBookingRequests)
       .where(eq(directBookingRequests.holdId, hold.id))
       .limit(1);
     request = req ?? null;
+    villaLabel = await guestVillaName(db, hold, req?.bookingId);
     const dep = await loadLatestDepositSummary(hold.id);
     deposit = dep;
   }
@@ -551,7 +566,7 @@ export async function handleSubmitHold(args: {
   await notifyRequestSubmitted({
     requestId: request.id,
     requestCode,
-    villaCode,
+    villaCode: soldAs(hold.quoteSnapshotJson)?.name ?? villaCode,
     organizationId: request.organizationId ?? hold.organizationId,
   });
 

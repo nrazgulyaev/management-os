@@ -1098,6 +1098,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   "direct_booking.convert": [
     "super_admin",
     "director",
+    // Answers the daily requests of the booking site.
+    "operations_manager",
     "booking_manager",
   ],
   "direct_booking.manage": [

@@ -297,7 +297,11 @@ test("permissions matrix — booking_manager convert; concierge no convert; inve
   assert.equal(allows("direct_booking.write", "concierge"), true);
   assert.equal(allows("direct_booking.convert", "concierge"), false);
   assert.equal(allows("direct_booking.approve", "concierge"), false);
-  // operations_manager / property_manager — write+approve, no convert.
+  // operations_manager answers the requests of the booking site, and books them.
+  assert.equal(allows("direct_booking.approve", "operations_manager"), true);
+  assert.equal(allows("direct_booking.convert", "operations_manager"), true);
+  assert.equal(allows("direct_booking.manage", "operations_manager"), false);
+  // property_manager — write+approve, no convert.
   assert.equal(allows("direct_booking.approve", "property_manager"), true);
   assert.equal(allows("direct_booking.convert", "property_manager"), false);
   // Investor + field roles excluded everywhere.

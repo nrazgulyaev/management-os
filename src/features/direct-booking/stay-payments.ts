@@ -14,7 +14,6 @@ import { bookings } from "@/lib/db/schema/bookings";
 import { directBookingHolds, directBookingRequests, type DirectBookingHold } from "@/lib/db/schema/direct-booking";
 import { paymentIntents, paymentProcessorConnections } from "@/lib/db/schema/payment-processors";
 import { directBookingDeposits } from "@/lib/db/schema/payments";
-import { villas } from "@/lib/db/schema/projects";
 import { openCredentials } from "@/lib/secure-connection-credentials";
 import { selectPaymentProvider } from "@/lib/payment-processors/select-provider";
 import type { PaymentCredentials, PaymentProviderInterface } from "@/lib/payment-processors/types";
@@ -29,6 +28,7 @@ import { convertRequestToBooking } from "./convert";
 import { appendDepositEvent, getDepositForRequest } from "./deposits";
 import { syncGuestStatusForChain } from "./guest-status-lifecycle";
 import { getHoldByTokenHash } from "./services";
+import { guestVillaName } from "./sold-as";
 import { mailStayConfirmed } from "./stay-confirmation-mail";
 import { chargeInRupiah, dueNow, stayPaymentState } from "./stay-payment-pure";
 import type { StartStayPayment, StayPaymentView } from "./stay-payment-types";
@@ -122,8 +122,8 @@ export async function getStayPayment(token: string): Promise<StayPaymentView | n
   const hold = await getHoldByTokenHash(hashHoldToken(token));
   if (!hold) return null;
   const request = await requestOfHold(hold);
-  const [[villa], deposit, online] = await Promise.all([
-    db.select({ name: villas.name, code: villas.unitCode }).from(villas).where(eq(villas.id, hold.villaId)).limit(1),
+  const [villaName, deposit, online] = await Promise.all([
+    guestVillaName(db, hold, request?.bookingId),
     request ? getDepositForRequest(request.id) : null,
     hold.organizationId ? onlineCharge(hold.organizationId, hold.totalMinor, hold.currency) : null,
   ]);
@@ -144,7 +144,7 @@ export async function getStayPayment(token: string): Promise<StayPaymentView | n
   return {
     state,
     villaId: hold.villaId,
-    villaName: villa?.name ?? villa?.code ?? "Villa",
+    villaName,
     checkIn: hold.checkIn,
     checkOut: hold.checkOut,
     nights: hold.nights,

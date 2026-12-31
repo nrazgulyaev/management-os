@@ -2,6 +2,7 @@ import { humanize } from "@/lib/display";
 import "server-only";
 import { Suspense } from "react";
 import Link from "next/link";
+import { WaitingRequests } from "@/components/dashboard/waiting-requests";
 import { DayCards, DayCardsSkeleton } from "@/components/front-office/day-cards";
 import { WeekBoard } from "@/components/front-office/week-board";
 import { DeskBoard, DeskSkeleton } from "@/components/front-office/desk";
@@ -134,6 +135,9 @@ export function RoleHomePage({
           </Suspense>
         )}
       </PortalHeading>
+      <Suspense fallback={null}>
+        <WaitingRequests ctx={ctx} organizationId={organizationId} />
+      </Suspense>
       <div className="mt-5">
         {desk && <TodayBoard desk={desk} access={narrow} only={visible} />}
         {stock && (

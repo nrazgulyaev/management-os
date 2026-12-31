@@ -505,6 +505,8 @@ export interface QuoteDynamicStayInput {
   organizationId?: string;
   /** Price a window night by night; it is not a stay, so no minimum or arrival rules. */
   ignoreStayLimits?: boolean;
+  /** For a pool of identical villas priced by its main one: the pool's taken nights, in place of this villa's own. */
+  taken?: Record<string, { reason: string }>;
 }
 
 export interface QuoteDynamicStayResult {
@@ -548,6 +550,7 @@ export async function quoteDynamicStay(
     settings,
     facts,
     ignoreStayLimits: input.ignoreStayLimits,
+    taken: input.taken,
   });
   const manualOverridesByDate = typedPrices(settings);
   return { stay, ruleSet, overridesByDate: manualOverridesByDate };
@@ -566,10 +569,14 @@ export function stayFromFacts(input: {
   settings: Record<string, NightSetting>;
   facts: Parameters<typeof villaNights>[0] | undefined;
   ignoreStayLimits?: boolean;
+  /** Taken nights of a pool. Then only the sales stops of its price rules are read from the main villa. */
+  taken?: Record<string, { reason: string }>;
 }): QuoteStay {
-  const manualBlocksByDate: Record<string, { reason: string }> = {};
+  const manualBlocksByDate: Record<string, { reason: string }> = { ...input.taken };
   if (input.facts) {
-    const facts = { ...input.facts, closedDates: [...input.facts.closedDates, ...input.bundle.stopSell, ...closedByHand(input.settings)] };
+    const facts = input.taken
+      ? { ...input.facts, bookings: [], holds: [], blocks: [], ownerStays: [], channelConflicts: [], closedDates: [...input.bundle.stopSell] }
+      : { ...input.facts, closedDates: [...input.facts.closedDates, ...input.bundle.stopSell, ...closedByHand(input.settings)] };
     for (const n of villaNights(facts, input.checkIn, input.checkOut, { now: new Date(), saleChannel: input.channelKey })) {
       if (n.reason) manualBlocksByDate[n.date] = { reason: n.reason };
     }
