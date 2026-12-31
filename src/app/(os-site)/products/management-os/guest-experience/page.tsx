@@ -43,7 +43,7 @@ export default function GuestExperiencePage() {
               Guests check in online, find the house guide and ask for services from a link. You take
               direct bookings without paying channel commission.
             </p>
-            <CtaPair />
+            <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="pool" minHeight={680} className="mt-12" priority>
             <div className="absolute left-1/2 top-8 -translate-x-1/2 md:left-16 md:translate-x-0 osx-float"><GuestPhoneMock /></div>
@@ -131,7 +131,7 @@ export default function GuestExperiencePage() {
           />
         </div>
       </section>
-      <FinalCta />
+      <FinalCta product="mgmt" />
     </>
   );
 }

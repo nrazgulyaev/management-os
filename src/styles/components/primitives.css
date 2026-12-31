@@ -42,7 +42,7 @@
 [data-product] .btn-accent:hover { background: var(--accent-deep); }
 
 [data-product="management"] .btn-primary { background: var(--accent); color: var(--cream-warm); }
-[data-product="management"] .btn-primary:hover { background: var(--forest); }
+[data-product="management"] .btn-primary:hover { background: var(--accent-deep); }
 [data-product="management"] .btn-secondary,
 [data-product="owner"] .btn-secondary { background: var(--cream-warm); color: var(--ink); border-color: var(--line); }
 [data-product="management"] .btn-secondary:hover,

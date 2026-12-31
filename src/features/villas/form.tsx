@@ -221,7 +221,7 @@ export function VillaForm({
 
         {!basicOnly && <AcFormFields initial={v.ac ?? []} />}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {!basicOnly && (
           <Field label="View">
             <input
@@ -232,16 +232,36 @@ export function VillaForm({
             />
           </Field>
           )}
-          <Field label="Price per night, USD">
-            <input
-              name="currentNightlyRateUsd"
-              type="number"
-              min={0}
-              step="0.01"
-              defaultValue={v.currentNightlyRateUsd ?? undefined}
-              className={inputCls}
-            />
-          </Field>
+          <div className="flex flex-col gap-2">
+            <Field
+              label="Starting price per night, USD (optional)"
+              hint={
+                v.id
+                  ? "Leave it empty if you do not know it yet. It is only the first number for the price rules. What a night costs by date and by platform is set here:"
+                  : "Leave it empty if you do not know it yet. When the villa is saved, set what a night costs by date and by platform in Prices and in the calendar."
+              }
+            >
+              <input
+                name="currentNightlyRateUsd"
+                type="number"
+                min={0}
+                step="0.01"
+                defaultValue={v.currentNightlyRateUsd ?? undefined}
+                className={inputCls}
+              />
+            </Field>
+            {v.id && (
+              // New tab: what is typed in this form stays.
+              <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <a href={`/dashboard/pricing?villa=${v.id}`} target="_blank" rel="noopener" className="font-medium text-accent hover:underline">
+                  Rules and platforms
+                </a>
+                <a href="/dashboard/bookings/calendar" target="_blank" rel="noopener" className="font-medium text-accent hover:underline">
+                  Calendar of prices
+                </a>
+              </p>
+            )}
+          </div>
         </div>
 
         <VillaPoolNote pool={v.pool} />

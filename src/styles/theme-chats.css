@@ -8,7 +8,7 @@
 .chat-list > ul { flex: 1; margin: 14px -12px 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
 .chat-list li > button { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 11px 12px; border-radius: 20px; text-align: left; }
 .chat-list li > button:hover { background: var(--t-canvas); }
-.chat-list li > button[aria-pressed="true"] { background: var(--t-second-weak); }
+.chat-list li > button[aria-pressed="true"] { background: var(--t-accent-weak); }
 .chat-list .desk-thumb { width: 58px; height: 48px; }
 .chat-list .who b { display: block; overflow: hidden; font-family: var(--t-display); font-size: 18px; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; color: var(--t-ink); }
 .chat-list .who .desk-state { font-size: 13.5px; }
@@ -99,7 +99,7 @@
 /* Which service takes the money */
 .pay-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .pay-pick button { min-height: 52px; padding: 0 24px; border-radius: 26px; background: var(--t-canvas); font-size: 16px; color: var(--t-ink-2); }
-.pay-pick button[aria-checked="true"] { background: var(--t-second); color: #fff; }
+.pay-pick button[aria-checked="true"] { background: var(--t-accent-weak); color: var(--t-accent-deep); box-shadow: inset 0 0 0 1.5px var(--t-accent); }
 .pay-says { margin: 14px 0 22px; font-size: 15px; color: var(--t-ink-2); }
 
 /* Documents: the list, and the open one beside it */
@@ -111,7 +111,7 @@
 .doc-rows { margin: 0 -14px; padding: 0; list-style: none; }
 .doc-rows button { display: grid; grid-template-columns: 40px minmax(0, 1fr) 150px; align-items: center; gap: 18px; width: 100%; padding: 14px; border-radius: 18px; text-align: left; }
 .doc-rows button:hover { background: var(--t-canvas); }
-.doc-rows button[aria-pressed="true"] { background: var(--t-second-weak); }
+.doc-rows button[aria-pressed="true"] { background: var(--t-accent-weak); }
 .doc-rows .sheet { width: 38px; height: 48px; border-radius: 5px 14px 5px 5px; background: linear-gradient(var(--t-line), var(--t-line)) 8px 18px / 18px 2px no-repeat, linear-gradient(var(--t-line), var(--t-line)) 8px 25px / 22px 2px no-repeat, linear-gradient(var(--t-line), var(--t-line)) 8px 32px / 14px 2px no-repeat, var(--t-paper); box-shadow: inset 0 0 0 1px var(--t-line); }
 .doc-rows b { display: block; font-family: var(--t-display); font-size: 18px; font-weight: 400; line-height: 1.3; color: var(--t-ink); }
 .doc-rows small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--t-ink-3); }
@@ -146,8 +146,8 @@
 .chips-line { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .chips-line a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--t-canvas); font-size: 14.5px; color: var(--t-ink-2); }
 .chips-line a b { font-weight: 600; color: var(--t-ink-3); }
-.chips-line a[aria-current] { background: var(--t-second); color: #fff; }
-.chips-line a[aria-current] b { color: rgb(255 255 255 / 0.75); }
+.chips-line a[aria-current] { background: var(--t-accent-weak); color: var(--t-accent-deep); box-shadow: inset 0 0 0 1.5px var(--t-accent); }
+.chips-line a[aria-current] b { color: inherit; }
 .later-pick { min-height: 40px; padding: 0 8px 0 14px; border: 0; border-radius: 20px; background: none; font-size: 14.5px; font-weight: 600; color: var(--t-ink); cursor: pointer; }
 .later-pick:hover { background: var(--t-canvas); }
 .stays.done-by .who b { font-family: inherit; font-size: 15.5px; font-weight: 600; }
@@ -196,7 +196,7 @@
 .inbox .chat-list > ul { margin-top: 4px; }
 .chat-list li > a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 13px 12px; border-radius: 20px; }
 .chat-list li > a:hover { background: var(--t-canvas); }
-.chat-list li > a[aria-current] { background: var(--t-second-weak); }
+.chat-list li > a[aria-current] { background: var(--t-accent-weak); }
 .chat-list .last { display: block; overflow: hidden; margin: 1px 0 3px; font-size: 14px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; color: var(--t-ink-3); }
 .chat-list a[data-new] .last { font-weight: 600; color: var(--t-ink-2); }
 .chat-list a[data-new] small { font-weight: 600; color: var(--t-accent-deep); }

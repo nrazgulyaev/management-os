@@ -58,7 +58,7 @@ export default function ManagementOsPage() {
               Software for villa management companies. Run bookings, housekeeping, maintenance, guests
               and owner statements from one system, and give owners, guests and staff their own login.
             </p>
-            <CtaPair />
+            <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="courtyard" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[560px] osx-float">
@@ -331,7 +331,7 @@ export default function ManagementOsPage() {
         </div>
       </section>
 
-      <FinalCta />
+      <FinalCta product="mgmt" />
     </>
   );
 }

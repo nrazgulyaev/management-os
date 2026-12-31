@@ -84,7 +84,7 @@
 .agr-villas li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto minmax(0, 1.5fr); align-items: baseline; gap: 4px 24px; padding: 12px 0; border-top: 1px solid var(--t-line-soft); font-size: 15px; color: var(--t-ink-2); }
 .agr-villas li:first-child { border-top: 0; }
 .agr-villas b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); }
-.agr-file a { display: inline-flex; align-items: center; min-height: 46px; max-width: 100%; padding: 8px 22px; border-radius: 24px; background: var(--t-second); font-size: 15px; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+.agr-file a { display: inline-flex; align-items: center; min-height: 46px; max-width: 100%; padding: 8px 22px; border-radius: 24px; background: var(--t-accent); font-size: 15px; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
 .link-out { width: 100%; min-height: 46px; margin-top: 14px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 14px; background: var(--t-canvas); font: inherit; font-size: 14.5px; }
 @media (max-width: 860px) { .agr-villas li { grid-template-columns: minmax(0, 1fr); } .agr-villas li > :nth-child(n + 3) { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .agr-sides { grid-template-columns: minmax(0, 1fr); } }
@@ -150,8 +150,8 @@
 .stay-grid button:disabled:not([data-kind]) { color: color-mix(in srgb, var(--t-ink-3) 60%, var(--t-paper)); }
 .stay-grid button[data-kind] { background: var(--kind-soft); color: var(--t-ink-2); }
 .stay-grid button[data-today] { font-weight: 700; color: var(--t-accent-deep); }
-.stay-grid button[data-mark="in"] { background: color-mix(in srgb, var(--t-second) 16%, var(--t-paper)); color: var(--t-ink); }
-.stay-grid button:is([data-mark="from"], [data-mark="to"]) { background: var(--t-second); font-weight: 600; color: #fff; }
+.stay-grid button[data-mark="in"] { background: var(--t-accent-weak); color: var(--t-ink); }
+.stay-grid button:is([data-mark="from"], [data-mark="to"]) { background: var(--t-accent); font-weight: 600; color: #fff; }
 .stay-side { display: flex; flex-direction: column; gap: 12px; padding: 28px; border-radius: 26px; background: var(--t-second); color: #fff; }
 .stay-side p { margin: 0; font-size: 15.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.9); }
 .stay-side .k { font-size: 14.5px; }

@@ -78,7 +78,7 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
       who: "Project Director · Bukit 7",
     },
     sso: true,
-    signup: false,
+    signup: true,
   },
   investor: {
     dataProduct: "development",

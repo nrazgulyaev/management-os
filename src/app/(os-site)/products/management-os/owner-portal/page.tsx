@@ -41,7 +41,7 @@ export default function OwnerPortalPage() {
               A private space for every owner with bookings, monthly statements, payouts, stays and
               documents. They check it themselves. You answer fewer messages.
             </p>
-            <CtaPair />
+            <CtaPair product="mgmt" signIn />
           </div>
           <Stage photo="hillside" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-10 md:w-[440px] osx-float"><OwnerPortalMock /></div>
@@ -134,7 +134,7 @@ export default function OwnerPortalPage() {
           />
         </div>
       </section>
-      <FinalCta />
+      <FinalCta product="mgmt" />
     </>
   );
 }

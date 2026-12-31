@@ -62,7 +62,7 @@
 .care-rules :is(select, input[type="number"]) { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 12px; background: var(--t-paper); font-size: 15px; color: var(--t-ink); }
 .care-rules :is(select, input):focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
 .care-form .tick { display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.care-form input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--t-second); }
+.care-form input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--t-accent); }
 .care-villas { width: 100%; border-collapse: collapse; }
 .care-villas thead th { padding: 0 8px 10px; font-size: 14px; font-weight: 600; text-align: center; color: var(--t-ink-2); }
 .work .care-form table.care-villas thead th:first-child { padding-left: 0; text-align: left; }

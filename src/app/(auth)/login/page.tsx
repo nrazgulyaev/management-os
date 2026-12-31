@@ -1,9 +1,11 @@
 import { headers } from "next/headers";
 import { safeNextPath } from "@/features/auth/session-gate-pure";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { AuthShell, AuthHead } from "@/components/auth/auth-shell";
 import { resolveLoginPlatform, resolveTokenProduct } from "@/components/auth/auth-copy";
-import { developmentUrl, managementUrl, subscriptionUrl } from "@/lib/marketing/cross-product-links";
+import { subscriptionUrl } from "@/lib/marketing/cross-product-links";
+import { OsChrome } from "@/components/os-site/os-chrome";
+import { ChooseSystem } from "@/components/os-site/pages/choose-system";
 import { LoginForm } from "./form";
 
 export const metadata = { title: "Sign in" };
@@ -41,6 +43,14 @@ export default async function LoginPage({
         ? "Your workspace is ready. Sign in to get started."
         : null;
 
+  if (chooseSystem) {
+    return (
+      <OsChrome>
+        <ChooseSystem notice={notice} />
+      </OsChrome>
+    );
+  }
+
   return (
     <AuthShell
       dataProduct={tokenProduct}
@@ -68,21 +78,7 @@ export default async function LoginPage({
         </div>
       ) : null}
 
-      {chooseSystem ? (
-        <div className="auth-stack auth-stack-tight">
-          <a href={managementUrl("/login")} className="btn btn-ink btn-lg auth-submit">
-            Management OS <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
-          </a>
-          <a href={developmentUrl("/login")} className="btn btn-ink btn-lg auth-submit">
-            Development OS <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
-          </a>
-          <p className="field-help leading-relaxed">
-            Villa owners sign in to Management OS. Investors and buyers sign in to Development OS.
-          </p>
-        </div>
-      ) : (
-        <LoginForm supabaseReady={supabaseReady} next={next ?? undefined} sso={plat.sso} />
-      )}
+      <LoginForm supabaseReady={supabaseReady} next={next ?? undefined} sso={plat.sso} />
 
       <div className="auth-foot-row">
         {plat.signup ? (
@@ -92,7 +88,7 @@ export default async function LoginPage({
                 host. A Next <Link> would RSC-prefetch same-origin, hit the
                 middleware 307 to subscription.arconique.com, and CORS-fail. A
                 plain <a> to the canonical host skips the prefetch + the hop. */}
-            <a href={subscriptionUrl("/signup")} className="auth-link">
+            <a href={subscriptionUrl(plat.dataProduct === "development" ? "/signup?product=dev" : "/signup?product=mgmt")} className="auth-link">
               Start a trial
             </a>
           </span>

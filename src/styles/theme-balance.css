@@ -154,7 +154,7 @@
 .pay-acc .kinds label { position: relative; cursor: pointer; }
 .pay-acc .kinds input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pay-acc .kinds span { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--t-canvas); font-size: 14.5px; }
-.pay-acc .kinds input:checked + span { background: var(--t-ink); color: var(--t-paper); }
+.pay-acc .kinds input:checked + span { background: var(--t-accent-weak); color: var(--t-accent-deep); box-shadow: inset 0 0 0 1.5px var(--t-accent); }
 .pay-acc .kinds input:focus-visible + span { outline: 2px solid var(--t-accent); outline-offset: 2px; }
 .pay-acc .pair { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 14px; }
 .pay-acc .pair label:last-child input { text-transform: uppercase; }
