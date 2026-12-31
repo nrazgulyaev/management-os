@@ -187,6 +187,7 @@ export default async function OwnerStayPage({ params }: { params: Promise<{ id: 
               <b>
                 Cleaning and utilities
                 {policy?.operationalCostModel === "actual_costs" && <small>Charged by the real cost after the stay</small>}
+                {policy?.operationalCostModel === "none" && <small>In the Service Charge of the month, which is paid as usual</small>}
               </b>
               <span>{policy?.operationalCostModel === "actual_costs" && r.estimatedOperationalCostMinor === 0 ? "Later" : money(r.estimatedOperationalCostMinor)}</span>
             </li>

@@ -30,6 +30,7 @@ import { StatementSourceBreakdown } from "@/components/finance/statement-source-
 import { StatementWarningList } from "@/components/finance/statement-warning-list";
 import { StatementExplanationCard } from "@/components/finance/statement-explanation-card";
 import { StatementLinkedActivity } from "@/components/finance/statement-linked-activity";
+import { isSalary } from "@/features/finance/salary-line-pure";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Statement" };
@@ -68,6 +69,13 @@ export default async function OwnerStatementDetail({
     getStatementExplanationSnapshot(id),
     listLinkedActivityForStatement(id),
   ]);
+
+  // Older statements keep a line for each salary; here they are the one line the owner reads above.
+  const shown = new Map(lines.map((l) => [l.id, l]));
+  const sources = groupLines.flatMap((g) => {
+    const line = shown.get(g.statementLineId);
+    return !line ? [] : [isSalary(line.category) ? { ...g, ownerVisibleLabel: line.description } : g];
+  });
 
   const disputeState = await getStatementDisputeState(id);
   const ownerState = disputeState.ownerState as OwnerStatementState;
@@ -178,7 +186,7 @@ export default async function OwnerStatementDetail({
               // Stored at rebuild time with the platform name.
               groupDescription: g.groupDescription?.replaceAll("through Arconique", `through ${brandName}`) ?? null,
             }))}
-          groupLines={groupLines}
+          groupLines={sources}
         />
         {warnings.length > 0 && (
           <section className="flex flex-col gap-3">

@@ -20,6 +20,7 @@ import { parseAmount } from "@/features/payout-matching/pure";
 import { baliDate } from "@/lib/stay-dates";
 import { CHARGE, SERVES, SPLIT, UTILITY_KEYS, type ItemCharge, type Serves, type Split } from "./kinds";
 import { monthEnd } from "./norm-pure";
+import { addPerson, lockCharge, setUpCharge } from "./people";
 import { complexOf, draftOf, itemsOf, metersOf, runOf, settingsOf, staffElsewhere, statementsOf, villasOf, type Reader } from "./queries";
 import { usedCost } from "./bill-pure";
 
@@ -70,11 +71,12 @@ async function act<S extends z.ZodType<{ projectId: string }>>(permission: strin
     const v = parsed.data as z.output<S>;
     const out = await requireDb().transaction(async (tx) => {
       if (!(await complexOf(tx, organizationId, v.projectId))) return no("This complex was not found.");
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"service-charge:" + v.projectId}, 0))`);
+      await lockCharge(tx, v.projectId);
       return fn(v, { tx, organizationId, by: ctx.appUser?.id ?? null });
     });
     revalidatePath("/dashboard/finance", "layout");
     revalidatePath("/dashboard/utilities", "layout");
+    revalidatePath("/dashboard/payroll", "layout");
     revalidatePath("/owner", "layout");
     return out;
   } catch (err) {
@@ -97,21 +99,9 @@ const audit = (who: Who, action: string, entityType: string, entityId: string, a
 
 // Settings ---------------------------------------------------------------------
 
-/** Starts with what every complex has; air conditioners and mosquitoes wait for a decision. */
 export async function setUpServiceChargeAction(projectId: string): Promise<Outcome> {
   return act("finance.write", inComplex, { projectId }, async (v, who) => {
-    const [made] = await who.tx.insert(serviceChargeSettings).values({ projectId: v.projectId, organizationId: who.organizationId, updatedBy: who.by }).onConflictDoNothing().returning({ id: serviceChargeSettings.projectId });
-    if (!made) return OK;
-    const base = { organizationId: who.organizationId, projectId: v.projectId, createdBy: who.by };
-    await who.tx.insert(serviceChargeItems).values([
-      { ...base, name: "Electricity of common areas", source: "meter", meterUtility: "electricity", meterServes: "common", sort: 20 },
-      { ...base, name: "Water of common areas", source: "meter", meterUtility: "water", meterServes: "common", sort: 21 },
-      { ...base, name: "Electricity of the office", source: "meter", meterUtility: "electricity", meterServes: "office", sort: 22 },
-      { ...base, name: "Repairs of common areas", source: "costs", expenseTypes: ["repair", "maintenance", "renovation"], sort: 30 },
-      { ...base, name: "Materials and supplies for common areas", source: "costs", sort: 31 },
-      { ...base, name: "Air conditioner service", source: "per_ac", charge: "off", sort: 40 },
-      { ...base, name: "Mosquito treatment", source: "per_villa", charge: "off", sort: 41 },
-    ]);
+    if (!(await setUpCharge(who.tx, who.organizationId, v.projectId, who.by))) return OK;
     await audit(who, "service_charge.set_up", "project", v.projectId, {});
     return OK;
   });
@@ -157,15 +147,7 @@ export async function addStaffItemsAction(input: z.input<typeof staffSchema>): P
       const p = people.find((x) => x.id === id);
       if (!p) return no("This person is not in the payroll.");
       if ((elsewhere[id] ?? 0) + v.sharePercent > 100.0005) return no(`${p.name}: other complexes already pay ${elsewhere[id]}% of this salary. Together it cannot be over 100%.`);
-      // The owner reads this name next to the salary, so it is the job and not the person.
-      const role = p.role.slice(0, 110);
-      let name = role;
-      for (let n = 2; names.has(name); n++) name = `${role} ${n}`;
-      names.add(name);
-      await who.tx
-        .insert(serviceChargeItems)
-        .values({ organizationId: who.organizationId, projectId: v.projectId, name, source: "staff", staffId: id, sharePercent: String(v.sharePercent), split: v.split, sort: 10, createdBy: who.by })
-        .onConflictDoNothing();
+      await addPerson(who.tx, who.organizationId, who.by, v.projectId, p, v.sharePercent, v.split, names);
     }
     await audit(who, "service_charge.staff", "project", v.projectId, { staffIds: v.staffIds, sharePercent: v.sharePercent });
     return OK;

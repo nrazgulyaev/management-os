@@ -1,4 +1,5 @@
 import type { AgreementTerms } from "@/features/owner-agreements/pure";
+import { isUnlimited } from "@/features/owner-stays/policy";
 import { acText } from "@/features/villas/ac-pure";
 import { showDate } from "@/lib/display";
 
@@ -11,7 +12,7 @@ export function AgreementPaper({ terms: t, fileHref }: { terms: AgreementTerms; 
     ["Ends", t.endsOn ? showDate(t.endsOn) : "Runs until one side ends it"],
     ["Management fee", `${t.feePct}% of net income`],
     ["Notice", t.noticeDays === null ? null : `${t.noticeDays} days`],
-    ["Free nights for the owner", t.freeNights === null ? null : `${t.freeNights} a year in each villa`],
+    ["Free nights for the owner", t.freeNights === null ? null : isUnlimited(t.freeNights) ? "No limit. The service charge is always paid" : `${t.freeNights} a year in each villa`],
   ].filter(([, v]) => v);
   return (
     <article className="agr-paper">

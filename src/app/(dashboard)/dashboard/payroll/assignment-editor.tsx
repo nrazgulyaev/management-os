@@ -34,12 +34,15 @@ export function AssignmentEditor({
   projects,
   initial,
   weightRelevant,
+  empty,
 }: {
   villas: TargetOption[];
   projects: TargetOption[];
   initial: AssignmentDraft[];
   /** When true (per_villa_fixed) the weight column matters; otherwise hint it. */
   weightRelevant: boolean;
+  /** What it means that no place is chosen. */
+  empty: string;
 }) {
   const [rows, setRows] = useState<Row[]>(
     initial.map((a) => ({
@@ -70,7 +73,7 @@ export function AssignmentEditor({
   return (
     <div className="places">
       <input type="hidden" name="assignments" value={JSON.stringify(payload)} />
-      {rows.length === 0 && <p className="case-none">{weightRelevant ? "Nothing chosen yet. A person paid by villa needs at least one villa here." : "Nothing chosen yet, so the cost goes where the field below says."}</p>}
+      {rows.length === 0 && <p className="case-none">{weightRelevant ? "Nothing chosen yet. A person paid by villa needs at least one villa here." : empty}</p>}
       {rows.map((r, i) => (
         <div key={i} className="place" data-count={weightRelevant || undefined}>
           {r.kind === "villa" ? (

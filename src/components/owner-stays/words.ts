@@ -1,5 +1,6 @@
 import type { Tone } from "@/components/dashboard/work-page";
 import type { OwnerStayPolicyRow, OwnerStayRequestRow } from "@/features/owner-stays/services";
+import { isUnlimited } from "@/features/owner-stays/policy";
 import { formatMoneyMinor } from "@/lib/money";
 
 /** Words for owners' own stays. Shared by the pages and the forms. */
@@ -63,16 +64,22 @@ export function ruleWords(p: Rule): string[] {
     : percent > 0 ? `Each night over that costs ${percent}% of its usual price`
     : "No price is set for nights over that";
   const costs = {
-    none: "Cleaning and utilities are on us",
+    none: "Nothing extra for cleaning and utilities: they are in the Service Charge",
     actual_costs: "Cleaning and utilities are charged by the real cost after the stay",
     fixed_per_stay: `Cleaning and utilities cost ${money(p.fixedOperationalCostMinor)} for a stay`,
     fixed_per_night: `Cleaning and utilities cost ${money(p.fixedOperationalCostMinor)} for a night`,
   }[p.operationalCostModel];
+  const guests = [
+    p.allowDisplacingGuestBookings && p.relocationAllowed ? "The owner can ask for nights when a guest is booked, and we move the guest" : "The owner can ask only for nights without a guest",
+    ...(sizeOf(p.blackoutDates) > 0 ? ["Some dates are closed for owners"] : []),
+  ];
+  if (isUnlimited(p.freeNightsPerYear)) {
+    return ["As many nights as the owner likes, for free", "The Service Charge is always paid, also for the days of the stay", ...(p.operationalCostModel !== "none" && costs ? [costs] : []), ...guests];
+  }
   return [
     `${nightsWord(p.freeNightsPerYear)} a year for free${high ? (p.freeNightsApplyToPeak ? ", also in high season" : ", not in high season") : ""}`,
     paid,
     ...(costs ? [costs] : []),
-    p.allowDisplacingGuestBookings && p.relocationAllowed ? "The owner can ask for nights when a guest is booked, and we move the guest" : "The owner can ask only for nights without a guest",
-    ...(sizeOf(p.blackoutDates) > 0 ? ["Some dates are closed for owners"] : []),
+    ...guests,
   ];
 }

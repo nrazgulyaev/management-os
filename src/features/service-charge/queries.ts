@@ -7,8 +7,9 @@ import { staff } from "@/lib/db/schema/payroll";
 import { projects } from "@/lib/db/schema/projects";
 import { serviceChargeItems, serviceChargePrices, serviceChargeSettings } from "@/lib/db/schema/service-charge";
 import { addMonths } from "@/features/finance/month-pure";
-import { computeBills, type BillInput, type BillItem, type BillMeter, type BillVilla, type Section } from "./bill-pure";
+import { computeBills, linesForOwner, SALARY, type BillInput, type BillItem, type BillMeter, type BillVilla, type Section } from "./bill-pure";
 import { SERVES, UTILITY, UTILITY_KEYS, type Serves, type Utility } from "./kinds";
+import { madeOf, readyForOwners, type MadeOf } from "./made-of-pure";
 import { monthEnd } from "./norm-pure";
 
 export type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -273,23 +274,32 @@ export interface SavedBill {
   extrasMinor: bigint;
   totalMinor: bigint;
   lines: { section: Section; category: string; name: string; detail: string | null; amountMinor: bigint }[];
+  /** All salaries of the complex in this month. */
+  salariesMinor: bigint;
   /** Charged to the villa's owner outside the bill: repairs, damage, services. */
   also: { id: string; date: string; type: string; description: string; amountMinor: bigint; currency: string }[];
 }
 
 type SavedRow = {
   id: string; villaId: string; code: string; villaName: string | null; complex: string; month: string; currency: string; issuedAt: string; area: string | null; percent: string | null;
-  included: number; done: number; service: string; utilities: string; extras: string; lines: { section: Section; category: string; name: string; detail: string | null; amount: string }[] | null;
+  included: number; done: number; service: string; utilities: string; extras: string; salaries: string; lines: { section: Section; category: string; name: string; detail: string | null; amount: string }[] | null;
 };
 
+/** A line of an issued bill that is somebody's pay. Bills issued before lines were marked are told by the name of the item. */
+const isPay = sql`(l.category = ${SALARY} OR (l.section = 'service' AND EXISTS (
+  SELECT 1 FROM service_charge_items i WHERE i.project_id = r.project_id AND i.source = 'staff' AND i.name = l.name)))`;
+
+/** Each salary by itself: for our team only. Owners get `forOwner`. */
 async function savedBills(db: Reader, organizationId: string, where: ReturnType<typeof sql>): Promise<SavedBill[]> {
   const rows = await list<SavedRow>(
     db,
     sql`SELECT b.id::text AS id, b.villa_id::text AS "villaId", v.unit_code AS code, v.name AS "villaName", p.name AS complex, to_char(r.month, 'YYYY-MM') AS month, r.currency,
                r.issued_at::text AS "issuedAt", b.area_sqm::text AS area, b.area_percent::text AS percent, b.cleanings_included AS included, b.cleanings_done AS done,
                b.service_minor::text AS service, b.utilities_minor::text AS utilities, b.extras_minor::text AS extras,
-               (SELECT json_agg(json_build_object('section', l.section, 'category', l.category, 'name', l.name, 'detail', l.detail, 'amount', l.amount_minor::text) ORDER BY l.sort)
-                  FROM service_charge_bill_lines l WHERE l.bill_id = b.id) AS lines
+               (SELECT json_agg(json_build_object('section', l.section, 'category', CASE WHEN ${isPay} THEN ${SALARY}::text ELSE l.category END, 'name', l.name, 'detail', l.detail, 'amount', l.amount_minor::text) ORDER BY l.sort)
+                  FROM service_charge_bill_lines l WHERE l.bill_id = b.id) AS lines,
+               (SELECT coalesce(sum(l.amount_minor), 0)::text FROM service_charge_bill_lines l JOIN service_charge_bills o ON o.id = l.bill_id
+                 WHERE o.run_id = b.run_id AND ${isPay}) AS salaries
           FROM service_charge_bills b
           JOIN service_charge_runs r ON r.id = b.run_id AND r.cancelled_at IS NULL
           JOIN villas v ON v.id = b.villa_id
@@ -303,10 +313,13 @@ async function savedBills(db: Reader, organizationId: string, where: ReturnType<
       id: r.id, villaId: r.villaId, code: r.code, villaName: r.villaName, complex: r.complex, month: r.month, currency: r.currency, issuedAt: new Date(r.issuedAt),
       areaSqm: r.area === null ? null : Number(r.area), areaPercent: r.percent === null ? null : Number(r.percent), cleaningsIncluded: r.included, cleaningsDone: r.done,
       serviceMinor, utilitiesMinor, extrasMinor, totalMinor: serviceMinor + utilitiesMinor + extrasMinor,
-      lines: (r.lines ?? []).map(({ amount, ...l }) => ({ ...l, amountMinor: BigInt(amount) })), also: [],
+      lines: (r.lines ?? []).map(({ amount, ...l }) => ({ ...l, amountMinor: BigInt(amount) })), salariesMinor: BigInt(r.salaries), also: [],
     };
   });
 }
+
+/** The same bill with one amount for all salaries. */
+const forOwner = (b: SavedBill): SavedBill => ({ ...b, lines: linesForOwner(b.lines, b.salariesMinor, b.currency) });
 
 export const billsOfRun = (organizationId: string, runId: string) => savedBills(requireDb(), organizationId, sql`b.run_id = ${runId}::uuid`);
 
@@ -316,7 +329,7 @@ export async function alsoFor(db: Reader, organizationId: string, villaId: strin
     db,
     sql`SELECT e.id::text AS id, e.expense_date::text AS date, e.expense_type AS type, e.description, e.amount_minor::text AS amount, e.currency
           FROM expense_lines e JOIN villas v ON v.id = e.villa_id JOIN projects p ON p.id = v.project_id
-         WHERE e.villa_id = ${villaId}::uuid AND p.organization_id = ${organizationId}::uuid AND e.status = 'posted' AND e.owner_chargeable AND e.cost_bearer = 'owner'
+         WHERE e.villa_id = ${villaId}::uuid AND p.organization_id = ${organizationId}::uuid AND e.status = 'posted' AND e.owner_chargeable AND e.cost_bearer = 'owner' AND e.staff_id IS NULL
            AND e.expense_date BETWEEN ${`${month}-01`}::date AND ${monthEnd(month)}::date
            AND NOT EXISTS (SELECT 1 FROM service_charge_run_expenses x JOIN service_charge_runs r ON r.id = x.run_id AND r.cancelled_at IS NULL WHERE x.expense_line_id = e.id)
          ORDER BY e.expense_date`,
@@ -324,10 +337,11 @@ export async function alsoFor(db: Reader, organizationId: string, villaId: strin
   return rows.map(({ amount, ...r }) => ({ ...r, amountMinor: BigInt(amount) }));
 }
 
+/** The bill as its owner gets it, to read and print. */
 export async function billById(organizationId: string, billId: string): Promise<SavedBill | null> {
   const db = requireDb();
   const [bill] = await savedBills(db, organizationId, sql`b.id = ${billId}::uuid`);
-  return bill ? { ...bill, also: await alsoFor(db, organizationId, bill.villaId, bill.month) } : null;
+  return bill ? { ...forOwner(bill), also: await alsoFor(db, organizationId, bill.villaId, bill.month) } : null;
 }
 
 /** Only bills of villas the owner held during the month of the bill. */
@@ -335,10 +349,52 @@ const heldBy = (ownerId: string) => sql`EXISTS (
   SELECT 1 FROM ownership_shares s WHERE s.villa_id = b.villa_id AND s.owner_id = ${ownerId}::uuid AND s.status = 'active'
      AND s.starts_on < (r.month + interval '1 month')::date AND (s.ends_on IS NULL OR s.ends_on >= r.month))`;
 
-export const billsOfOwner = (organizationId: string, ownerId: string) => savedBills(requireDb(), organizationId, heldBy(ownerId));
+export const billsOfOwner = async (organizationId: string, ownerId: string) => (await savedBills(requireDb(), organizationId, heldBy(ownerId))).map(forOwner);
 
 export async function ownerBill(organizationId: string, ownerId: string, billId: string): Promise<SavedBill | null> {
   const db = requireDb();
   const [bill] = await savedBills(db, organizationId, sql`b.id = ${billId}::uuid AND ${heldBy(ownerId)}`);
-  return bill ? { ...bill, also: await alsoFor(db, organizationId, bill.villaId, bill.month) } : null;
+  return bill ? { ...forOwner(bill), also: await alsoFor(db, organizationId, bill.villaId, bill.month) } : null;
+}
+
+export interface OwnerCharge {
+  id: string;
+  name: string;
+  currency: string;
+  /** The owner's villas here and the part of the complex each one pays. */
+  villas: { code: string; name: string | null; areaSqm: number | null; percent: number | null }[];
+  /** The month the amounts are from; null before the first bill. */
+  month: string | null;
+  /** Null while our team has not finished the list. */
+  madeOf: MadeOf | null;
+}
+
+/** What the service charge consists of in every complex where the owner has a villa now. */
+export async function chargesOfOwner(organizationId: string, ownerId: string, bills: SavedBill[], today: string): Promise<OwnerCharge[]> {
+  const db = requireDb();
+  const homes = await list<{ villaId: string; id: string; name: string }>(
+    db,
+    sql`SELECT DISTINCT v.id::text AS "villaId", p.id::text AS id, p.name
+          FROM ownership_shares s JOIN villas v ON v.id = s.villa_id JOIN projects p ON p.id = v.project_id
+         WHERE s.owner_id = ${ownerId}::uuid AND s.status = 'active' AND s.starts_on <= ${today}::date AND (s.ends_on IS NULL OR s.ends_on >= ${today}::date)
+           AND p.organization_id = ${organizationId}::uuid AND v.status <> 'archived'
+         ORDER BY p.name`,
+  );
+  const month = today.slice(0, 7);
+  return Promise.all(
+    [...new Map(homes.map((h) => [h.id, h.name]))].map(async ([id, name]): Promise<OwnerCharge> => {
+      const mine = new Set(homes.filter((h) => h.id === id).map((h) => h.villaId));
+      const [settings, items, prices, all] = await Promise.all([settingsOf(db, organizationId, id), itemsOf(db, organizationId, id), pricesOf(db, organizationId, id), villasOf(db, organizationId, id, month)]);
+      const paying = all.filter((v) => (!v.from || v.from <= monthEnd(month)) && (!v.to || v.to >= `${month}-01`));
+      const area = paying.every((v) => v.areaSqm) ? paying.reduce((s, v) => s + v.areaSqm!, 0) : 0;
+      const own = bills.filter((b) => mine.has(b.villaId));
+      const last = own[0]?.month ?? null;
+      const lines = own.filter((b) => b.month === last).flatMap((b) => b.lines);
+      return {
+        id, name, currency: settings?.currency ?? "IDR", month: last,
+        villas: all.filter((v) => mine.has(v.id)).map((v) => ({ code: v.code, name: v.name, areaSqm: v.areaSqm, percent: area > 0 && v.areaSqm && paying.includes(v) ? (v.areaSqm / area) * 100 : null })),
+        madeOf: settings && readyForOwners(items, last !== null) ? madeOf({ ...settings, items, prices: pricesIn(prices, month), billed: lines, forOwner: true }) : null,
+      };
+    }),
+  );
 }

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeBills, partOf, splitExactly, statementGroups, usedCost, type BillInput, type BillItem, type BillVilla } from "../src/features/service-charge/bill-pure";
+import { madeOf, readyForOwners } from "../src/features/service-charge/made-of-pure";
 import { daysWithin, dueIn, includedCleanings, monthEnd } from "../src/features/service-charge/norm-pure";
 
 const villa = (id: string, areaSqm: number | null, more: Partial<BillVilla> = {}): BillVilla => ({ id, code: id, name: null, areaSqm, acUnits: 3, pooled: false, from: null, to: null, cleaningsDone: 0, ...more });
@@ -134,4 +135,28 @@ test("the statement gets one line for the charge and one for each other kind", (
     { section: "extra", category: "correction", name: "Refund", amountMinor: -2n },
   ]);
   assert.deepEqual(g, [{ category: "service_charge", name: "Service charge", amountMinor: 12n }, { category: "electricity", name: "Electricity", amountMinor: 3n }, { category: "correction", name: "Refund", amountMinor: -2n }]);
+});
+
+test("what the charge consists of: people by job, shared meters, own use apart, undecided aside", () => {
+  const items = [
+    item("Cleaner", "staff", { id: "s1", staffId: "a" }), item("Cleaner", "staff", { id: "s2", staffId: "b" }),
+    item("Electricity of common areas", "meter", { meterUtility: "electricity", meterServes: "common" }),
+    item("Mosquito treatment", "per_villa", { charge: "off" }),
+  ];
+  const billed = [
+    { section: "service" as const, name: "Cleaner", amountMinor: 100n }, { section: "service" as const, name: "Cleaner", amountMinor: 50n },
+    { section: "service" as const, name: "Old item", amountMinor: 7n }, { section: "utility" as const, name: "Electricity", amountMinor: 30n }, { section: "extra" as const, name: "Broken lamp", amountMinor: 5n },
+  ];
+  const made = madeOf({ currency: "IDR", items, prices: { electricity: 170000n }, cleaningsPerWeek: 2, extraCleaningMinor: null, laundryKgMinor: null, billed });
+  assert.deepEqual(made.groups.map((g) => g.title), ["People", "Cleaning and linen", "Electricity and water we share", "Also this month"]);
+  assert.equal(made.groups[0]!.lines.length, 1);
+  assert.equal(made.groups[0]!.lines[0]!.amountMinor, 150n);
+  assert.match(made.groups[0]!.lines[0]!.how, /2 people/);
+  assert.deepEqual(made.own.map((l) => [l.name, l.amountMinor]), [["Electricity of the villa", 30n], ["Broken lamp", 5n]]);
+  assert.deepEqual(made.undecided, ["Mosquito treatment"]);
+  assert.equal(readyForOwners(items, false), true);
+  assert.equal(readyForOwners(items.slice(2), false), false);
+  // Every billed amount is on the sheet exactly once.
+  const shown = [...made.groups.flatMap((g) => g.lines), ...made.own].reduce((s, l) => s + (l.amountMinor ?? 0n), 0n);
+  assert.equal(shown, billed.reduce((s, l) => s + l.amountMinor, 0n));
 });

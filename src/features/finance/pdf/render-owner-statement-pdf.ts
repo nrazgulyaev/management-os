@@ -7,6 +7,7 @@ import {
   getOwnerStatementById,
   listStatementLines,
 } from "@/features/finance/services";
+import { salariesAsOneLine } from "@/features/finance/salary-line-pure";
 import { statementPdfFilename } from "@/features/finance/explanation";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
@@ -23,9 +24,8 @@ export async function renderOwnerStatementPdf(
   const statement = await getOwnerStatementById(statementId);
   if (!statement) return null;
 
-  const lines = await listStatementLines(statementId, {
-    ownerVisibleOnly: opts.audience === "owner",
-  });
+  // One line for all salaries in both: the team's copy is easily passed on to the owner.
+  const lines = salariesAsOneLine(await listStatementLines(statementId, { ownerVisibleOnly: opts.audience === "owner" }), "amountMinor");
 
   const generatedAt = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
 
