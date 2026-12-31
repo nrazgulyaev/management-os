@@ -1,13 +1,14 @@
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   bookingAutomationRules,
   bookingAutomationRuns,
 } from "@/lib/db/schema/integrations";
 import { bookings } from "@/lib/db/schema/bookings";
-import { villas } from "@/lib/db/schema/projects";
+import { projects, villas } from "@/lib/db/schema/projects";
+import { appUsers } from "@/lib/db/schema/identity";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   checklistTemplateItems,
@@ -23,7 +24,9 @@ import { templateItemRequiresPhoto } from "@/features/operations/checklists";
 import { nextDailyCounter } from "@/features/operations/services";
 import { villaListingProfiles } from "@/lib/db/schema/channel-delivery";
 import { getTurnoverPolicy, TURNOVER_POLICY_DEFAULTS } from "@/features/operations/turnover-policy";
-import { automationDue } from "./due";
+import { listStaff } from "@/features/inbox/inbox-queries";
+import { baliDate } from "@/lib/stay-dates";
+import { automationDue, ruleAnchor } from "./due";
 import { DEFAULT_RULES } from "./schema";
 import type { WithSource } from "@/features/types";
 
@@ -40,6 +43,12 @@ export interface AutomationRuleRow {
   status: string;
   villaCode: string | null;
   projectId: string | null;
+  projectName: string | null;
+  villaId: string | null;
+  assignedTo: string | null;
+  assigneeName: string | null;
+  /** False for a standard rule of the platform, which a company cannot change. */
+  own: boolean;
   createdAt: string;
 }
 
@@ -64,11 +73,15 @@ export async function listBookingAutomationRules(): Promise<WithSource<Automatio
     .select({
       r: bookingAutomationRules,
       villaCode: villas.unitCode,
+      projectName: projects.name,
+      assigneeName: appUsers.fullName,
     })
     .from(bookingAutomationRules)
     .leftJoin(villas, eq(villas.id, bookingAutomationRules.villaId))
+    .leftJoin(projects, eq(projects.id, bookingAutomationRules.projectId))
+    .leftJoin(appUsers, and(eq(appUsers.id, bookingAutomationRules.assignedTo), eq(appUsers.organizationId, organizationId)))
     // TENANCY: the caller's own rules plus the read-only platform defaults.
-    .where(automationRuleAppliesToOrg(organizationId))
+    .where(and(ne(bookingAutomationRules.status, "archived"), automationRuleAppliesToOrg(organizationId)))
     .orderBy(asc(bookingAutomationRules.ruleName));
   return rows.map((r) => ({
     source: "db" as const,
@@ -84,8 +97,39 @@ export async function listBookingAutomationRules(): Promise<WithSource<Automatio
     status: r.r.status,
     villaCode: r.villaCode ?? null,
     projectId: r.r.projectId,
+    projectName: r.projectName ?? null,
+    villaId: r.r.villaId,
+    assignedTo: r.r.assignedTo,
+    assigneeName: r.assigneeName ?? null,
+    own: Boolean(r.r.organizationId ?? r.r.projectId ?? r.r.villaId ?? r.r.assignedTo),
     createdAt: r.r.createdAt.toISOString(),
   }));
+}
+
+/** What the form of a rule offers to choose from. */
+export async function listTaskRuleOptions(organizationId: string) {
+  const db = getDb();
+  const policy = await getTurnoverPolicy(organizationId);
+  const times = { checkIn: policy.checkinTime, checkOut: policy.checkoutTime };
+  if (!db) return { projects: [], villas: [], staff: [], checklists: [], times };
+  const [places, staff, checklists] = await Promise.all([
+    db
+      .select({ id: villas.id, code: villas.unitCode, projectId: projects.id, project: projects.name })
+      .from(villas)
+      .innerJoin(projects, eq(projects.id, villas.projectId))
+      .where(and(eq(projects.organizationId, organizationId), ne(villas.status, "archived")))
+      .orderBy(asc(projects.name), asc(villas.unitCode)),
+    listStaff(organizationId),
+    // Checklists are one catalogue for the platform.
+    db.select({ key: checklistTemplates.key, name: checklistTemplates.name }).from(checklistTemplates).where(eq(checklistTemplates.status, "active")).orderBy(asc(checklistTemplates.name)),
+  ]);
+  return {
+    projects: [...new Map(places.map((p) => [p.projectId, { id: p.projectId, name: p.project }])).values()],
+    villas: places.map((p) => ({ id: p.id, name: `${p.code}, ${p.project}` })),
+    staff,
+    checklists,
+    times,
+  };
 }
 
 export async function listBookingAutomationRuns(opts?: {
@@ -147,8 +191,10 @@ export type { TitleContext };
 // Default rule seeder — idempotent.
 // -----------------------------------------------------------------------------
 
+/** `again`: somebody asks for them, so rules that were removed do not count. */
 export async function createDefaultBookingAutomationRulesIfMissing(
   organizationId?: string,
+  opts: { again?: boolean } = {},
 ): Promise<number> {
   const db = getDb();
   if (!db) return 0;
@@ -158,7 +204,7 @@ export async function createDefaultBookingAutomationRulesIfMissing(
   const [existing] = await db
     .select({ count: sql<number>`count(*)` })
     .from(bookingAutomationRules)
-    .where(automationRuleAppliesToOrg(orgId));
+    .where(and(automationRuleAppliesToOrg(orgId), opts.again ? ne(bookingAutomationRules.status, "archived") : undefined));
   if (Number(existing?.count ?? 0) > 0) return 0;
   await db.insert(bookingAutomationRules).values(
     DEFAULT_RULES.map((r) => ({
@@ -187,13 +233,22 @@ export interface AutomationRunResult {
   reason?: string;
 }
 
+/** The person, if they work in this company now. */
+export async function activeStaff(organizationId: string, userId: string): Promise<string | null> {
+  const [row] = await getDb()!
+    .select({ id: appUsers.id })
+    .from(appUsers)
+    .where(and(eq(appUsers.id, userId), eq(appUsers.organizationId, organizationId), eq(appUsers.status, "active")))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 /**
- * Apply every active rule that fires on `booking_created` to the given
- * booking. Idempotent: each (booking, rule) pair has at most one row in
- * `booking_automation_runs`, enforced by a partial unique index.
+ * Apply every active rule to the booking. Idempotent: a (booking, rule) pair
+ * has at most one row in `booking_automation_runs`, enforced by a partial
+ * unique index, and the row is written before the task.
  *
- * Skips rules whose villa/project filter doesn't match the booking, and
- * rules whose checklist_template_key resolves to a missing template.
+ * Skips rules for other villas and projects, and tasks whose day is over.
  */
 export async function runBookingAutomationForBooking(
   bookingId: string,
@@ -233,12 +288,18 @@ export async function runBookingAutomationForBooking(
     .where(
       and(
         eq(bookingAutomationRules.status, "active"),
-        eq(bookingAutomationRules.triggerEvent, "booking_created"),
+        inArray(bookingAutomationRules.triggerEvent, ["booking_created", "checkin_due", "checkout_due"]),
         automationRuleAppliesToOrg(booking.organizationId),
       ),
     );
 
+  // The rule of one villa goes before the rule of its project, and that before the common one.
+  const width = (r: (typeof rules)[number]) => (r.villaId ? 0 : r.projectId ? 1 : 2);
+  rules.sort((a, b) => width(a) - width(b) || a.createdAt.getTime() - b.createdAt.getTime());
+
   const results: AutomationRunResult[] = [];
+  const today = baliDate();
+  const times = await stayClock(booking);
 
   for (const rule of rules) {
     // Villa / project scoping.
@@ -256,7 +317,13 @@ export async function runBookingAutomationForBooking(
         ),
       )
       .limit(1);
-    if (existingRun) {
+    // Left to another cleaning that was cancelled since: this booking needs its own after all.
+    const [gone] =
+      existingRun?.runStatus === "skipped" && existingRun.taskId
+        ? await db.select({ id: operationTasks.id }).from(operationTasks).where(and(eq(operationTasks.id, existingRun.taskId), eq(operationTasks.status, "cancelled"))).limit(1)
+        : [];
+    if (existingRun && gone) await db.delete(bookingAutomationRuns).where(eq(bookingAutomationRuns.id, existingRun.id));
+    else if (existingRun) {
       results.push({
         ruleId: rule.id,
         status: existingRun.runStatus as "created" | "skipped" | "failed",
@@ -266,19 +333,26 @@ export async function runBookingAutomationForBooking(
       continue;
     }
 
+    const when = automationDue(booking, rule, times);
+    if (when.day < today) continue;
+
+    // Written first, so that two runs at the same moment cannot both make the task.
+    const [run] = await db
+      .insert(bookingAutomationRuns)
+      // TENANCY: run row inherits the booking's org (migration 0154).
+      .values({ organizationId: booking.organizationId, bookingId, ruleId: rule.id, runStatus: "failed", reason: "The work was interrupted" })
+      .onConflictDoNothing()
+      .returning({ id: bookingAutomationRuns.id });
+    if (!run) continue;
+
     try {
-      const result = await materialiseRule(rule, booking, villa?.unitCode ?? null);
+      const result = await materialiseRule(rule, booking, villa?.unitCode ?? null, when);
       results.push(result);
 
-      await db.insert(bookingAutomationRuns).values({
-        // TENANCY: run row inherits the booking's org (migration 0154).
-        organizationId: booking.organizationId,
-        bookingId,
-        ruleId: rule.id,
-        taskId: result.taskId ?? null,
-        runStatus: result.status,
-        reason: result.reason ?? null,
-      });
+      await db
+        .update(bookingAutomationRuns)
+        .set({ taskId: result.taskId ?? null, runStatus: result.status, reason: result.reason ?? null })
+        .where(eq(bookingAutomationRuns.id, run.id));
 
       await recordAuditEvent({
         actorUserId: null,
@@ -295,14 +369,7 @@ export async function runBookingAutomationForBooking(
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : "automation failure";
-      await db.insert(bookingAutomationRuns).values({
-        // TENANCY: run row inherits the booking's org (migration 0154).
-        organizationId: booking.organizationId,
-        bookingId,
-        ruleId: rule.id,
-        runStatus: "failed",
-        reason: message.slice(0, 500),
-      });
+      await db.update(bookingAutomationRuns).set({ reason: message.slice(0, 500) }).where(eq(bookingAutomationRuns.id, run.id));
       results.push({ ruleId: rule.id, status: "failed", reason: message });
     }
   }
@@ -310,10 +377,25 @@ export async function runBookingAutomationForBooking(
   return results;
 }
 
+/** The villa's own times first, then the company's turnover policy. */
+async function stayClock(booking: typeof bookings.$inferSelect): Promise<{ checkIn: string; checkOut: string }> {
+  const db = getDb()!;
+  const policy = booking.organizationId ? await getTurnoverPolicy(booking.organizationId) : TURNOVER_POLICY_DEFAULTS;
+  const [listing] = booking.organizationId
+    ? await db
+        .select({ checkIn: villaListingProfiles.checkInFrom, checkOut: villaListingProfiles.checkOutUntil })
+        .from(villaListingProfiles)
+        .where(and(eq(villaListingProfiles.villaId, booking.villaId), eq(villaListingProfiles.organizationId, booking.organizationId)))
+        .limit(1)
+    : [];
+  return { checkIn: listing?.checkIn ?? policy.checkinTime, checkOut: listing?.checkOut ?? policy.checkoutTime };
+}
+
 async function materialiseRule(
   rule: typeof bookingAutomationRules.$inferSelect,
   booking: typeof bookings.$inferSelect,
   villaCode: string | null,
+  { day, dueAt }: { day: string; dueAt: Date },
 ): Promise<AutomationRunResult> {
   const db = getDb();
   if (!db) return { ruleId: rule.id, status: "failed", reason: "DB unavailable" };
@@ -339,32 +421,21 @@ async function materialiseRule(
     templateId = tpl?.id ?? null;
   }
 
-  // The villa's own times first, then the company's turnover policy.
-  const policy = booking.organizationId ? await getTurnoverPolicy(booking.organizationId) : TURNOVER_POLICY_DEFAULTS;
-  const [listing] = booking.organizationId
-    ? await db
-        .select({ checkIn: villaListingProfiles.checkInFrom, checkOut: villaListingProfiles.checkOutUntil })
-        .from(villaListingProfiles)
-        .where(and(eq(villaListingProfiles.villaId, booking.villaId), eq(villaListingProfiles.organizationId, booking.organizationId)))
-        .limit(1)
-    : [];
-  const { day, dueAt } = automationDue(booking, rule, {
-    checkIn: listing?.checkIn ?? policy.checkinTime,
-    checkOut: listing?.checkOut ?? policy.checkoutTime,
-  });
-
-  // Avoid duplicate "obvious" tasks on retried runs by checking
-  // (villa, scheduled_for, task_type_id) — covers the case where a rule
-  // ran once before the join was made.
-  if (taskTypeId) {
+  // One villa gets one cleaning a day and one per check-out, whoever asked for it:
+  // a person, the cleaning plan, a guest automation or another rule.
+  const cleaning = rule.taskCategory === "housekeeping";
+  if (cleaning || taskTypeId) {
+    const sameDay = eq(operationTasks.scheduledFor, day);
     const [dupTask] = await db
       .select({ id: operationTasks.id })
       .from(operationTasks)
       .where(
         and(
+          eq(operationTasks.organizationId, booking.organizationId),
           eq(operationTasks.villaId, booking.villaId),
-          eq(operationTasks.taskTypeId, taskTypeId),
-          eq(operationTasks.scheduledFor, day),
+          ne(operationTasks.status, "cancelled"),
+          cleaning ? eq(operationTasks.category, "housekeeping") : eq(operationTasks.taskTypeId, taskTypeId!),
+          cleaning && ruleAnchor(rule) === "check-out" ? or(sameDay, and(eq(operationTasks.bookingId, booking.id), gte(operationTasks.scheduledFor, booking.checkOut))) : sameDay,
         ),
       )
       .limit(1);
@@ -377,6 +448,8 @@ async function materialiseRule(
       };
     }
   }
+
+  const assignee = rule.assignedTo ? await activeStaff(booking.organizationId, rule.assignedTo) : null;
 
   const title = applyTitleTemplate(rule.titleTemplate, {
     villa: villaCode,
@@ -403,8 +476,9 @@ async function materialiseRule(
       bookingId: booking.id,
       scheduledFor: day,
       dueAt,
-      status: rule.assignedTo ? "scheduled" : "open",
-      assignedTo: rule.assignedTo ?? null,
+      status: assignee ? "scheduled" : "open",
+      // Somebody who has left gets nothing; the task stays open.
+      assignedTo: assignee,
     })
     .returning({ id: operationTasks.id });
 

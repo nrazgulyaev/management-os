@@ -340,6 +340,9 @@ async function followBookings(db: DB, organizationId: string, day: string): Prom
      WHERE b.id = o.booking_id AND b.organization_id = ${organizationId} AND b.status IN ('confirmed', 'checked_in')
        AND o.organization_id = ${organizationId} AND o.source = 'booking' AND o.category = 'housekeeping' AND o.villa_id = b.villa_id
        AND o.status IN ('open', 'scheduled') AND b.check_out >= ${day}::date
+       -- A cleaning that a rule counts from the arrival has nothing to do with the check-out.
+       AND NOT EXISTS (SELECT 1 FROM booking_automation_runs r JOIN booking_automation_rules u ON u.id = r.rule_id
+                        WHERE r.task_id = o.id AND r.run_status = 'created' AND u.trigger_event = 'checkin_due')
        AND (o.scheduled_for < b.check_out
             OR (o.scheduled_for > b.check_out AND EXISTS (
                   SELECT 1 FROM bookings n WHERE n.villa_id = b.villa_id AND n.organization_id = ${organizationId} AND n.id <> b.id

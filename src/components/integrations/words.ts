@@ -12,6 +12,17 @@ export function ruleTime(rule: { triggerEvent: string; taskCategory: string; due
   return rule.dueOffsetMinutes === 0 ? `At the ${rule.anchor}` : `${HOURS(rule.dueOffsetMinutes)} ${rule.dueOffsetMinutes < 0 ? "before" : "after"} the ${rule.anchor}`;
 }
 
+/** "at 11:00 the same day", "at 14:00, 2 days earlier": the hour that many minutes from a clock time. */
+export function clockAfter(clock: string, minutes: number): string {
+  const [h, m] = clock.split(":").map(Number);
+  const total = h! * 60 + m! + minutes;
+  const days = Math.floor(total / 1440);
+  const left = total - days * 1440;
+  const n = Math.abs(days);
+  const day = n === 0 ? " the same day" : n === 1 ? (days < 0 ? " the day before" : " the next day") : `, ${n} days ${days < 0 ? "earlier" : "later"}`;
+  return `at ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}${day}`;
+}
+
 export const RUN: Record<string, { label: string; tone: Tone }> = {
   created: { label: "Task made", tone: "ok" },
   skipped: { label: "Not needed", tone: "quiet" },
