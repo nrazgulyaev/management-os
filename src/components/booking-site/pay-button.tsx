@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { leaveFor } from "./framed";
 import { payStayAction } from "@/features/booking-site/guest-actions";
 import { siteText } from "@/features/booking-site/i18n";
 import type { SiteLang } from "@/features/booking-site/pure";
@@ -17,7 +18,7 @@ export function PayButton({ token, lang, label }: { token: string; lang: SiteLan
     setError(null);
     const res = await payStayAction({ token, lang }).catch(() => null);
     if (res?.ok) {
-      window.location.assign(res.checkoutUrl);
+      leaveFor(res.checkoutUrl);
       return;
     }
     setError(res ? (t.errors[res.error] ?? res.error) : siteText(lang).details.errors.network);

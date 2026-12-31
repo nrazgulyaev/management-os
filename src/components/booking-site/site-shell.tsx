@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BrandFooter, OrgBrandingScope } from "@/components/branding/org-branding";
 import { siteText } from "@/features/booking-site/i18n";
 import { SITE_LANGS, type SiteLang } from "@/features/booking-site/pure";
+import { FramedPageLink, MarkFramed } from "./framed";
 import type { OrgBrand } from "@/lib/branding/branding-pure";
 
 export interface SiteContact {
@@ -48,15 +49,17 @@ export function SiteShell({
   return (
     <OrgBrandingScope brand={brand}>
       <div data-product="management" lang={lang} className="min-h-screen bg-canvas text-ink flex flex-col">
+        <MarkFramed />
         <header className="border-b border-line-soft">
           <div className={`${width} mx-auto w-full flex items-center justify-between gap-3 px-4 h-16`}>
             {homeHref ? (
-              <Link href={homeHref} className="min-w-0">
+              <Link href={homeHref} className="not-framed min-w-0">
                 {mark}
               </Link>
             ) : (
-              <span className="min-w-0">{mark}</span>
+              <span className="not-framed min-w-0">{mark}</span>
             )}
+            <FramedPageLink label={t.widget.openPage} />
             <nav className="flex gap-1 shrink-0" aria-label="Language">
               {SITE_LANGS.map((l) => (
                 <Link

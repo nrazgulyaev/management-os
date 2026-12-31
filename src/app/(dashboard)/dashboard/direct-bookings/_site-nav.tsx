@@ -5,6 +5,7 @@ import { CRUMB, HOME } from "./_rows";
 
 const TABS = [
   ["site", "Booking site"],
+  ["widget", "Widget for your website"],
   ["coupons", "Coupons"],
   ["offers", "Personal offers"],
 ] as const;

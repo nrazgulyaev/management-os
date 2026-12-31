@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { couponDiscount, formatMoney, offerEndsAt, parseAmount, priceParts, slugProblem, stayProblem, SITE_LANGS, type CouponRules } from "@/features/booking-site/pure";
+import { couponDiscount, formatMoney, offerEndsAt, parseAmount, priceParts, slugProblem, stayProblem, SITE_LANGS, widgetCode, widgetConfig, type CouponRules } from "@/features/booking-site/pure";
 import { siteText } from "@/features/booking-site/i18n";
 
 const rules: CouponRules = { active: true, kind: "percent", percent: 10, amountMinor: null, currency: null, validFrom: null, validUntil: null, stayFrom: null, stayTo: null, minNights: 1, villaIds: [], maxUses: null };
@@ -50,4 +50,23 @@ test("the three dictionaries have the same entries", () => {
     v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort().map(([k, x]) => [k, shape(x)])) : typeof v;
   const en = shape(siteText("en"));
   for (const lang of SITE_LANGS) assert.deepEqual(shape(siteText(lang)), en, lang);
+});
+
+test("widget code: only checked values reach the tag", () => {
+  const villaId = "00000000-0000-4000-8000-000000001001";
+  assert.equal(
+    widgetCode("https://os.arconique.com", "sea-stays", { view: "bar", villaId: null, lang: null, color: null }),
+    '<div data-arconique-booking="sea-stays"></div>\n<script async src="https://os.arconique.com/book/widget.js"></script>',
+  );
+  assert.match(widgetCode("https://x", "sea-stays", { view: "button", villaId, lang: "ru", color: "#112233" }), /data-view="button" data-villa="0{8}-0{4}-4000-8000-0{8}1001" data-lang="ru" data-color="#112233"/);
+  const bad = widgetCode("https://x", '"><script>', { view: "bar", villaId: '"><b>', lang: null, color: "red;}" });
+  assert.equal(bad.split("\n")[0], '<div data-arconique-booking=""></div>');
+});
+
+test("widget settings: no private data, and the same limits as the site", () => {
+  const site = { slug: "sea", title: "Sea", defaultLanguage: "xx", contactEmail: "a@b.c", villaIds: ["v"] };
+  const c = widgetConfig(site, null, "2027-01-01");
+  assert.deepEqual(Object.keys(c).sort(), ["color", "language", "lastDay", "maxNights", "slug", "title", "today"]);
+  assert.equal(c.language, "en");
+  assert.equal(stayProblem(c.lastDay, new Date(Date.parse(c.lastDay) + 86_400_000).toISOString().slice(0, 10), c.today), null);
 });

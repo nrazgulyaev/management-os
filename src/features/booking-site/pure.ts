@@ -153,3 +153,38 @@ export function heldTerms(snapshot: unknown): StayTerms | null {
 
 /** Photos in our own storage, which our image service can resize. */
 export const OUR_PHOTO = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//;
+
+// ── the widget on a company's own website (public/book/widget.js) ────────────
+
+/** The booking pages' own accent, for companies that set no colour. */
+export const DEFAULT_WIDGET_COLOR = "#b04a30";
+
+export const widgetConfig = (site: { slug: string; title: string; defaultLanguage: string }, accent: string | null, today: string) => ({
+  slug: site.slug,
+  title: site.title,
+  language: asLang(site.defaultLanguage) ?? "en",
+  color: accent ?? DEFAULT_WIDGET_COLOR,
+  today,
+  lastDay: new Date(Date.parse(today) + MAX_AHEAD_DAYS * DAY).toISOString().slice(0, 10),
+  maxNights: MAX_NIGHTS,
+});
+
+export interface WidgetOptions {
+  view: "bar" | "button";
+  villaId: string | null;
+  /** Null = the language of the page the widget stands on. */
+  lang: SiteLang | null;
+  color: string | null;
+}
+
+/** The lines a company pastes into its website. Every value is checked, so nothing can close the tag. */
+export function widgetCode(origin: string, slug: string, o: WidgetOptions): string {
+  const attrs = [
+    `data-arconique-booking="${SLUG_RE.test(slug) ? slug : ""}"`,
+    o.view === "button" && 'data-view="button"',
+    o.villaId && /^[0-9a-f-]{36}$/i.test(o.villaId) && `data-villa="${o.villaId}"`,
+    o.lang && `data-lang="${o.lang}"`,
+    o.color && /^#[0-9a-f]{6}$/i.test(o.color) && `data-color="${o.color}"`,
+  ].filter(Boolean);
+  return `<div ${attrs.join(" ")}></div>\n<script async src="${origin}/book/widget.js"></script>`;
+}

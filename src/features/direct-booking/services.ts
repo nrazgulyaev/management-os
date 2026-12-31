@@ -587,6 +587,14 @@ export async function finishExpiryRun(args: {
     .where(eq(directBookingExpiryRuns.id, args.id));
 }
 
+/** Keeps the nights longer. A hold that has ended is not revived. */
+export async function extendHold(id: string, until: Date): Promise<void> {
+  await getDb()
+    ?.update(directBookingHolds)
+    .set({ expiresAt: until, updatedAt: new Date() })
+    .where(and(eq(directBookingHolds.id, id), eq(directBookingHolds.status, "active"), lt(directBookingHolds.expiresAt, until)));
+}
+
 export async function findHoldsToExpire(
   now: Date,
   limit = 100,

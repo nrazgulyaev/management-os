@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, Heading, HoldShell } from "@/components/booking-site/hold-shell";
+import { ShareButton } from "@/components/booking-site/share-button";
 import { holdPage } from "@/features/booking-site/hold-page";
 import { getStayPayment } from "@/features/direct-booking/stay-payments";
 
@@ -34,6 +35,7 @@ export default async function HoldSubmittedPage({
         {ctx.hold && (
           <>
             <p className="text-sm text-ink-secondary">{t.pay.keepLink}</p>
+            <ShareButton path={`/book/hold/${token}/status?lang=${lang}`} title={ctx.name} label={t.pay.saveLink} lang={lang} />
             <Link href={`/book/hold/${token}/status?lang=${lang}`} className="btn btn-accent btn-lg justify-center">
               {t.pay.status}
             </Link>

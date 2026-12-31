@@ -25,6 +25,7 @@ import {
 import {
   appendRequestEvent,
   checkAndRecordRateLimit,
+  extendHold,
   getHoldByTokenHash,
   insertHold,
   insertRequest,
@@ -71,6 +72,8 @@ export interface CreateHoldOutcome {
 }
 
 const HOLD_TTL_MINUTES = 15;
+/** A request waits for a person, not for a payment page: the team gets a day to answer. */
+const REQUEST_HOLD_HOURS = 24;
 
 /** What a company's booking site decides about a hold. Never built from a request body. */
 export interface SiteHoldRules {
@@ -554,6 +557,7 @@ export async function handleSubmitHold(args: {
 
   // Prompt 106 — create the deposit + provider session.
   const online = resolvedOrgId ? await onlineCharge(resolvedOrgId, hold.totalMinor, hold.currency) : null;
+  if (!online) await extendHold(hold.id, new Date(Date.now() + REQUEST_HOLD_HOURS * 3_600_000));
   const depositOutcome = await ensureDepositForRequest({
     ...(online ? { policy: { kind: "fixed" as const, fixedMinor: online.dueNowMinor } } : {}),
     holdId: hold.id,
