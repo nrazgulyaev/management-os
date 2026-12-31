@@ -4,6 +4,8 @@
  * day is full for both by the same rules. Pure. Times are minutes of the Bali day.
  */
 
+import { nightsBetween } from "@/lib/stay-dates";
+
 export interface WorkNorms {
   /** HH:MM */
   opens: string;
@@ -17,6 +19,8 @@ export interface WorkNorms {
   stayMinutes: number[];
   /** Null: villas are cleaned during a stay only when somebody asks. */
   stayEveryDays: number | null;
+  /** The same for an owner who stays in the own villa. */
+  ownerStayEveryDays: number | null;
   /** The most one person does in a day. */
   cleaningsPerDay: number;
   poolPerDay: number;
@@ -34,6 +38,7 @@ export const DEFAULT_NORMS: WorkNorms = {
   checkoutMinutes: [90, 120, 180, 240],
   stayMinutes: [45, 60, 90, 120],
   stayEveryDays: null,
+  ownerStayEveryDays: null,
   cleaningsPerDay: 4,
   poolPerDay: 4,
   gardenPerDay: 3,
@@ -51,6 +56,10 @@ export const workMinutes = (n: Pick<WorkNorms, "opens" | "closes" | "breakMinute
 
 /** The norm for a villa of this size; a villa with no bedrooms written down counts as two. */
 export const bySize = (minutes: number[], bedrooms: number) => minutes[Math.min(Math.max(bedrooms || 2, 1), 4) - 1]!;
+
+/** Counted from the arrival, up to the last full day; the day of leaving has the check-out cleaning. */
+export const stayCleaningDue = (every: number | null, checkIn: string, checkOut: string, day: string): boolean =>
+  every !== null && day > checkIn && day < checkOut && nightsBetween(checkIn, day) % every === 0;
 
 export interface DayOff {
   weekdays: number[];

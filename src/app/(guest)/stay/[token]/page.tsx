@@ -7,6 +7,8 @@ import { getArrivalInfo } from "@/features/guest-stays/arrival-info";
 import { getTurnoverPolicy } from "@/features/operations/turnover-policy";
 import { getCheckinByBooking } from "@/features/checkins/queries";
 import { getKeyState } from "@/features/checkins/door-key";
+import { StayCleaning } from "@/components/stay/stay-cleaning";
+import { loadStayCleanings } from "@/features/operations/stay-cleaning";
 import { baliDate } from "@/lib/stay-dates";
 import { resolveGatedStay } from "@/features/guest-stays/gated-resolver";
 import { RateLimitedView } from "@/components/stay/rate-limited";
@@ -43,12 +45,16 @@ export default async function StayHomePage({
 
   const villaLabel = summary.base.villaName ?? summary.base.villaCode ?? "Your villa";
   const basePath = `/stay/${token}`;
-  const [photoUrl, clock, arrival, checkin, key] = await Promise.all([
+  const live = summary.base.status === "confirmed" || summary.base.status === "checked_in";
+  const [photoUrl, clock, arrival, checkin, key, cleanings] = await Promise.all([
     getStayCoverPhoto(summary.base.villaId),
     getTurnoverPolicy(summary.base.organizationId),
     getArrivalInfo(summary.base.organizationId, summary.base.villaId),
     getCheckinByBooking(summary.base.bookingId),
     getKeyState(summary.base.organizationId, summary.base.bookingId),
+    live
+      ? loadStayCleanings({ ref: { bookingId: summary.base.bookingId }, organizationId: summary.base.organizationId, villaId: summary.base.villaId, checkIn: summary.base.checkIn, checkOut: summary.base.checkOut })
+      : [],
   ]);
 
   // Pull up to 3 active suggestions for this stay token. CTA hrefs
@@ -96,6 +102,7 @@ export default async function StayHomePage({
         phone={summary.emergencyContacts[0]?.phone}
         checkInState={key.open ? "key" : checkin?.status === "code_issued" ? "approved" : checkin?.submittedAt ? "sent" : "todo"}
       >
+        <StayCleaning days={cleanings} today={baliDate()} who={{ token }} />
         <RecommendedNowList suggestions={recommended} token={token} />
       </StayHome>
     </StayShell>

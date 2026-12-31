@@ -48,6 +48,18 @@ export function NormsForm({ initial, staff }: { initial: Norms; staff: StaffRow[
       </span>
     </label>
   );
+  const rhythm = (key: "stayEveryDays" | "ownerStayEveryDays", label: string) => (
+    <label className="norm-stay">
+      <span>{label}</span>
+      <select value={n[key] ?? 0} onChange={(e) => set({ [key]: Number(e.target.value) || null })}>
+        {STAY.map(([d, name]) => (
+          <option key={d} value={d}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   const lengths = (key: "checkoutMinutes" | "stayMinutes", label: string) => (
     <tr>
       <th scope="row">{label}</th>
@@ -132,16 +144,11 @@ export function NormsForm({ initial, staff }: { initial: Norms; staff: StaffRow[
             </tbody>
           </table>
         </div>
-        <label className="norm-stay">
-          <span>Clean while guests stay</span>
-          <select value={n.stayEveryDays ?? 0} onChange={(e) => set({ stayEveryDays: Number(e.target.value) || null })}>
-            {STAY.map(([d, label]) => (
-              <option key={d} value={d}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="norm-stays">
+          {rhythm("stayEveryDays", "Clean while guests stay")}
+          {rhythm("ownerStayEveryDays", "Clean while the owner stays")}
+        </div>
+        <p>Guests and owners see the next cleaning in their cabinet. They choose the hour there or say that they do not need it.</p>
         <p>Once a villa has three finished cleanings, its own usual time is used instead of the norm.</p>
       </section>
 

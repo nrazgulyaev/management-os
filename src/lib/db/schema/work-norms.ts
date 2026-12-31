@@ -15,6 +15,8 @@ export const orgWorkNorms = pgTable("org_work_norms", {
   checkoutMinutes: smallint("checkout_minutes").array().notNull().default(sql`'{90,120,180,240}'`),
   stayMinutes: smallint("stay_minutes").array().notNull().default(sql`'{45,60,90,120}'`),
   stayEveryDays: smallint("stay_every_days"),
+  /** Migration 0326. */
+  ownerStayEveryDays: smallint("owner_stay_every_days"),
   cleaningsPerDay: smallint("cleanings_per_day").notNull().default(4),
   poolPerDay: smallint("pool_per_day").notNull().default(4),
   gardenPerDay: smallint("garden_per_day").notNull().default(3),

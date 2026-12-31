@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { getApplicableOwnerStayPolicy, getOwnerStayRequestById } from "@/features/owner-stays/services";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { OwnerCancelStayButton } from "@/components/owner-stays/owner-cancel-button";
+import { StayCleaning } from "@/components/stay/stay-cleaning";
+import { loadStayCleanings } from "@/features/operations/stay-cleaning";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
@@ -61,6 +63,10 @@ export default async function OwnerStayDetail({
   if (!request || request.ownerId !== owner.ownerId) notFound();
   const policy = await getApplicableOwnerStayPolicy(request.villaId, request.projectId);
   const later = !policy || policy.operationalCostModel === "actual_costs";
+  const cleanings =
+    request.status === "approved" && request.organizationId
+      ? await loadStayCleanings({ ref: { ownerStayId: request.id }, organizationId: request.organizationId, villaId: request.villaId, checkIn: request.requestedStart, checkOut: request.requestedEnd })
+      : [];
   const charged = request.estimatedTotalOwnerChargeMinor > 0;
 
   return (
@@ -86,6 +92,8 @@ export default async function OwnerStayDetail({
           )}
         </div>
       </div>
+
+      <StayCleaning days={cleanings} today={baliDate()} who={{ stayId: request.id }} />
 
       {/* Status panel */}
       <section className="flex flex-col gap-4">
