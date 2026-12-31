@@ -59,7 +59,7 @@ export default function DevelopmentOsPage() {
               Plan the budget, run the site, sell the units and report to investors, without Excel,
               email attachments and WhatsApp threads.
             </p>
-            <CtaPair />
+            <CtaPair product="dev" signIn />
           </div>
           <Stage photo="aerial" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[470px] osx-float">
@@ -302,7 +302,7 @@ export default function DevelopmentOsPage() {
         </div>
       </section>
 
-      <FinalCta muted="See your project in it." strong="Book a 30-minute demo." />
+      <FinalCta product="dev" muted="See your project in it." strong="Book a 30-minute demo." />
     </>
   );
 }

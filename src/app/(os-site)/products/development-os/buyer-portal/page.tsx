@@ -40,7 +40,7 @@ export default function BuyerPortalPage() {
               Give every buyer their payment schedule, progress reports from the site and their
               contract documents in one login. Fewer calls, fewer screenshots, fewer disputes.
             </p>
-            <CtaPair />
+            <CtaPair product="dev" signIn />
           </div>
           <Stage photo="aerial" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[400px] osx-float">
@@ -141,7 +141,7 @@ export default function BuyerPortalPage() {
         </div>
       </section>
 
-      <FinalCta muted="Keep buyers informed." strong="Book a 30-minute demo." />
+      <FinalCta product="dev" muted="Keep buyers informed." strong="Book a 30-minute demo." />
     </>
   );
 }

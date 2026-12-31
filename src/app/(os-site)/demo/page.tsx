@@ -3,6 +3,7 @@ import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { DemoForm } from "@/components/os-site/pages/demo-form";
 import { Eyebrow, TwoTone } from "@/components/os-site/primitives";
+import { demoDays } from "@/lib/os-site/demo-times";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
 export const metadata: Metadata = osPageMetadata("/demo", {
@@ -21,7 +22,7 @@ const AGENDA = [
 export default async function DemoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sent?: string }>;
+  searchParams: Promise<{ sent?: string; product?: string }>;
 }) {
   const sp = await searchParams;
   return (
@@ -32,7 +33,7 @@ export default async function DemoPage({
             <Eyebrow>Book a demo</Eyebrow>
             <TwoTone as="h1" muted="See it on a real workflow." strong="30 minutes, no slides." />
             <p className="osx-lead m-0">
-              Tell us a little about your portfolio. We will walk you through the product and answer your questions.
+              Choose a day and time and tell us a little about your portfolio. We confirm by email and show you the product on a video call.
             </p>
           </div>
         </div>
@@ -40,7 +41,7 @@ export default async function DemoPage({
 
       <section className="osx-section" style={{ paddingTop: 48 }}>
         <div className="osx-wrap grid grid-cols-1 gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
-          <DemoForm kind="demo" sent={sp.sent === "1"} />
+          <DemoForm kind="demo" sent={sp.sent === "1"} product={sp.product} days={demoDays(new Date())} />
 
           <aside className="flex flex-col gap-6">
             <div className="osx-tint-sky rounded-[var(--os-radius)] p-7">

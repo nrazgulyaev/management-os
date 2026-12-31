@@ -44,7 +44,7 @@ export default function InvestorPortalPage() {
               Give investors the transparency they ask for. Their capital, every payment against the
               budget, site progress and documents, available any time without emailing you.
             </p>
-            <CtaPair />
+            <CtaPair product="dev" signIn />
           </div>
           <Stage photo="hillside" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[420px] osx-float">
@@ -185,7 +185,7 @@ export default function InvestorPortalPage() {
         </div>
       </section>
 
-      <FinalCta muted="Show investors the numbers." strong="Book a 30-minute demo." />
+      <FinalCta product="dev" muted="Show investors the numbers." strong="Book a 30-minute demo." />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { demoRequestSchema } from "@/lib/os-site/demo-request-schema";
+import { preferredTimeText } from "@/lib/os-site/demo-times";
 import { insertDemoRequest } from "@/lib/os-site/demo-requests";
 
 export const runtime = "nodejs";
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
   for (const k of Object.keys(raw)) if (raw[k] === "") delete raw[k];
   // Honeypot filled → pretend success, store nothing (don't tip off bots).
   if (raw.website) return NextResponse.json({ ok: true });
+
+  // The demo form asks for a day and hours; the request keeps them as one line.
+  raw.preferredTime ??= preferredTimeText(raw.demoDay, raw.demoSlot);
 
   const parsed = demoRequestSchema.safeParse(raw);
   if (!parsed.success) {
