@@ -54,7 +54,7 @@ export function teamWarnings(cleaning: CleaningDay[], board: Pick<CareBoard, "vi
       title: `${dayName(d.date)}: ${d.late.length > 0 ? `${many(d.late.length, "villa")} will not be ready for the guest` : "more cleaning than the team does in a day"}`,
       lines: [
         ...d.late.map((l) => `${l.villa} is ready at ${hhmm(l.ready)}, the guest comes at ${hhmm(l.guest)}.`),
-        ...d.over.map((o) => (o.why === "off" ? `${o.name} has a day off and ${many(o.villas, "villa")} to clean.` : `${o.name} has ${many(o.villas, "villa")}, more than a day holds.`)),
+        ...d.over.map((o) => (o.why === "off" ? `${o.name} has a day off and ${many(o.villas, "villa")} to clean.` : `${o.name} has ${many(o.villas, "villa")}, more than fits in the day.`)),
         ...(d.waiting.length > 0 ? [`Nobody has room for ${d.waiting.map((w) => w.villa).join(", ")}. No guest arrives there, so it can wait.`] : []),
       ],
       fix: tasks.length > 0 ? { kind: "move", tasks } : null,

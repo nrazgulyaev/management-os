@@ -98,7 +98,7 @@ export async function warnAboutTeam(organizationId: string, now = new Date()): P
   const list = (await loadTeamWeek(organizationId, now)).warnings.filter((w) => w.date === null || w.date > today);
   let told = 0;
   for (const w of list) {
-    const [seen] = Array.from(await db.execute(sql`select 1 from notification_queue where organization_id = ${organizationId}::uuid and dedupe_key like ${`team-load:${w.key}:%`} limit 1`));
+    const [seen] = Array.from(await db.execute(sql`select 1 from notification_queue where organization_id = ${organizationId}::uuid and dedupe_key like ${`team-load:${organizationId}:${w.key}:%`} limit 1`));
     if (seen) continue;
     for (const role of ["operations_manager", "property_manager"]) {
       await queueNotification({
@@ -110,7 +110,7 @@ export async function warnAboutTeam(organizationId: string, now = new Date()): P
         priority: w.urgent ? "high" : "normal",
         recipientType: "role",
         payload: { recipientRole: role, href: "/dashboard/operations/care" },
-        dedupeKey: `team-load:${w.key}:${role}`,
+        dedupeKey: `team-load:${organizationId}:${w.key}:${role}`,
       });
     }
     told++;
