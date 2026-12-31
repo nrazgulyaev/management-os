@@ -2,6 +2,9 @@ import Link from "next/link";
 import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { getOrgPayrollSettings, getPayrollSummary, listPayrollRuns, listStaff } from "@/features/payroll/services";
 import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
+import { costByPayer, paidBy } from "@/features/payroll/payer-pure";
+import { chargesByPerson } from "@/features/service-charge/people";
+import { requireDb } from "@/lib/db/client";
 import { sheetTotal, thrSheet, type ThrSheet } from "@/features/payroll/sheet";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -13,8 +16,6 @@ import { StaffRowActions } from "./staff-row-actions";
 
 export const metadata = { title: "Payroll" };
 export const dynamic = "force-dynamic";
-
-const PAID_BY: Record<string, string> = { owner: "Owners pay", management: "The company pays", shared_pool: "Shared between villas" };
 
 function howPaid(s: { compMode: string; assignmentCount: number }): string {
   if (s.compMode === "per_service") return "No monthly pay";
@@ -39,6 +40,7 @@ const initials = (name: string) =>
 export default async function PayrollPage() {
   const [staff, runs, summary, settings] = await Promise.all([listStaff(), listPayrollRuns(), getPayrollSummary(), getOrgPayrollSettings()]);
   const organizationId = await requireOrgId();
+  const charges = await chargesByPerson(requireDb(), organizationId);
   const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const statutory = settings?.statutoryEnabled ?? false;
   const today = baliDate();
@@ -50,10 +52,9 @@ export default async function PayrollPage() {
   const currency = summary.currency ?? "IDR";
   const active = staff.filter((s) => s.active);
   // Sums in different currencies are never added up: the strip shows the main one.
-  const cost = (bearer?: string) =>
-    active.filter((s) => s.currency === currency && (!bearer || s.costBearer === bearer)).reduce((sum, s) => sum + s.monthlyCostMinor, 0n);
-  const total = cost();
-  const owners = cost("owner");
+  const mine = active.filter((s) => s.currency === currency);
+  const total = mine.reduce((sum, s) => sum + s.monthlyCostMinor, 0n);
+  const by = costByPayer(mine, charges);
   const others = [...new Set(active.filter((s) => s.currency !== currency && s.monthlyCostMinor > 0n).map((s) => s.currency))];
   const paid = runs.some((r) => r.kind === "salary" && String(r.periodMonth).slice(0, 7) === month);
   const people = [...staff].sort((a, b) => Number(b.active) - Number(a.active));
@@ -63,7 +64,7 @@ export default async function PayrollPage() {
       <WorkHead
         crumb={{ href: "/dashboard/finance", label: "Finance" }}
         title="Payroll"
-        lead="Who is paid, how much, and who bears the cost."
+        lead="Who is paid, how much, and who pays for them."
         actions={
           staff.length > 0 && edits && (
             <>
@@ -90,13 +91,13 @@ export default async function PayrollPage() {
             lead={{
               label: "Every month, before BPJS",
               value: shortMoney(total, currency),
-              share: total > 0n ? Number((owners * 1000n) / total) / 1000 : 0,
-              sub: `${shortMoney(owners, currency)} of it owners pay${others.length > 0 ? `, plus pay in ${others.join(", ")}` : ""}`,
+              share: total > 0n ? Number(((by.serviceCharge + by.owners) * 1000n) / total) / 1000 : 0,
+              sub: `${shortMoney(by.serviceCharge + by.owners, currency)} of it owners pay${others.length > 0 ? `, plus pay in ${others.join(", ")}` : ""}`,
             }}
             rest={[
               { label: "People", value: active.length, sub: staff.length > active.length ? `${staff.length - active.length} no longer work` : "all working" },
-              { label: "The company pays", value: shortMoney(cost("management"), currency), sub: "not in owner statements" },
-              { label: "Shared", value: shortMoney(cost("shared_pool"), currency), sub: "split between villas" },
+              { label: "Service Charge pays", value: shortMoney(by.serviceCharge, currency), sub: by.owners > 0n ? `${shortMoney(by.owners, currency)} more in owner statements` : "in the bills of the complexes" },
+              { label: "Our company pays", value: shortMoney(by.company, currency), sub: "owners do not see it" },
             ]}
           />
           <div className="stock-cols">
@@ -112,7 +113,7 @@ export default async function PayrollPage() {
                       <small>{s.roleLabel}</small>
                     </div>
                     <div className="when">
-                      <b>{PAID_BY[s.costBearer] ?? s.costBearer}</b>
+                      <b>{paidBy(s.costBearer, charges.get(s.id) ?? [])}</b>
                       <small>
                         {[howPaid(s), bpjsOf(s, statutory), s.thrHoliday && `THR for ${THR_HOLIDAY_NAMES[s.thrHoliday as ThrHoliday]}`, s.endedOn && `until ${stayDay(String(s.endedOn))}`].filter(Boolean).join(", ")}
                       </small>

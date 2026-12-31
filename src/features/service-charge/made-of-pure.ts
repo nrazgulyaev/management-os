@@ -1,10 +1,11 @@
 import { expenseTypeName } from "@/features/expenses/expense-types";
 import { monthName } from "@/features/finance/month-pure";
 import { formatMoneyMinor } from "@/lib/money";
-import type { BillItem, BillLine } from "./bill-pure";
+import { countJobs } from "@/features/finance/salary-line-pure";
+import { SALARIES, type BillItem, type BillLine } from "./bill-pure";
 import { UTILITY, UTILITY_KEYS, type Utility } from "./kinds";
 
-/** What the service charge of a complex pays for, in words. The team and the owner read the same. No I/O. */
+/** What the service charge of a complex pays for, in words. The team sees every salary, the owner the jobs and one total. No I/O. */
 
 export interface MadeOfLine {
   name: string;
@@ -13,7 +14,7 @@ export interface MadeOfLine {
   amountMinor: bigint | null;
 }
 export interface MadeOf {
-  groups: { title: string; lines: MadeOfLine[] }[];
+  groups: { title: string; lines: MadeOfLine[]; totalMinor?: bigint | null; note?: string }[];
   /** In the same monthly bill, but by what the villa itself used or ordered. */
   own: MadeOfLine[];
   /** Nobody has decided about these; owners do not see them. */
@@ -31,6 +32,8 @@ export interface MadeOfInput {
   billed?: Pick<BillLine, "section" | "name" | "amountMinor">[];
   /** How an amount of this month came out, by the name of the line, in place of the general words. */
   worked?: Map<string, string>;
+  /** Jobs without the pay of each one. */
+  forOwner?: boolean;
 }
 
 /** The line of a bill for the linen of the included cleanings. */
@@ -71,13 +74,21 @@ export function madeOf(input: MadeOfInput): MadeOf {
       return { name, how: input.worked?.get(name) ?? howOf(same[0]!, same.length), amountMinor: amount(name) };
     });
 
+  const team = inside.filter((i) => i.source === "staff");
+  const people = input.forOwner
+    ? {
+        title: "People", totalMinor: amount(SALARIES), note: "All salaries together, with the company's contributions",
+        lines: countJobs(team.map((i) => i.name)).map(({ job, people }) => ({ name: job, how: people > 1 ? `${people} people` : "", amountMinor: null })),
+      }
+    : { title: "People", lines: linesOf(team) };
+
   const cleaning: MadeOfLine[] = [];
   if (input.cleaningsPerWeek > 0) {
     cleaning.push({ name: `${input.cleaningsPerWeek} full ${input.cleaningsPerWeek === 1 ? "cleaning" : "cleanings"} a week`, how: "In every villa, with a change of linen. The work is in the salaries of the cleaners", amountMinor: null });
     cleaning.push({ name: BASE_LAUNDRY, how: `By the weight of the villa's own linen${input.laundryKgMinor ? `, ${money(input.laundryKgMinor)} a kilogram` : ""}`, amountMinor: amount(BASE_LAUNDRY) });
   }
   const groups = [
-    { title: "People", lines: linesOf(inside.filter((i) => i.source === "staff")) },
+    people,
     { title: "Cleaning and linen", lines: cleaning },
     { title: "Electricity and water we share", lines: linesOf(inside.filter((i) => i.source === "meter")) },
     { title: "Repairs, materials and care", lines: linesOf(inside.filter((i) => i.source !== "staff" && i.source !== "meter")) },

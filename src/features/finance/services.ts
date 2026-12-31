@@ -1,4 +1,5 @@
 import "server-only";
+import { salariesAsOneLine } from "./salary-line-pure";
 
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -663,7 +664,7 @@ export async function listStatementLines(
     .innerJoin(ownerStatements, eq(ownerStatements.id, statementLines.statementId))
     .where(and(...filters))
     .orderBy(asc(statementLines.sortOrder));
-  return rows.map(({ l: r }) => ({
+  const all = rows.map(({ l: r }) => ({
     id: r.id,
     statementId: r.statementId,
     lineType: r.lineType as StatementLineRow["lineType"],
@@ -676,6 +677,8 @@ export async function listStatementLines(
     sourceTable: r.sourceTable,
     sourceId: r.sourceId,
   }));
+  // Statements made before salaries became one line still carry each person's pay.
+  return opts?.ownerVisibleOnly ? salariesAsOneLine(all, "amountMinor") : all;
 }
 
 export async function listPayoutBatches(): Promise<WithSource<PayoutBatchRow>[]> {

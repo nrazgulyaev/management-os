@@ -191,7 +191,7 @@ export default async function ServiceChargePage({ searchParams }: { searchParams
 
       <MadeOfSheet
         title={`What ${complex.name} pays for`}
-        lead={`Everything in the service charge, with the amounts of ${monthName(month)} for the whole complex. Owners see the same list with their own part.`}
+        lead={`Everything in the service charge, with the amounts of ${monthName(month)} for the whole complex. Owners see their own part, and for people only the jobs and one total.`}
         madeOf={made}
         currency={currency}
         side={

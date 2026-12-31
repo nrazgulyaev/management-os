@@ -61,6 +61,7 @@
 .sc-made section { display: grid; grid-template-columns: minmax(180px, 0.55fr) minmax(0, 1.45fr); gap: 4px 40px; padding: 18px 0; border-top: 1px solid var(--t-line); }
 .sc-made h3 { margin: 0; padding: 8px 0; font-family: var(--t-display); font-size: 22px; font-weight: 400; line-height: 1.25; }
 .sc-made h3 span { display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 14.5px; color: var(--t-ink-2); font-variant-numeric: tabular-nums; }
+.sc-made h3 small { margin-top: 2px; font-family: var(--font-sans); }
 .sc-made ul { margin: 0; padding: 0; list-style: none; }
 .sc-made li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 28px; padding: 9px 0; font-size: 16.5px; line-height: 1.4; }
 .sc-made li span { min-width: 0; }
@@ -174,3 +175,12 @@
   .sc-sheet .shot { min-height: 160px; print-color-adjust: exact; }
   .sc-sheet li { break-inside: avoid; }
 }
+
+/* Which complexes pay for a person, in the payroll form */
+.charge-pick { min-width: 0; margin: 0; padding: 0; border: 0; }
+.charge-pick legend { margin-bottom: 4px; font-size: 14px; font-weight: 500; color: var(--t-ink-2); }
+.charge-pick ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.charge-pick li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 60px; padding: 6px 0; border-bottom: 1px solid var(--t-line); }
+.charge-pick label { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--t-ink); cursor: pointer; }
+.charge-pick .part { gap: 10px; font-size: 15px; color: var(--t-ink-2); }
+.charge-pick .part input { width: 84px; text-align: right; }

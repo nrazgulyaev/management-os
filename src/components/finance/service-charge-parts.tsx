@@ -83,7 +83,7 @@ export function BillLines({ bill, currency }: { bill: Pick<Bill, "lines">; curre
   );
 }
 
-/** What the service charge consists of, group by group. The same sheet for the team and for the owner. */
+/** What the service charge consists of, group by group. For the team with every salary, for the owner with one total of them. */
 export function MadeOfSheet({ title, lead, side, madeOf, currency, foot }: { title: string; lead: string; side?: React.ReactNode; madeOf: MadeOf; currency: string; foot?: React.ReactNode }) {
   const known = (lines: MadeOfLine[]) => lines.filter((l) => l.amountMinor !== null);
   const list = (lines: MadeOfLine[]) => (
@@ -99,11 +99,12 @@ export function MadeOfSheet({ title, lead, side, madeOf, currency, foot }: { tit
       ))}
     </ul>
   );
-  const row = (name: string, lines: MadeOfLine[]) => (
+  const row = (name: string, lines: MadeOfLine[], totalMinor: bigint | null = known(lines).length > 1 ? known(lines).reduce((s, l) => s + l.amountMinor!, 0n) : null, note?: string) => (
     <section key={name}>
       <h3>
         {name}
-        {known(lines).length > 1 && <span>{formatMoneyMinor(known(lines).reduce((s, l) => s + l.amountMinor!, 0n), currency)}</span>}
+        {totalMinor !== null && <span>{formatMoneyMinor(totalMinor, currency)}</span>}
+        {note && <small>{note}</small>}
       </h3>
       {list(lines)}
     </section>
@@ -117,7 +118,7 @@ export function MadeOfSheet({ title, lead, side, madeOf, currency, foot }: { tit
         </div>
         {side}
       </header>
-      {madeOf.groups.map((g) => row(g.title, g.lines))}
+      {madeOf.groups.map((g) => row(g.title, g.lines, g.totalMinor, g.note))}
       {madeOf.own.length > 0 && <div className="own">{row("By what the villa used itself", madeOf.own)}</div>}
       {foot}
     </section>
