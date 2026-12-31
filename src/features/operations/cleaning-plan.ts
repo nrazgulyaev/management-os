@@ -8,16 +8,16 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { baliInstant } from "@/features/guest-journey/rules-pure";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { queueNotification } from "@/features/notifications/services";
-import { baliDate, nightsBetween } from "@/lib/stay-dates";
+import { baliDate } from "@/lib/stay-dates";
 import { attachCheckoutChecklist } from "./cleaning-checklist";
 import { buildOpsCodeRandom, TASK_CODE_PREFIX } from "./codes";
 import { getTurnoverPolicy } from "./turnover-policy";
 import { loadDaysOff, loadWorkNorms } from "./work-norms";
-import { bySize, DEFAULT_NORMS, isOff, wayBetween, workMinutes } from "./workday-pure";
+import { bySize, DEFAULT_NORMS, isOff, stayCleaningDue, wayBetween, workMinutes, type WorkNorms } from "./workday-pure";
 import { nextStep, planCleaning, usualMinutes, type Cleaner, type CleaningTask, type DayClock, type NextStep, type Slot, type VillaDay } from "./cleaning-plan-pure";
 
 /** A villa with a guest inside is not cleaned before this hour. */
-const NOT_BEFORE_GUESTS_WAKE = "10:00";
+export const NOT_BEFORE_GUESTS_WAKE = "09:00";
 /** A planned time that moved less than this is left alone. */
 const SAME_TIME_MS = 5 * 60_000;
 
@@ -25,11 +25,19 @@ export interface VillaPlan extends VillaDay {
   step: NextStep;
   guests: number;
   /** The guest who stays on is due a cleaning this day and nobody has made it yet. */
-  stayCleaning: { bookingId: string } | null;
+  stayCleaning: DueCleaning | null;
+  /** The hour the guest or the owner chose for this day, HH:MM. */
+  chosenFrom: string | null;
 }
 
-/** A cleaning made for a guest who stays on, not for a check-out. */
+/** Whose stay a cleaning is for: a guest's booking or an owner's own stay. */
+export type StayRef = { bookingId: string } | { ownerStayId: string };
+export type DueCleaning = StayRef & { afterStay: boolean };
+
+/** A cleaning made for somebody who stays on, not for a check-out. */
 export const STAY_CLEANING = "Mid-stay clean";
+/** An owner has left: the booking rules know nothing about it. */
+const AFTER_OWNER = "Checkout cleaning";
 
 export interface CleaningPlan {
   day: string;
@@ -65,6 +73,8 @@ export interface PlanTask extends CleaningTask {
   ownMinutes: number | null;
   hasChecklist: boolean;
   bookingId: string | null;
+  /** Made by the plan for somebody who stays, or after an owner. */
+  forStay: boolean;
 }
 
 const at = (v: string | Date | null) => (v ? new Date(v) : null);
@@ -91,7 +101,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
 
   // The guest's own time beats the villa's house rules, which beat the company's.
   const villaRows = rowsOf<{
-    villa_id: string; villa_code: string; bedrooms: number; place: string; cleaned_on: string | null; stay_id: string | null; stay_in: string | null; stay_out: string | null; stay_made: boolean; closed: boolean; cleaned: boolean; staying: boolean;
+    villa_id: string; villa_code: string; bedrooms: number; place: string; cleaned_on: string | null; stay_id: string | null; stay_in: string | null; stay_out: string | null; stay_made: boolean; stay_owner: boolean; own_out_id: string | null; chosen_from: string | null; closed: boolean; cleaned: boolean; staying: boolean;
     out_id: string | null; out_status: string | null; out_day: string | null; out_guest: string | null; out_at: string | null; out_clock: string | null;
     in_id: string | null; in_status: string | null; in_guest: string | null; in_guests: number | null; in_at: string | null; in_clock: string | null;
   }>(
@@ -99,12 +109,12 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
       SELECT v.id::text AS villa_id, v.unit_code AS villa_code, v.bedrooms, v.project_id::text AS place,
              (SELECT min(d.scheduled_for)::text FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId} AND d.category = 'housekeeping'
                 AND d.booking_id = o.id AND d.scheduled_for > ${day}::date AND d.status IN ('open', 'scheduled')) AS cleaned_on,
-             st.id::text AS stay_id, st.check_in::text AS stay_in, st.check_out::text AS stay_out,
-             -- Made already, whatever became of it: a cancelled or moved one does not come back.
-             EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId} AND d.category = 'housekeeping'
-                AND (d.scheduled_for = ${day}::date
-                  OR (d.booking_id = st.id AND d.source = 'preventive'
-                      AND (d.status IN ('open', 'scheduled') OR d.created_at >= (${day}::date - 1)::timestamp AT TIME ZONE 'Asia/Makassar')))) AS stay_made,
+             st.id::text AS stay_id, st.check_in::text AS stay_in, st.check_out::text AS stay_out, coalesce(st.owner, false) AS stay_owner,
+             ow.id::text AS own_out_id, to_char(sc.from_time, 'HH24:MI') AS chosen_from,
+             -- Not wanted, or made already: a cancelled or moved one does not come back.
+             (coalesce(sc.skipped OR sc.task_id IS NOT NULL, false)
+               OR EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId} AND d.category = 'housekeeping'
+                    AND d.scheduled_for = ${day}::date AND d.status <> 'cancelled')) AS stay_made,
              EXISTS (SELECT 1 FROM villa_readiness_states r WHERE r.villa_id = v.id AND r.effective_to IS NULL
                       AND r.readiness_status IN ('out_of_order', 'maintenance_block')) AS closed,
              (EXISTS (SELECT 1 FROM turnovers t WHERE t.villa_id = v.id AND t.turnover_date = ${day}::date AND t.status = 'done')
@@ -129,9 +139,18 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
         JOIN projects p ON p.id = v.project_id AND p.organization_id = ${organizationId}
         LEFT JOIN villa_listing_profiles l ON l.villa_id = v.id AND l.organization_id = ${organizationId}
         LEFT JOIN LATERAL (
-          SELECT s.id, s.check_in, s.check_out FROM bookings s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
+          SELECT s.id, s.check_in, s.check_out, false AS owner FROM bookings s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
              AND s.status IN ('confirmed', 'checked_in') AND s.check_in < ${day}::date AND s.check_out > ${day}::date
-           ORDER BY s.check_in LIMIT 1) st ON true
+          UNION ALL
+          SELECT s.id, s.requested_start, s.requested_end, true FROM owner_stay_requests s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
+             AND s.status IN ('approved', 'completed') AND s.requested_start < ${day}::date AND s.requested_end > ${day}::date
+           ORDER BY owner, check_in LIMIT 1) st ON true
+        LEFT JOIN LATERAL (
+          SELECT s.id FROM owner_stay_requests s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
+             AND s.status IN ('approved', 'completed') AND s.requested_end = ${day}::date LIMIT 1) ow ON true
+        LEFT JOIN LATERAL (
+          SELECT c.skipped, c.from_time, c.task_id FROM stay_cleanings c
+           WHERE c.organization_id = ${organizationId} AND c.day = ${day}::date AND (c.booking_id = st.id OR c.owner_stay_id = coalesce(st.id, ow.id)) LIMIT 1) sc ON true
         LEFT JOIN LATERAL (
           SELECT * FROM bookings b WHERE b.villa_id = v.id AND b.organization_id = ${organizationId}
              AND ((b.check_out = ${day}::date AND b.status IN ('confirmed', 'checked_in', 'checked_out'))
@@ -157,6 +176,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
   );
 
   const villas = villaRows.map((r): Omit<VillaPlan, "step"> => {
+    const ownerLeaves = r.own_out_id && !r.out_id ? baliInstant(day, policy.checkoutTime.slice(0, 5)) : null;
     const leavesAt = r.out_id ? sameDay(at(r.out_at), r.out_day!) ?? baliInstant(r.out_day!, (r.out_clock ?? policy.checkoutTime).slice(0, 5)) : null;
     const arrivesAt = r.in_id ? sameDay(at(r.in_at), day) ?? baliInstant(day, (r.in_clock ?? policy.checkinTime).slice(0, 5)) : null;
     return {
@@ -165,14 +185,16 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
       bedrooms: r.bedrooms,
       place: r.place,
       cleanedOn: r.cleaned_on,
-      stayCleaning:
-        r.stay_id && !r.stay_made && !r.closed && !r.out_id && stayCleaningDue(norms.stayEveryDays, r.stay_in!, r.stay_out!, day) ? { bookingId: r.stay_id } : null,
+      stayCleaning: r.stay_made || r.closed ? null : dueCleaning(r, norms, day),
+      chosenFrom: r.chosen_from,
       closed: r.closed,
       cleaned: r.cleaned,
       staying: r.staying,
       leaving: r.out_id
         ? { bookingId: r.out_id, guest: guestName(r.out_guest), at: leavesAt!, state: r.out_status === "checked_out" ? "left" : r.out_status === "checked_in" ? "inside" : "expected" }
-        : null,
+        : ownerLeaves
+          ? { bookingId: "", guest: "The owner", at: ownerLeaves, state: now >= ownerLeaves ? "left" : "expected" }
+          : null,
       arriving: r.in_id ? { bookingId: r.in_id, guest: guestName(r.in_guest), at: arrivesAt!, here: r.in_status === "checked_in" } : null,
       guests: r.in_guests ?? 0,
     };
@@ -182,6 +204,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
     db.execute(sql`
       SELECT o.id::text, o.villa_id::text, o.title, o.status, o.source, o.assigned_to::text, o.started_at, coalesce(o.completed_at, o.approved_at) AS ended_at, o.due_at, o.estimated_minutes, o.booking_id::text, o.priority,
              u.full_name AS assignee, EXISTS (SELECT 1 FROM task_checklists c WHERE c.task_id = o.id) AS has_checklist,
+             EXISTS (SELECT 1 FROM stay_cleanings c WHERE c.task_id = o.id) AS for_stay,
              ARRAY(SELECT round(extract(epoch FROM coalesce(x.completed_at, x.approved_at) - x.started_at) / 60)::int FROM operation_tasks x
                     WHERE x.villa_id = o.villa_id AND x.organization_id = ${organizationId} AND x.category = 'housekeeping' AND x.source = 'booking'
                       AND x.status IN ('completed', 'approved') AND x.started_at IS NOT NULL AND coalesce(x.completed_at, x.approved_at) IS NOT NULL
@@ -203,7 +226,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
   ]);
   const all = rowsOf<{
     id: string; villa_id: string; title: string; status: string; source: string; assigned_to: string | null; assignee: string | null;
-    started_at: string | null; ended_at: string | null; due_at: string | null; estimated_minutes: number | null; booking_id: string | null; priority: string; has_checklist: boolean; measured: number[] | null;
+    started_at: string | null; ended_at: string | null; due_at: string | null; estimated_minutes: number | null; booking_id: string | null; priority: string; has_checklist: boolean; for_stay: boolean; measured: number[] | null;
   }>(taskRows);
   const isDone = (t: { status: string }) => t.status === "completed" || t.status === "approved";
   const raw = all.filter((t) => !isDone(t));
@@ -214,7 +237,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
     return [{ taskId: t.id, villaId: t.villa_id, cleanerId: t.assigned_to, start: start && start < end ? start : new Date(end.getTime() - (t.estimated_minutes ?? 60) * 60_000), end }];
   });
   const norm = new Map(villas.map((v) => [v.villaId, { checkout: bySize(norms.checkoutMinutes, v.bedrooms ?? 0), stay: bySize(norms.stayMinutes, v.bedrooms ?? 0) }]));
-  const stays = new Set(villas.filter((v) => v.staying && !v.leaving).map((v) => v.villaId));
+  const stays = new Set(villas.filter((v) => livedIn(v, day)).map((v) => v.villaId));
   const usual = (villaId: string, measured: number[]) => (stays.has(villaId) ? norm.get(villaId)!.stay : usualMinutes(measured, norm.get(villaId)?.checkout ?? policy.minTurnoverMinutes));
   const tasks = raw.map(
     (t): PlanTask => ({
@@ -232,6 +255,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
       dueAt: at(t.due_at),
       hasChecklist: t.has_checklist,
       bookingId: t.booking_id,
+      forStay: t.for_stay,
     }),
   );
 
@@ -263,7 +287,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
  */
 export function withComingCleanings(plan: CleaningPlan): { tasks: CleaningTask[]; slots: Slot[] } {
   const coming = plan.villas.flatMap((v): CleaningTask[] => {
-    const minutes = v.stayCleaning ? plan.norm.get(v.villaId)!.stay : v.step.kind === "not_planned" ? plan.norm.get(v.villaId)!.checkout : 0;
+    const minutes = v.stayCleaning && !v.stayCleaning.afterStay ? plan.norm.get(v.villaId)!.stay : v.step.kind === "not_planned" ? plan.norm.get(v.villaId)!.checkout : 0;
     return minutes ? [{ id: `coming:${v.villaId}`, villaId: v.villaId, title: "", minutes, state: "todo", cleanerId: null, startedAt: null }] : [];
   });
   if (coming.length === 0) return { tasks: plan.tasks, slots: plan.slots };
@@ -271,42 +295,66 @@ export function withComingCleanings(plan: CleaningPlan): { tasks: CleaningTask[]
   return { tasks, slots: planCleaning(plan.input, tasks, plan.roster, plan.clock) };
 }
 
-/** Counted from the arrival; the last day before the check-out is left to the check-out cleaning. */
-function stayCleaningDue(every: number | null, checkIn: string, checkOut: string, day: string): boolean {
-  return every !== null && nightsBetween(checkIn, day) % every === 0 && nightsBetween(day, checkOut) > 1;
+function dueCleaning(r: { stay_id: string | null; stay_in: string | null; stay_out: string | null; stay_owner: boolean; own_out_id: string | null; out_id: string | null }, norms: WorkNorms, day: string): DueCleaning | null {
+  // An earlier guest nobody checked out does not cost the one who lives there now their cleaning.
+  if (r.out_id && !r.stay_id) return null;
+  if (r.own_out_id) return { ownerStayId: r.own_out_id, afterStay: true };
+  const every = r.stay_owner ? norms.ownerStayEveryDays : norms.stayEveryDays;
+  if (!r.stay_id || !stayCleaningDue(every, r.stay_in!, r.stay_out!, day)) return null;
+  return { ...(r.stay_owner ? { ownerStayId: r.stay_id } : { bookingId: r.stay_id }), afterStay: false };
 }
 
-/** Makes the cleanings of guests who stay on, once each. */
+/** The plan and a guest's choice never work on the same stays at once. */
+export const lockStayCleanings = (tx: Pick<DB, "execute">, organizationId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"stay-cleaning:" + organizationId}, 0))`);
+
+/** Makes the cleanings of those who stay on, and after an owner; once a day each. */
 async function makeStayCleanings(db: DB, organizationId: string, day: string, villas: VillaPlan[]): Promise<number> {
   const due = villas.filter((v) => v.stayCleaning);
   if (due.length === 0) return 0;
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"stay-cleaning:" + organizationId}, 0))`);
+    await lockStayCleanings(tx, organizationId);
     let made = 0;
     for (const v of due) {
-      const rows = rowsOf<{ id: string }>(
+      const stay = v.stayCleaning!;
+      const [booking, owner] = "bookingId" in stay ? [stay.bookingId, null] : [null, stay.ownerStayId];
+      const mine = sql`c.organization_id = ${organizationId}::uuid AND (c.booking_id = ${booking}::uuid OR c.owner_stay_id = ${owner}::uuid)`;
+      const [task] = rowsOf<{ id: string }>(
         await tx.execute(sql`
           INSERT INTO operation_tasks (organization_id, task_code, title, category, source, villa_id, project_id, booking_id, scheduled_for)
-          SELECT ${organizationId}::uuid, ${buildOpsCodeRandom(TASK_CODE_PREFIX)}, ${STAY_CLEANING}, 'housekeeping', 'preventive', ${v.villaId}::uuid, ${v.place!}::uuid, ${v.stayCleaning!.bookingId}::uuid, ${day}::date
-           WHERE NOT EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = ${v.villaId}::uuid AND d.organization_id = ${organizationId} AND d.category = 'housekeeping' AND d.scheduled_for = ${day}::date)
+          SELECT ${organizationId}::uuid, ${buildOpsCodeRandom(TASK_CODE_PREFIX)}, ${stay.afterStay ? AFTER_OWNER : STAY_CLEANING}, 'housekeeping', 'preventive', ${v.villaId}::uuid, ${v.place!}::uuid, ${booking}::uuid, ${day}::date
+           WHERE NOT EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = ${v.villaId}::uuid AND d.organization_id = ${organizationId} AND d.category = 'housekeeping' AND d.scheduled_for = ${day}::date AND d.status <> 'cancelled')
+             AND NOT EXISTS (SELECT 1 FROM stay_cleanings c WHERE ${mine} AND c.day = ${day}::date AND (c.skipped OR c.task_id IS NOT NULL))
           RETURNING id::text`),
       );
-      made += rows.length;
+      if (!task) continue;
+      const target = booking ? sql`(booking_id, day) WHERE booking_id IS NOT NULL` : sql`(owner_stay_id, day) WHERE owner_stay_id IS NOT NULL`;
+      await tx.execute(sql`
+        INSERT INTO stay_cleanings (organization_id, villa_id, booking_id, owner_stay_id, day, after_stay, task_id)
+        VALUES (${organizationId}::uuid, ${v.villaId}::uuid, ${booking}::uuid, ${owner}::uuid, ${day}::date, ${stay.afterStay}, ${task.id}::uuid)
+        ON CONFLICT ${target} DO UPDATE SET task_id = excluded.task_id, villa_id = excluded.villa_id, after_stay = excluded.after_stay`);
+      // One nobody got to on an earlier day is not owed on top of this one.
+      await tx.execute(sql`
+        UPDATE operation_tasks o SET status = 'cancelled', cancelled_at = now(), updated_at = now()
+          FROM stay_cleanings c WHERE c.task_id = o.id AND ${mine} AND o.id <> ${task.id}::uuid AND o.scheduled_for < ${day}::date AND o.scheduled_for < ${baliDate()}::date AND o.status IN ('open', 'scheduled')`);
+      made++;
     }
     return made;
   });
 }
 
 /** Cleanings the plan made itself may be given out and moved without asking. */
-const isAuto = (t: PlanTask) => t.source === "booking" || (t.source === "preventive" && t.bookingId !== null);
+const isAuto = (t: PlanTask) => t.source === "booking" || t.forStay;
 
 /** A time typed for another day is an old one. */
 const sameDay = (t: Date | null, day: string) => (t && baliDate(t) === day ? t : null);
 
-/** A guest who stays on is not woken up: the villa counts as free from the late morning. */
-function quietMorning(villas: VillaDay[], day: string): VillaDay[] {
-  const from = baliInstant(day, NOT_BEFORE_GUESTS_WAKE);
-  return villas.map((v) => (v.staying && !v.leaving ? { ...v, leaving: { bookingId: "", guest: "", at: from, state: "expected" as const } } : v));
+/** Somebody lives there all day, whatever became of an earlier guest nobody checked out. */
+const livedIn = (v: VillaDay, day: string) => v.staying && (!v.leaving || baliDate(v.leaving.at) < day);
+
+/** A guest who stays on is not woken up: the villa counts as free from the late morning, or from the hour they chose. */
+function quietMorning(villas: (VillaDay & { chosenFrom: string | null })[], day: string): VillaDay[] {
+  return villas.map((v) => (livedIn(v, day) ? { ...v, leaving: { bookingId: "", guest: "", at: baliInstant(day, v.chosenFrom ?? NOT_BEFORE_GUESTS_WAKE), state: "expected" as const } } : v));
 }
 
 export interface PlanResult {
@@ -340,7 +388,7 @@ export async function applyCleaningPlan(
 
   let plan = await loadCleaningPlan(organizationId, day, now);
   // Older departures are left to a person: the villa may have been cleaned without anyone writing it down.
-  const missing = plan.villas.filter((v) => v.leaving && baliDate(v.leaving.at) === day && v.step.kind === "not_planned");
+  const missing = plan.villas.filter((v) => v.leaving?.bookingId && baliDate(v.leaving.at) === day && v.step.kind === "not_planned");
   for (const v of missing) await runBookingAutomationForBooking(v.leaving!.bookingId);
   const stays = await makeStayCleanings(db, organizationId, day, plan.villas);
   if (missing.length > 0 || stays > 0) plan = await loadCleaningPlan(organizationId, day, now);
@@ -348,7 +396,7 @@ export async function applyCleaningPlan(
   const byId = new Map(plan.tasks.map((t) => [t.id, t]));
   const codes = new Map(plan.villas.map((v) => [v.villaId, v.villaCode]));
   for (const t of plan.tasks) {
-    if (!t.hasChecklist && t.source === "booking" && t.state === "todo") await attachCheckoutChecklist(db, organizationId, t.id);
+    if (!t.hasChecklist && (t.source === "booking" || (t.forStay && t.title === AFTER_OWNER)) && t.state === "todo") await attachCheckoutChecklist(db, organizationId, t.id);
   }
 
   let given = 0;
@@ -413,6 +461,17 @@ async function followBookings(db: DB, organizationId: string, day: string): Prom
   for (const t of gone) {
     await recordAuditEvent({ organizationId, actorUserId: null, action: "operations.task.status", entityType: "operation_task", entityId: t.id, after: { status: "cancelled", by: "booking_cancelled" } });
   }
+  // Cleanings of a stay that is over, moved or called off.
+  await db.execute(sql`
+    UPDATE operation_tasks o SET status = 'cancelled', cancelled_at = now(), updated_at = now()
+      FROM stay_cleanings c
+      LEFT JOIN bookings b ON b.id = c.booking_id AND b.status IN ('confirmed', 'checked_in')
+      LEFT JOIN owner_stay_requests w ON w.id = c.owner_stay_id AND w.status IN ('approved', 'completed')
+     WHERE c.task_id = o.id AND c.organization_id = ${organizationId} AND o.organization_id = ${organizationId}
+       AND o.status IN ('open', 'scheduled') AND o.scheduled_for >= ${day}::date - 7
+       AND NOT CASE WHEN c.after_stay THEN coalesce(w.villa_id = c.villa_id AND w.requested_end = c.day, false)
+                    ELSE coalesce(coalesce(b.villa_id, w.villa_id) = c.villa_id AND coalesce(b.check_in, w.requested_start) < c.day
+                                  AND coalesce(b.check_out, w.requested_end) > greatest(o.scheduled_for, ${baliDate()}::date), false) END`);
   // A day a manager chose stays, unless a guest is inside then or the next one has come by then.
   await db.execute(sql`
     UPDATE operation_tasks o

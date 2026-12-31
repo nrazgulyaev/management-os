@@ -369,6 +369,7 @@ const normsSchema = z
       checkoutMinutes: lengths,
       stayMinutes: lengths,
       stayEveryDays: z.number().int().min(1).max(30).nullable(),
+      ownerStayEveryDays: z.number().int().min(1).max(30).nullable(),
       cleaningsPerDay: count("Cleanings"),
       poolPerDay: count("Pools"),
       gardenPerDay: count("Gardens"),

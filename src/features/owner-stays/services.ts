@@ -389,6 +389,8 @@ export async function estimateOwnerStayRequest(input: {
 
 export interface OwnerStayRequestRow {
   id: string;
+  /** Null in demo data. */
+  organizationId: string | null;
   ownerId: string;
   ownerName: string | null;
   villaId: string;
@@ -425,6 +427,7 @@ function demoOwnerStayFallback(): OwnerStayRequestRow[] {
   if (!isDemoOwnerFallbackActive()) return [];
   return listDemoOwnerStayRequests().map((r) => ({
     id: r.id,
+    organizationId: null,
     ownerId: r.ownerId,
     ownerName: "Emma Whitmore",
     villaId: r.villaId,
@@ -470,6 +473,7 @@ function mapRequest(
 ): OwnerStayRequestRow {
   return {
     id: r.id,
+    organizationId: r.organizationId,
     ownerId: r.ownerId,
     ownerName,
     villaId: r.villaId,
