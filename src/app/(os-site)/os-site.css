@@ -204,3 +204,31 @@ textarea.osx-input { height: auto; padding: 12px 14px; min-height: 112px; resize
   box-shadow: var(--os-shadow-lg);
 }
 .osx-phone-screen { border-radius: 31px; overflow: hidden; background: #fff; min-height: 480px; color: var(--os-ink); }
+
+/* ---------- ways in: demo, trial, log in ---------- */
+.osx-menu-login { width: 330px; grid-template-columns: 1fr; left: auto; right: 0; transform: none; }
+.osx-ways { display: flex; flex-direction: column; }
+.osx-ways > a {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px 0; font-size: 16px; font-weight: 500;
+  border-top: 1px solid rgba(20, 20, 20, 0.16);
+}
+.osx-ways > a > span:last-child { transition: transform 0.2s ease; }
+.osx-ways > a:hover > span:last-child { transform: translateX(4px); }
+
+/* Choices that look like buttons (radio inside a label). */
+.osx-choices { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.osx-choices legend { font-size: 13px; font-weight: 500; color: var(--os-ink-2); margin-bottom: 8px; padding: 0; }
+.osx-choice {
+  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  min-height: 48px; padding: 11px 14px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--os-line-2); background: #fff; font-size: 15px; font-weight: 500;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.osx-choice:hover { border-color: var(--os-ink); }
+.osx-choice small { font-size: 12.5px; font-weight: 400; color: var(--os-sub); }
+.osx-choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; width: 100%; height: 100%; }
+.osx-choice:has(input:checked) { background: var(--os-ink); border-color: var(--os-ink); color: #fff; }
+.osx-choice:has(input:checked) small { color: rgba(255, 255, 255, 0.7); }
+.osx-choice:has(input:focus-visible) { outline: 2px solid var(--os-indigo); outline-offset: 2px; }
+.osx-field-error { margin: 0; font-size: 13px; font-weight: 400; color: var(--os-red); }

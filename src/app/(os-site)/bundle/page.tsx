@@ -60,7 +60,7 @@ export default function BundlePage() {
               Develop a villa in Development OS, then hand it over to Management OS when it opens.
               One team, one login, one price.
             </p>
-            <CtaPair />
+            <CtaPair product="both" signIn />
           </div>
           <Stage photo="pool" minHeight={640} className="mt-12" priority>
             <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[430px] osx-float">
@@ -189,7 +189,7 @@ export default function BundlePage() {
         </div>
       </section>
 
-      <FinalCta muted="Build it, sell it, run it." strong="Book a 30-minute demo." />
+      <FinalCta product="both" muted="Build it, sell it, run it." strong="Book a 30-minute demo." />
     </>
   );
 }
