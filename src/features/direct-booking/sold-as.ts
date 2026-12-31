@@ -6,7 +6,7 @@ import "server-only";
  * villa is final (`villaSettled`). What was sold is written in the hold's snapshot.
  */
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { bookings } from "@/lib/db/schema/bookings";
 import { villas } from "@/lib/db/schema/projects";
 import { villaSalesTypes } from "@/lib/db/schema/sales-types";
@@ -33,18 +33,18 @@ export const soldAsLabel = (snapshot: unknown, villa: string | null): string | n
 /** The name of the villa as the guest may see it now. */
 export async function guestVillaName(
   db: Pick<DbExecutor, "select">,
-  hold: { villaId: string; quoteSnapshotJson: unknown },
+  hold: { organizationId: string | null; villaId: string; quoteSnapshotJson: unknown },
   bookingId: string | null | undefined,
 ): Promise<string> {
   const type = soldAs(hold.quoteSnapshotJson);
   let villaId = hold.villaId;
   if (type) {
-    const [b] = bookingId
+    const [b] = bookingId && hold.organizationId
       ? await db
           .select({ villaId: bookings.villaId, salesTypeId: bookings.salesTypeId, villaPinnedAt: bookings.villaPinnedAt, status: bookings.status, checkIn: bookings.checkIn, settleDays: villaSalesTypes.settleDays })
           .from(bookings)
           .leftJoin(villaSalesTypes, eq(villaSalesTypes.id, bookings.salesTypeId))
-          .where(eq(bookings.id, bookingId))
+          .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, hold.organizationId)))
           .limit(1)
       : [];
     if (!b || !villaSettled(b, b.settleDays, baliDate())) return type.name;
