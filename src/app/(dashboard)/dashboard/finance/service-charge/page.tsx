@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
-import { BillLines, ChargeBar, ChargeTools } from "@/components/finance/service-charge-parts";
-import { CancelBillsButton, ChargeVillaButton, CorrectionButton, IssueButton, RemoveCorrectionButton, SetUpButton } from "@/components/finance/service-charge-forms";
+import { BillLines, ChargeBar, ChargeTools, MadeOfSheet } from "@/components/finance/service-charge-parts";
+import { CancelBillsButton, ChargeVillaButton, CorrectionButton, IssueButton, RemoveCorrectionButton, SetUpAllButton, SetUpButton } from "@/components/finance/service-charge-forms";
 import { requireOrgId } from "@/features/auth/require-org";
 import { addMonths, monthName, readMonth } from "@/features/finance/month-pure";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import type { Problem } from "@/features/service-charge/bill-pure";
+import { madeOf } from "@/features/service-charge/made-of-pure";
 import { monthEnd } from "@/features/service-charge/norm-pure";
 import { billsOfRun, draftOf, listComplexes, runOf, statementsOf } from "@/features/service-charge/queries";
 import { requireDb } from "@/lib/db/client";
@@ -43,12 +44,25 @@ export default async function ServiceChargePage({ searchParams }: { searchParams
   }
   const db = requireDb();
   const tools = <ChargeTools path={PATH} complexes={complexes} projectId={complex.id} month={month} />;
+  const without = complexes.filter((c) => !c.setUp && c.id !== complex.id);
+  const others = without.length > 0 && (
+    <section className="sc-todo">
+      <h2>No service charge yet in {without.length === 1 ? without[0]!.name : `${without.length} other complexes`}</h2>
+      <ul>
+        <li>
+          <span>{without.length > 1 ? `${without.map((c) => c.name).join(", ")}. ` : ""}Owners there are not charged until it is set up. You then add the people and the prices.</span>
+          <SetUpAllButton projectIds={without.map((c) => c.id)} />
+        </li>
+      </ul>
+    </section>
+  );
   const draft = complex.setUp ? await draftOf(db, organizationId, complex.id, month) : null;
   if (!draft) {
     return (
       <div className="work">
         {head()}
         {tools}
+        {others}
         <WorkEmpty photo="villa-hillside" title={`Set up ${complex.name}`} actions={<SetUpButton projectId={complex.id} />}>
           You start with common electricity and water, the office, repairs and materials. Then add the people who work in the complex. Nothing is charged until you issue the first bills.
         </WorkEmpty>
@@ -89,7 +103,10 @@ export default async function ServiceChargePage({ searchParams }: { searchParams
     statements: { href: "/dashboard/finance/statements", label: "Open statements" },
     expenses: { href: `/dashboard/finance/expenses?month=${month}`, label: "Open expenses" },
   };
-  const mostItem = result.items.reduce((m, i) => (i.chargedMinor > m ? i.chargedMinor : m), 0n);
+  const made = madeOf({
+    currency, items, prices: draft.prices, cleaningsPerWeek: settings.cleaningsPerWeek, extraCleaningMinor: settings.extraCleaningMinor, laundryKgMinor: settings.laundryKgMinor,
+    billed: bills.flatMap((b) => b.lines), worked: run ? undefined : new Map(result.items.map((i) => [i.name, i.how])),
+  });
 
   return (
     <div className="work">
@@ -105,6 +122,7 @@ export default async function ServiceChargePage({ searchParams }: { searchParams
       )}
       <DbStatusNotice />
       {tools}
+      {others}
 
       {!run && (stops.length > 0 || !over) && (
         <section className="sc-todo">
@@ -171,22 +189,18 @@ export default async function ServiceChargePage({ searchParams }: { searchParams
         </div>
       </WorkCard>
 
-      {!run && result.items.length > 0 && (
-        <WorkCard title={`What ${monthName(month)} cost`} note="Shared costs first, then prices per villa.">
-          <ul className="sc-items">
-            {result.items.map((i) => (
-              <li key={i.id}>
-                <u style={{ width: mostItem > 0n && i.chargedMinor > 0n ? `${Number((i.chargedMinor * 100n) / mostItem)}%` : "0" }} aria-hidden />
-                <span>
-                  {i.name}
-                  <small>{i.how}</small>
-                </span>
-                <b>{money(i.chargedMinor)}</b>
-              </li>
-            ))}
-          </ul>
-        </WorkCard>
-      )}
+      <MadeOfSheet
+        title={`What ${complex.name} pays for`}
+        lead={`Everything in the service charge, with the amounts of ${monthName(month)} for the whole complex. Owners see the same list with their own part.`}
+        madeOf={made}
+        currency={currency}
+        side={
+          <Link href={`${PATH}/settings?${q}`} className="btn btn-secondary">
+            Change
+          </Link>
+        }
+        foot={made.undecided.length > 0 && <p className="foot">Not decided yet and not charged: {made.undecided.map((n) => n.toLowerCase()).join(", ")}. Owners do not see {made.undecided.length === 1 ? "it" : "them"}.</p>}
+      />
 
       {!run && corrections.length > 0 && (
         <WorkCard title="Corrections" count={corrections.length}>

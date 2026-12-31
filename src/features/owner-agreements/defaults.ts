@@ -7,7 +7,7 @@ export function newDraft(today: string, villaIds: string[]): DraftValues {
   return {
     startsOn: new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10),
     endsOn: "", noticeDays: "", fee: "20", freeNights: "", special: "", villaIds,
-    included: "Two full cleanings a week with a change of linen.\nCare of the garden, the pool and the common areas.\nSecurity and concierge.\nElectricity, water, materials and repairs of the common areas.",
+    included: "Salaries of the people who work in the complex: security, cleaners, gardener and pool care, concierge.\nTwo full cleanings a week with a change of linen.\nElectricity and water of the common areas and of the office.\nRepairs, materials and supplies of the common areas.\nThe charge is paid every month, also while the owner lives in the villa. The villa's own electricity and water are added by its meters.",
   };
 }
 

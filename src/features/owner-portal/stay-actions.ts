@@ -14,6 +14,7 @@ import { queueNotification } from "@/features/notifications/services";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { requireOwnerWrite } from "@/features/owner-portal/require-owner-write";
 import { queueOwnerStayNotification } from "@/features/owner-stays/notifications";
+import { isUnlimited } from "@/features/owner-stays/policy";
 import { estimateOwnerStayRequest } from "@/features/owner-stays/services";
 import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
 import { stayProblem } from "./stay-pure";
@@ -48,6 +49,8 @@ export interface StayPreview {
   charge: { minor: number; currency: string } | null;
   /** Cleaning, water and electricity are counted after the stay. */
   costsAfter: boolean;
+  /** No limit of nights: only the monthly service charge is paid. */
+  noLimit: boolean;
 }
 
 /** What the chosen dates would mean. Reads only, so a manager viewing as the owner sees it too. */
@@ -67,6 +70,7 @@ export async function previewStayAction(input: { villaId: string; from: string; 
       paid: e.billableNights,
       charge: policy ? { minor: e.estimatedTotalOwnerChargeMinor, currency: e.currency } : null,
       costsAfter: policy?.operationalCostModel === "actual_costs",
+      noLimit: isUnlimited(policy?.freeNightsPerYear ?? null),
     },
   };
 }

@@ -164,6 +164,7 @@
 .stay-go:hover { background: var(--t-accent-deep); color: #fff; }
 .stay-clear { min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 .stay-left { margin-top: auto !important; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.stay-left a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .stay-left b { font-family: var(--t-display); font-size: 40px; font-weight: 400; line-height: 1; }
 .own-next, .my-stays { margin: 0; padding: 0; list-style: none; }
 .own-next li { display: grid; grid-template-columns: minmax(170px, 1.2fr) repeat(2, minmax(0, 1fr)) minmax(120px, auto); align-items: baseline; gap: 4px 20px; padding: 13px 0 13px 16px; border-top: 1px solid var(--t-line-soft); box-shadow: inset 5px 0 0 -1px var(--kind); font-size: 15px; color: var(--t-ink-2); }

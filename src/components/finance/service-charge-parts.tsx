@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Bill, Section } from "@/features/service-charge/bill-pure";
+import type { MadeOf, MadeOfLine } from "@/features/service-charge/made-of-pure";
 import type { Complex, SavedBill } from "@/features/service-charge/queries";
 import { expenseTypeName } from "@/features/expenses/expense-types";
 import { addMonths, monthName } from "@/features/finance/month-pure";
@@ -79,6 +80,47 @@ export function BillLines({ bill, currency }: { bill: Pick<Bill, "lines">; curre
         );
       })}
     </div>
+  );
+}
+
+/** What the service charge consists of, group by group. The same sheet for the team and for the owner. */
+export function MadeOfSheet({ title, lead, side, madeOf, currency, foot }: { title: string; lead: string; side?: React.ReactNode; madeOf: MadeOf; currency: string; foot?: React.ReactNode }) {
+  const known = (lines: MadeOfLine[]) => lines.filter((l) => l.amountMinor !== null);
+  const list = (lines: MadeOfLine[]) => (
+    <ul>
+      {lines.map((l) => (
+        <li key={l.name}>
+          <span>
+            {l.name}
+            {l.how && <small>{l.how}</small>}
+          </span>
+          {l.amountMinor !== null && <b>{formatMoneyMinor(l.amountMinor, currency)}</b>}
+        </li>
+      ))}
+    </ul>
+  );
+  const row = (name: string, lines: MadeOfLine[]) => (
+    <section key={name}>
+      <h3>
+        {name}
+        {known(lines).length > 1 && <span>{formatMoneyMinor(known(lines).reduce((s, l) => s + l.amountMinor!, 0n), currency)}</span>}
+      </h3>
+      {list(lines)}
+    </section>
+  );
+  return (
+    <section className="sc-made" aria-label={title}>
+      <header>
+        <div>
+          <h2>{title}</h2>
+          <p>{lead}</p>
+        </div>
+        {side}
+      </header>
+      {madeOf.groups.map((g) => row(g.title, g.lines))}
+      {madeOf.own.length > 0 && <div className="own">{row("By what the villa used itself", madeOf.own)}</div>}
+      {foot}
+    </section>
   );
 }
 

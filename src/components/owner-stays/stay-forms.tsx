@@ -13,6 +13,7 @@ import {
   updateEquivalenceGroupAction,
   updateOwnerStayPolicyAction,
 } from "@/features/owner-stays/actions";
+import { NO_LIMIT, isUnlimited } from "@/features/owner-stays/policy";
 import type { OwnerStayPolicyRow } from "@/features/owner-stays/services";
 import type { ActionResult } from "@/features/projects/actions";
 import { parseMoneyToMinor } from "@/lib/money";
@@ -33,6 +34,7 @@ async function send(act: Act, values: Record<string, string | number | boolean>)
 const SMALL = "btn btn-ghost btn-sm";
 const major = (minor: number | null) => (minor === null ? "" : String(minor / 100));
 /** Percent of the usual price has two names in the records and one meaning. */
+const NO_LIMIT_NAME = "No limit of nights";
 const PERCENT = ["management_fee_on_expected_gross", "percent_of_expected_gross"];
 
 export function RuleButton({ complexes, villas, rule }: { complexes: Place[]; villas: Place[]; rule?: OwnerStayPolicyRow }) {
@@ -46,23 +48,25 @@ export function RuleButton({ complexes, villas, rule }: { complexes: Place[]; vi
       size="lg"
       initial={{
         at: rule?.villaId ? `v:${rule.villaId}` : rule?.projectId ? `p:${rule.projectId}` : "all",
-        name: rule?.policyName ?? "",
-        free: String(rule?.freeNightsPerYear ?? 14),
+        name: rule?.policyName ?? NO_LIMIT_NAME,
+        nights: (!rule || isUnlimited(rule.freeNightsPerYear) ? "all" : "some") as "all" | "some",
+        free: String(!rule || isUnlimited(rule.freeNightsPerYear) ? 14 : rule.freeNightsPerYear),
         high: rule?.freeNightsApplyToPeak ?? false,
         pay: (rule ? (PERCENT.includes(rule.compensationModel) ? "percent" : rule.compensationModel === "none" ? "none" : "sum") : "percent") as "percent" | "sum" | "none",
         percent: rule?.compensationPercent ?? "",
         sum: major(rule?.fixedCompensationMinor ?? null),
-        costs: rule?.operationalCostModel ?? "actual_costs",
+        costs: rule?.operationalCostModel ?? "none",
         costSum: major(rule?.fixedOperationalCostMinor ?? null),
         currency: rule?.currency ?? "IDR",
         move: Boolean(rule?.allowDisplacingGuestBookings && rule.relocationAllowed),
       }}
       save={async (v) => {
+        const all = v.nights === "all";
         let sum = "";
         let costSum = "";
         try {
-          if (v.pay === "sum") sum = parseMoneyToMinor(v.sum).toString();
-          if (v.costs.startsWith("fixed")) costSum = parseMoneyToMinor(v.costSum).toString();
+          if (!all && v.pay === "sum") sum = parseMoneyToMinor(v.sum).toString();
+          if (!all && v.costs.startsWith("fixed")) costSum = parseMoneyToMinor(v.costSum).toString();
         } catch {
           return { ok: false, error: "Write the sum in numbers, for example 350000." };
         }
@@ -71,16 +75,16 @@ export function RuleButton({ complexes, villas, rule }: { complexes: Place[]; vi
           policyName: v.name,
           projectId: v.at.startsWith("p:") ? v.at.slice(2) : "",
           villaId: v.at.startsWith("v:") ? v.at.slice(2) : "",
-          freeNightsPerYear: v.free,
-          freeNightsApplyToPeak: v.high,
+          freeNightsPerYear: all ? NO_LIMIT : v.free,
+          freeNightsApplyToPeak: all || v.high,
           requiresApproval: rule?.requiresApproval ?? true,
           allowDisplacingGuestBookings: v.move,
           relocationAllowed: v.move || (rule?.relocationAllowed ?? true),
-          operationalCostModel: v.costs,
+          operationalCostModel: all ? "none" : v.costs,
           fixedOperationalCostMinor: costSum,
           currency: v.currency,
-          compensationModel: v.pay === "percent" ? percentName : v.pay === "sum" ? "fixed_per_night" : "none",
-          compensationPercent: v.pay === "percent" ? v.percent : "",
+          compensationModel: all ? "none" : v.pay === "percent" ? percentName : v.pay === "sum" ? "fixed_per_night" : "none",
+          compensationPercent: !all && v.pay === "percent" ? v.percent : "",
           fixedCompensationMinor: sum,
         });
       }}
@@ -109,44 +113,60 @@ export function RuleButton({ complexes, villas, rule }: { complexes: Place[]; vi
           <Row label="Name" hint="Only your team sees it">
             <input required minLength={2} maxLength={160} className={inputCls} value={v.name} onChange={(e) => set({ name: e.target.value })} />
           </Row>
-          <Row label="Free nights in a year">
-            <input required type="number" inputMode="numeric" min={0} max={365} className={inputCls} value={v.free} onChange={(e) => set({ free: e.target.value })} />
-          </Row>
-          <Row label="Currency">
-            <select className={selectCls} value={v.currency} onChange={(e) => set({ currency: e.target.value })}>
-              {[...new Set([v.currency, "IDR", "USD", "EUR", "GBP", "AUD", "SGD"])].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </Row>
-          <Choice label="Nights over the free ones" name="pay" value={v.pay} options={{ percent: "Part of the usual price", sum: "A fixed sum a night", none: "Free" }} onChange={(pay) => set({ pay })} />
-          {v.pay === "percent" && (
-            <Row label="Percent of the usual price">
-              <input required type="number" inputMode="decimal" min={0} max={100} step={0.5} className={inputCls} value={v.percent} onChange={(e) => set({ percent: e.target.value })} />
-            </Row>
+          <Choice
+            label="How long the owner may live there"
+            name="nights"
+            value={v.nights}
+            options={{ all: "No limit of nights", some: "Some free nights a year" }}
+            onChange={(nights) => set({ nights, ...(nights === "some" && v.name === NO_LIMIT_NAME ? { name: "" } : nights === "all" && !v.name ? { name: NO_LIMIT_NAME } : {}) })}
+          />
+          {v.nights === "all" ? (
+            <p className="stay-rule">
+              <b>The Service Charge is always paid</b>
+              Every month, also for the days when the owner lives in the villa. The nights themselves cost nothing. Cleanings, electricity and water come only in the bill of the Service Charge, so nothing is charged twice.
+            </p>
+          ) : (
+            <>
+              <Row label="Free nights in a year">
+                <input required type="number" inputMode="numeric" min={0} max={365} className={inputCls} value={v.free} onChange={(e) => set({ free: e.target.value })} />
+              </Row>
+              <Row label="Currency">
+                <select className={selectCls} value={v.currency} onChange={(e) => set({ currency: e.target.value })}>
+                  {[...new Set([v.currency, "IDR", "USD", "EUR", "GBP", "AUD", "SGD"])].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </Row>
+              <Choice label="Nights over the free ones" name="pay" value={v.pay} options={{ percent: "Part of the usual price", sum: "A fixed sum a night", none: "Free" }} onChange={(pay) => set({ pay })} />
+              {v.pay === "percent" && (
+                <Row label="Percent of the usual price">
+                  <input required type="number" inputMode="decimal" min={0} max={100} step={0.5} className={inputCls} value={v.percent} onChange={(e) => set({ percent: e.target.value })} />
+                </Row>
+              )}
+              {v.pay === "sum" && (
+                <Row label={`For each night, ${v.currency}`}>
+                  <input required inputMode="decimal" className={inputCls} value={v.sum} onChange={(e) => set({ sum: e.target.value })} />
+                </Row>
+              )}
+              <Row label="Cleaning and utilities" wide={!v.costs.startsWith("fixed") && v.pay === "none"} hint={v.costs === "none" ? undefined : "The Service Charge already has them. Choose this only for a villa that does not pay it, or the owner pays twice."}>
+                <select className={selectCls} value={v.costs} onChange={(e) => set({ costs: e.target.value })}>
+                  <option value="none">In the Service Charge, nothing extra</option>
+                  <option value="actual_costs">By the real cost, after the stay</option>
+                  <option value="fixed_per_stay">A fixed sum for a stay</option>
+                  <option value="fixed_per_night">A fixed sum for a night</option>
+                </select>
+              </Row>
+              {v.costs.startsWith("fixed") && (
+                <Row label={`For each ${v.costs === "fixed_per_stay" ? "stay" : "night"}, ${v.currency}`} wide={v.pay !== "none"}>
+                  <input required inputMode="decimal" className={inputCls} value={v.costSum} onChange={(e) => set({ costSum: e.target.value })} />
+                </Row>
+              )}
+              <label className="fin-tick">
+                <input type="checkbox" checked={v.high} onChange={(e) => set({ high: e.target.checked })} />
+                Free nights also count in high season
+              </label>
+            </>
           )}
-          {v.pay === "sum" && (
-            <Row label={`For each night, ${v.currency}`}>
-              <input required inputMode="decimal" className={inputCls} value={v.sum} onChange={(e) => set({ sum: e.target.value })} />
-            </Row>
-          )}
-          <Row label="Cleaning and utilities" wide={!v.costs.startsWith("fixed") && v.pay === "none"}>
-            <select className={selectCls} value={v.costs} onChange={(e) => set({ costs: e.target.value })}>
-              <option value="actual_costs">By the real cost, after the stay</option>
-              <option value="fixed_per_stay">A fixed sum for a stay</option>
-              <option value="fixed_per_night">A fixed sum for a night</option>
-              <option value="none">The owner pays nothing</option>
-            </select>
-          </Row>
-          {v.costs.startsWith("fixed") && (
-            <Row label={`For each ${v.costs === "fixed_per_stay" ? "stay" : "night"}, ${v.currency}`} wide={v.pay !== "none"}>
-              <input required inputMode="decimal" className={inputCls} value={v.costSum} onChange={(e) => set({ costSum: e.target.value })} />
-            </Row>
-          )}
-          <label className="fin-tick">
-            <input type="checkbox" checked={v.high} onChange={(e) => set({ high: e.target.checked })} />
-            Free nights also count in high season
-          </label>
           <label className="fin-tick">
             <input type="checkbox" checked={v.move} onChange={(e) => set({ move: e.target.checked })} />
             The owner can ask for nights when a guest is booked, and we move the guest
