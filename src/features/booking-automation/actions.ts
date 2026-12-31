@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
@@ -15,117 +15,110 @@ import { requireOrgId } from "@/features/auth/require-org";
 import {
   automationRuleIdSchema,
   bookingIdSchema,
-  createAutomationRuleSchema,
+  offsetMinutes,
+  taskRuleFormSchema,
+  taskTitle,
+  type TaskRuleForm,
 } from "./schema";
+import { checklistTemplates } from "@/lib/db/schema/operations";
+import { baliDate } from "@/lib/stay-dates";
+import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import { automationRuleOwnedByOrg } from "./rule-scope";
-import { runBookingAutomationForBooking } from "./services";
+import { activeStaff, runBookingAutomationForBooking } from "./services";
 import type { ActionResult } from "@/features/projects/actions";
 
-export async function createBookingAutomationRuleAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
+type RuleResult = { ok: true } | { ok: false; error: string };
+
+const refresh = () => {
+  for (const path of ["/dashboard/integrations/automation", "/dashboard/integrations", "/dashboard/guest-journey/rules"]) revalidatePath(path);
+};
+
+/** Makes a rule, or changes one of the company's own. Tasks that already exist stay as they are. */
+export async function saveTaskRuleAction(input: TaskRuleForm): Promise<RuleResult> {
   await requirePermission("automation.write");
-  const parsed = createAutomationRuleSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: "Please review the form.",
-      fieldErrors: parsed.error.flatten().fieldErrors,
-    };
-  }
+  const parsed = taskRuleFormSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
-  const d = parsed.data;
+  const v = parsed.data;
+  const projectId = v.place.startsWith("p:") ? v.place.slice(2) : null;
+  const villaId = v.place.startsWith("v:") ? v.place.slice(2) : null;
 
-  const [row] = await db
-    .insert(bookingAutomationRules)
-    .values({
-      organizationId,
-      ruleName: d.ruleName,
-      triggerEvent: d.triggerEvent,
-      taskCategory: d.taskCategory,
-      taskTypeKey: d.taskTypeKey && d.taskTypeKey !== "" ? d.taskTypeKey : null,
-      checklistTemplateKey:
-        d.checklistTemplateKey && d.checklistTemplateKey !== ""
-          ? d.checklistTemplateKey
-          : null,
-      titleTemplate: d.titleTemplate,
-      dueOffsetMinutes: d.dueOffsetMinutes,
-      priority: d.priority,
-      projectId: d.projectId ?? null,
-      villaId: d.villaId ?? null,
-      assignedTo: d.assignedTo ?? null,
-      assignedRole: d.assignedRole && d.assignedRole !== "" ? d.assignedRole : null,
-    })
-    .returning({ id: bookingAutomationRules.id });
+  if (!(await anchorsInOrg(db, { villaId, projectId }, organizationId))) return { ok: false, error: "This villa was not found." };
+  if (v.assignedTo && !(await activeStaff(organizationId, v.assignedTo))) return { ok: false, error: "This person was not found." };
 
+  const row = {
+    ruleName: v.name,
+    // Rules run when a booking comes; this says which end of the stay the time counts from.
+    triggerEvent: v.anchor === "check-in" ? "checkin_due" : "checkout_due",
+    taskCategory: v.kind,
+    checklistTemplateKey: v.checklistKey || null,
+    titleTemplate: taskTitle(v.name, v.anchor),
+    dueOffsetMinutes: offsetMinutes(v),
+    priority: v.priority,
+    projectId,
+    villaId,
+    assignedTo: v.assignedTo || null,
+  };
+  const newType = v.kind === "housekeeping" ? "turnover_clean" : null;
+
+  // TENANCY: a rule of another company matches no row.
+  const mine = v.id ? and(eq(bookingAutomationRules.id, v.id), ne(bookingAutomationRules.status, "archived"), automationRuleOwnedByOrg(organizationId)) : undefined;
+  const [old] = mine ? await db.select().from(bookingAutomationRules).where(mine).limit(1) : [];
+  if (v.id && !old) return { ok: false, error: "This rule is no longer there. Reload the page." };
+  // The one the rule already has may be missing from the catalogue; only a new choice is checked.
+  if (v.checklistKey && v.checklistKey !== old?.checklistTemplateKey) {
+    const [known] = await db
+      .select({ id: checklistTemplates.id })
+      .from(checklistTemplates)
+      .where(and(eq(checklistTemplates.key, v.checklistKey), eq(checklistTemplates.status, "active")))
+      .limit(1);
+    if (!known) return { ok: false, error: "This checklist was not found." };
+  }
+
+  let id = v.id;
+  let before: object | null = null;
+  if (old) {
+    before = { ruleName: old.ruleName, taskCategory: old.taskCategory, triggerEvent: old.triggerEvent, dueOffsetMinutes: old.dueOffsetMinutes, priority: old.priority, projectId: old.projectId, villaId: old.villaId, assignedTo: old.assignedTo, checklistTemplateKey: old.checklistTemplateKey };
+    await db
+      .update(bookingAutomationRules)
+      .set({ ...row, organizationId, taskTypeKey: old.taskCategory === v.kind ? old.taskTypeKey : newType, updatedAt: new Date() })
+      .where(mine);
+  } else {
+    const [made] = await db.insert(bookingAutomationRules).values({ ...row, organizationId, taskTypeKey: newType }).returning({ id: bookingAutomationRules.id });
+    id = made.id;
+  }
   await recordAuditEvent({
+    organizationId,
     actorUserId: me?.id ?? null,
-    action: "automation.rule.create",
+    action: v.id ? "automation.rule.update" : "automation.rule.create",
     entityType: "booking_automation_rule",
-    entityId: row.id,
-    after: { ruleName: d.ruleName, trigger: d.triggerEvent },
+    entityId: id!,
+    before,
+    after: row,
   });
-
-  revalidatePath("/dashboard/integrations/automation");
+  refresh();
   return { ok: true };
 }
 
-export async function updateBookingAutomationRuleAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
+/** Takes a rule off the list. Its tasks and its history stay. */
+export async function removeTaskRuleAction(id: string): Promise<RuleResult> {
   await requirePermission("automation.write");
-  const parsedId = automationRuleIdSchema.safeParse({ id: formData.get("id") });
-  const parsed = createAutomationRuleSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsedId.success || !parsed.success) {
-    return {
-      ok: false,
-      error: "Please review the form.",
-    };
-  }
+  const parsed = automationRuleIdSchema.safeParse({ id });
   const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
+  if (!parsed.success || !db) return { ok: false, error: "This rule is no longer there. Reload the page." };
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
-  const d = parsed.data;
-
-  await db
+  const [row] = await db
     .update(bookingAutomationRules)
-    .set({
-      ruleName: d.ruleName,
-      triggerEvent: d.triggerEvent,
-      taskCategory: d.taskCategory,
-      taskTypeKey: d.taskTypeKey && d.taskTypeKey !== "" ? d.taskTypeKey : null,
-      checklistTemplateKey:
-        d.checklistTemplateKey && d.checklistTemplateKey !== ""
-          ? d.checklistTemplateKey
-          : null,
-      titleTemplate: d.titleTemplate,
-      dueOffsetMinutes: d.dueOffsetMinutes,
-      priority: d.priority,
-      assignedTo: d.assignedTo ?? null,
-    })
-    // TENANCY: an attacker-supplied rule id from another org matches no row.
-    .where(
-      and(
-        eq(bookingAutomationRules.id, parsedId.data.id),
-        automationRuleOwnedByOrg(organizationId),
-      ),
-    );
-
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "automation.rule.update",
-    entityType: "booking_automation_rule",
-    entityId: parsedId.data.id,
-    after: { ruleName: d.ruleName },
-  });
-
-  revalidatePath("/dashboard/integrations/automation");
+    .set({ status: "archived", organizationId, updatedAt: new Date() })
+    .where(and(eq(bookingAutomationRules.id, parsed.data.id), ne(bookingAutomationRules.status, "archived"), automationRuleOwnedByOrg(organizationId)))
+    .returning({ id: bookingAutomationRules.id, name: bookingAutomationRules.ruleName });
+  if (!row) return { ok: false, error: "This rule is no longer there. Reload the page." };
+  await recordAuditEvent({ organizationId, actorUserId: me?.id ?? null, action: "automation.rule.archive", entityType: "booking_automation_rule", entityId: row.id, before: { ruleName: row.name } });
+  refresh();
   return { ok: true };
 }
 
@@ -169,11 +162,8 @@ export async function runBookingAutomationActionForBooking(
   return { ok: true };
 }
 
-/**
- * Run automation for the most recent N bookings. Useful as a safety net
- * after enabling automation on an existing platform.
- */
-export async function runBookingAutomationForRecentBookingsAction(
+/** Applies the rules to the stays that are still ahead: for a new rule, or bookings that came before the rules. */
+export async function runBookingAutomationForUpcomingBookingsAction(
   _prev: ActionResult | null,
   _formData: FormData,
 ): Promise<ActionResult> {
@@ -182,14 +172,14 @@ export async function runBookingAutomationForRecentBookingsAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const organizationId = await requireOrgId();
 
-  // TENANCY: only run automation over the caller's own recent bookings.
-  const recent = await db
+  // TENANCY: only the caller's own bookings.
+  const ahead = await db
     .select({ id: bookings.id })
     .from(bookings)
-    .where(eq(bookings.organizationId, organizationId))
-    .orderBy(desc(bookings.createdAt))
-    .limit(50);
-  for (const b of recent) {
+    .where(and(eq(bookings.organizationId, organizationId), gte(bookings.checkOut, baliDate()), inArray(bookings.status, ["tentative", "confirmed", "checked_in"])))
+    .orderBy(asc(bookings.checkIn))
+    .limit(200);
+  for (const b of ahead) {
     await runBookingAutomationForBooking(b.id);
   }
   revalidatePath("/dashboard/integrations/automation");
@@ -204,7 +194,7 @@ export async function seedDefaultBookingAutomationRulesAction(
   await requirePermission("automation.write");
   const organizationId = await requireOrgId();
   const { createDefaultBookingAutomationRulesIfMissing } = await import("./services");
-  await createDefaultBookingAutomationRulesIfMissing(organizationId);
+  await createDefaultBookingAutomationRulesIfMissing(organizationId, { again: true });
   revalidatePath("/dashboard/integrations/automation");
   return { ok: true };
 }

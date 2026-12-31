@@ -1,49 +1,56 @@
 import { z } from "zod";
 
-const optionalUuid = z
-  .string()
-  .uuid()
-  .optional()
-  .or(z.literal(""))
-  .transform((v) => (v === "" ? undefined : v));
+export const TASK_KINDS = {
+  housekeeping: "Cleaning",
+  inspection: "Check of the villa",
+  maintenance: "Repair or care",
+  concierge: "Guest service",
+  procurement: "Purchase",
+  admin: "Office",
+} as const;
+export type TaskKind = keyof typeof TASK_KINDS;
 
-export const triggerEventEnum = z.enum([
-  "booking_created",
-  "booking_updated",
-  "booking_cancelled",
-  "checkout_due",
-  "checkin_due",
-]);
+const UNIT_MINUTES = { minutes: 1, hours: 60, days: 1440 } as const;
+export type OffsetUnit = keyof typeof UNIT_MINUTES;
+const MAX_DAYS = 30;
 
-export const taskCategoryEnum = z.enum([
-  "housekeeping",
-  "inspection",
-  "maintenance",
-  "concierge",
-  "guest_request",
-  "procurement",
-  "admin",
-]);
+/** What the form of a rule sends. `place`: "" = all villas, "p:<id>" = a project, "v:<id>" = one villa. */
+export const taskRuleFormSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    name: z.string().trim().min(2, "Give the task a name.").max(120).regex(/^[^{}]*$/, "Leave out the { } signs."),
+    kind: z.enum(Object.keys(TASK_KINDS) as [TaskKind, ...TaskKind[]]),
+    anchor: z.enum(["check-in", "check-out"]),
+    side: z.enum(["before", "after"]),
+    amount: z.string().trim().regex(/^\d{1,5}$/, "Write the time as a whole number.").transform(Number),
+    unit: z.enum(["minutes", "hours", "days"]),
+    priority: z.enum(["low", "normal", "high", "urgent"]),
+    place: z.string().regex(/^([pv]:[0-9a-f-]{36})?$/i, "Pick the villas again."),
+    checklistKey: z.string().max(80),
+    assignedTo: z.string().uuid().or(z.literal("")),
+  })
+  .superRefine((v, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (v.amount * UNIT_MINUTES[v.unit] > MAX_DAYS * 1440) fail(`Choose at most ${MAX_DAYS} days.`);
+    if (v.kind === "housekeeping" && v.anchor === "check-out" && v.side === "before" && v.amount > 0)
+      fail("The guest is still in the villa before the check-out. For a cleaning during the stay, count from the check-in.");
+  });
+export type TaskRuleForm = z.input<typeof taskRuleFormSchema>;
 
-export const createAutomationRuleSchema = z.object({
-  ruleName: z.string().min(2).max(200),
-  triggerEvent: triggerEventEnum,
-  taskCategory: taskCategoryEnum,
-  taskTypeKey: z.string().max(80).optional().or(z.literal("")),
-  checklistTemplateKey: z.string().max(80).optional().or(z.literal("")),
-  titleTemplate: z.string().min(2).max(300),
-  dueOffsetMinutes: z.coerce.number().int().min(-60 * 24 * 7).max(60 * 24 * 7).default(0),
-  priority: z.enum(["low", "normal", "high", "urgent"]).default("normal"),
-  projectId: optionalUuid,
-  villaId: optionalUuid,
-  assignedTo: optionalUuid,
-  assignedRole: z.string().max(60).optional().or(z.literal("")),
-});
+export const offsetMinutes = (v: { side: "before" | "after"; amount: number; unit: OffsetUnit }): number =>
+  (v.side === "before" ? -1 : 1) * v.amount * UNIT_MINUTES[v.unit] || 0;
+
+/** The other way round, in the largest unit that divides the time. */
+export function offsetParts(minutes: number): { side: "before" | "after"; amount: string; unit: OffsetUnit } {
+  const m = Math.abs(minutes);
+  const unit = m > 0 && m % 1440 === 0 ? "days" : m % 60 === 0 ? "hours" : "minutes";
+  return { side: minutes < 0 ? "before" : "after", amount: String(m / UNIT_MINUTES[unit]), unit };
+}
+
+export const taskTitle = (name: string, anchor: "check-in" | "check-out") => `${name} · {villa} · ${anchor === "check-in" ? "{checkin_date}" : "{checkout_date}"}`;
 
 export const automationRuleIdSchema = z.object({ id: z.string().uuid() });
 export const bookingIdSchema = z.object({ bookingId: z.string().uuid() });
-
-export type CreateAutomationRuleInput = z.infer<typeof createAutomationRuleSchema>;
 
 /**
  * Default rules seeded at first run when the table is empty. Mirrored in

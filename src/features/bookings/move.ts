@@ -262,7 +262,7 @@ export async function moveTasks(tx: DbExecutor, organizationId: string, b: Booki
   const departure = Date.parse(`${b.checkOut}T11:00:00Z`);
   for (const t of tasks) {
     const due = t.dueAt?.getTime();
-    const forArrival = t.category === "inspection" || (due !== undefined && Math.abs(due - arrival) < Math.abs(due - departure));
+    const forArrival = due === undefined ? t.category === "inspection" : Math.abs(due - arrival) < Math.abs(due - departure);
     const dueDays = forArrival ? inDays : outDays;
     await tx
       .update(operationTasks)

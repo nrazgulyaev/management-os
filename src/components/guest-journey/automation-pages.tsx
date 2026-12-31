@@ -5,6 +5,8 @@ import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { listStaff } from "@/features/inbox/inbox-queries";
+import { ruleTime } from "@/components/integrations/words";
+import { ruleAnchor } from "@/features/booking-automation/due";
 import { listBookingAutomationRules } from "@/features/booking-automation/services";
 import { previewAutomation, toAutomationRule, type PreviewRow } from "@/features/guest-journey/runner";
 import { listAutomationHistory, listBuilderOptions, listGuestJourneyRules, type AutomationHistoryRow } from "@/features/guest-journey/services";
@@ -100,10 +102,11 @@ export async function AutomationList() {
               <Row
                 key={r.id}
                 name={r.ruleName}
-                detail={`Task when a booking is made, ${r.taskCategory.replace(/_/g, " ")}${r.villaCode ? `, ${r.villaCode}` : ""}`}
+                href="/dashboard/integrations/automation"
+                detail={`Task. ${ruleTime({ ...r, anchor: ruleAnchor(r) })}${r.villaCode ? `, ${r.villaCode}` : ""}`}
                 status={r.status}
                 extra={
-                  hasPermission(ctx, "automation.write") && r.status !== "archived" ? (
+                  hasPermission(ctx, "automation.write") && r.own ? (
                     <AutomationButton kind="taskRule" fields={{ id: r.id, on: String(r.status !== "active") }} label={r.status === "active" ? "Pause" : "Switch on"} />
                   ) : null
                 }
