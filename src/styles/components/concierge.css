@@ -521,7 +521,7 @@
   color: var(--ink-2);
   cursor: pointer;
 }
-[data-product="management"] .template-picker .tp-cat.is-on { background: var(--accent); color: var(--inverted-fg); border-color: var(--ink); }
+[data-product="management"] .template-picker .tp-cat.is-on { background: var(--accent); color: var(--inverted-fg); border-color: var(--accent); }
 [data-product="management"] .template-picker .tp-list { overflow-y: auto; padding: 6px; }
 [data-product="management"] .template-picker .tp-empty { padding: 18px; text-align: center; color: var(--ink-3); font-size: 12px; }
 [data-product="management"] .template-picker .tp-row {

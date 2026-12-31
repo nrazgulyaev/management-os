@@ -41,7 +41,7 @@
 .flip i { position: relative; width: 46px; height: 27px; border-radius: 99px; background: var(--t-line-strong); transition: background 0.16s; }
 .flip i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(43, 33, 26, 0.3); transition: translate 0.16s; }
 .flip [aria-checked="true"] { color: var(--t-ink); }
-.flip [aria-checked="true"] i { background: var(--t-second); }
+.flip [aria-checked="true"] i { background: var(--t-accent); }
 .flip [aria-checked="true"] i::after { translate: 19px 0; }
 .flip button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 3px; border-radius: 99px; }
 .flip button span { min-width: 26px; text-align: left; }
@@ -66,7 +66,7 @@
 .role-list { display: grid; gap: 2px; margin: 0 -12px; padding: 0; list-style: none; }
 .role-list button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; padding: 8px 14px; border-radius: 14px; font-size: 15.5px; text-align: left; color: var(--t-ink); cursor: pointer; }
 .role-list button:hover { background: var(--t-canvas); }
-.role-list button[aria-pressed="true"] { background: var(--t-second); color: #fff; }
+.role-list button[aria-pressed="true"] { background: var(--t-accent-weak); color: var(--t-accent-deep); box-shadow: inset 0 0 0 1.5px var(--t-accent); }
 .role-list button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
 .role-list b { font-weight: 500; }
 .role-list em { margin-left: 8px; font-size: 13px; font-style: normal; opacity: 0.8; }
@@ -79,7 +79,7 @@
 .role-sections label { display: flex; align-items: center; gap: 14px; min-height: 46px; border-bottom: 1px solid var(--t-line-soft); font-size: 15.5px; color: var(--t-ink-3); cursor: pointer; }
 .role-sections label:has(:checked) { color: var(--t-ink); }
 .role-sections fieldset:disabled label { cursor: default; }
-.role-sections input { width: 20px; height: 20px; accent-color: var(--t-second); }
+.role-sections input { width: 20px; height: 20px; accent-color: var(--t-accent); }
 .role-sections small { margin-left: auto; font-size: 13.5px; color: var(--t-accent-deep); }
 .role-save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px -8px -8px; padding: 14px 8px; background: var(--t-paper); }
 .role-save p { flex: 1 1 260px; margin: 0; font-size: 14.5px; color: var(--t-ink-2); }
