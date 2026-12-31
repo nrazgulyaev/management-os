@@ -222,6 +222,9 @@ export const approvalThresholds = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
 
+    /** NULL = the standard set, used by a company without rows of its own (0320). */
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+
     /** See migration CHECK for full enum */
     thresholdType: text("threshold_type").notNull(),
 
@@ -250,6 +253,7 @@ export const approvalThresholds = pgTable(
   (t) => [
     index("approval_thresholds_type_idx").on(t.thresholdType),
     index("approval_thresholds_active_idx").on(t.isActive),
+    index("approval_thresholds_organization_idx").on(t.organizationId),
   ],
 );
 

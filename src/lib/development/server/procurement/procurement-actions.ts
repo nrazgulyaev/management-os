@@ -28,6 +28,7 @@ import {
   isRoleSufficient,
   type ApprovalThresholdRow,
 } from "./approval-helpers";
+import { companyThresholds, ensureOwnThresholds, patchCompanyThreshold } from "./approval-thresholds-store";
 import { userFacing } from "@/lib/errors/user-error-pure";
 import { requireOrgStaff } from "@/features/auth/require-staff";
 
@@ -178,15 +179,7 @@ export async function transitionPurchaseRequest(
     if (parsed.newStatus === "approved") {
       const amount =
         pr.estimatedCostMinor != null ? BigInt(pr.estimatedCostMinor) : 0n;
-      const thresholds = await tx
-        .select()
-        .from(approvalThresholds)
-        .where(
-          and(
-            eq(approvalThresholds.thresholdType, "purchase_request"),
-            eq(approvalThresholds.isActive, true),
-          ),
-        );
+      const thresholds = await companyThresholds(tx, organizationId);
       const decision = lookupRequiredApproval({
         thresholdType: "purchase_request",
         amountMinor: amount,
@@ -620,12 +613,7 @@ export async function getPurchaseRequest(requestId: string) {
 export async function listApprovalThresholds() {
   return userFacing(async () => {
   await requireOrgStaff();
-  const db = requireDb();
-  return await db
-    .select()
-    .from(approvalThresholds)
-    .where(eq(approvalThresholds.isActive, true))
-    .orderBy(approvalThresholds.thresholdType, approvalThresholds.amountMinorMin);
+  return companyThresholds(requireDb(), await requireOrgId());
 });
 }
 
@@ -638,7 +626,8 @@ function toBig(v: bigint | string | number): bigint {
 // Stage 6.P5.F — approval-thresholds CRUD (Tier 3 P3.6 closure).
 //
 // The matrix is operator-configurable from the settings UI. Backed by the
-// `approval_thresholds` table seeded by migration 0047. Every mutation
+// `approval_thresholds` table: a company edits its own copy of the standard set
+// (migrations 0047, 0320). Every mutation
 // requires a director (or higher) — guarded by `requireInternalUser` +
 // `isRoleSufficient`.
 // ---------------------------------------------------------------------------
@@ -666,10 +655,13 @@ export async function createApprovalThreshold(
     throw new Error("createApprovalThreshold: director role required");
   }
   const parsed = upsertThresholdSchema.parse(input);
-  const db = requireDb();
-  const [row] = await db
+  const organizationId = await requireOrgId();
+  return requireDb().transaction(async (tx) => {
+  await ensureOwnThresholds(tx, organizationId);
+  const [row] = await tx
     .insert(approvalThresholds)
     .values({
+      organizationId,
       thresholdType: parsed.thresholdType,
       amountMinorMin: parsed.amountMinorMin,
       amountMinorMax: parsed.amountMinorMax ?? null,
@@ -681,6 +673,7 @@ export async function createApprovalThreshold(
     })
     .returning({ id: approvalThresholds.id });
   return { id: row.id };
+  });
 });
 }
 
@@ -694,8 +687,7 @@ export async function updateApprovalThreshold(
     throw new Error("updateApprovalThreshold: director role required");
   }
   const parsed = upsertThresholdSchema.partial().parse(input);
-  const db = requireDb();
-  const patch: Record<string, unknown> = { updatedAt: new Date() };
+  const patch: Partial<typeof approvalThresholds.$inferInsert> = {};
   if (parsed.thresholdType !== undefined) patch.thresholdType = parsed.thresholdType;
   if (parsed.amountMinorMin !== undefined)
     patch.amountMinorMin = parsed.amountMinorMin;
@@ -707,10 +699,7 @@ export async function updateApprovalThreshold(
     patch.requiredApproverCount = parsed.requiredApproverCount;
   if (parsed.notes !== undefined) patch.notes = parsed.notes;
   if (parsed.isActive !== undefined) patch.isActive = parsed.isActive;
-  await db
-    .update(approvalThresholds)
-    .set(patch)
-    .where(eq(approvalThresholds.id, id));
+  await patchCompanyThreshold(requireDb(), await requireOrgId(), id, patch);
 });
 }
 
@@ -720,11 +709,7 @@ export async function deactivateApprovalThreshold(id: string): Promise<void> {
   if (!user.roles.some((r) => isRoleSufficient(r, "director"))) {
     throw new Error("deactivateApprovalThreshold: director role required");
   }
-  const db = requireDb();
-  await db
-    .update(approvalThresholds)
-    .set({ isActive: false, updatedAt: new Date() })
-    .where(eq(approvalThresholds.id, id));
+  await patchCompanyThreshold(requireDb(), await requireOrgId(), id, { isActive: false });
 });
 }
 
