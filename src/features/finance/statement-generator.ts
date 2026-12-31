@@ -36,8 +36,9 @@ import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { ownerPaysTax, ownerRules } from "@/features/owner-taxes/queries";
 import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
 import { billedLines, inCurrency, notInServiceCharge } from "@/features/service-charge/statement";
-import { equalPart, feeBaseMinor, isOwningCost, membersOn, poolOn } from "@/features/villa-pools/pure";
-import { memberships, postPoolExtras } from "@/features/villa-pools/queries";
+import { feeBaseMinor, isOwningCost, nightShares, partOfCost, partOfStay } from "@/features/villa-pools/pure";
+import { ownStays } from "@/features/service-charge/cleanings";
+import { FAR, memberships, postPoolExtras } from "@/features/villa-pools/queries";
 import { requireOrgId } from "@/features/auth/require-org";
 import { salariesAsOneLine } from "./salary-line-pure";
 import { resolveOrCreatePeriod } from "./statement-generation";
@@ -559,9 +560,11 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     for (const vs of villaShares) {
       const villaId = vs.s.villaId!;
       // A villa in a rental pool gets an equal part of what every villa of the pool earned
-      // while it was a member, and none of its own bookings whole (migration 0290).
+      // on the nights it was in the pool, and none of its own bookings whole (migration 0290).
+      // While its owner lives in it, a villa is out of the pool.
       const inPools = await memberships(db, input.organizationId, periodStart, periodEnd, villaId);
       const poolVillaIds = [...new Set([villaId, ...inPools.map((m) => m.villaId)])];
+      const lived = inPools.length ? await ownStays(db, input.organizationId, poolVillaIds, periodStart, FAR) : [];
       const sharePct = Number(vs.s.sharePercent);
       const sharePctFactor = sharePct / 100;
       const projectId = vs.s.projectId ?? null;
@@ -585,6 +588,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
                b.booking_code       AS booking_code,
                b.notes              AS notes,
                b.check_in::text     AS check_in,
+               b.check_out::text    AS check_out,
                b.nights::text       AS nights,
                b.gross_amount::text AS gross,
                b.channel_fee_amount::text AS channel_fee,
@@ -606,17 +610,19 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         booking_code: string;
         notes: string | null;
         check_in: string;
+        check_out: string;
         nights: string;
         gross: string;
         channel_fee: string;
         currency: string;
       }>(bookingRows)) {
         const isUsd = b.currency === "USD";
-        const poolId = poolOn(inPools, b.villa_id, b.check_in);
-        const members = poolId ? membersOn(inPools, poolId, b.check_in) : [b.villa_id];
-        if (!members.includes(villaId)) continue;
-        const grossIdrMinor = equalPart(toIdrMinor(Number(b.gross || 0), isUsd), members, villaId);
-        const channelFeeIdrMinor = equalPart(toIdrMinor(Number(b.channel_fee || 0), isUsd), members, villaId);
+        const shares = nightShares(inPools, lived, { villaId: b.villa_id, checkIn: b.check_in, checkOut: b.check_out });
+        const mine = shares.filter((s) => s.members.includes(villaId));
+        if (mine.length === 0) continue;
+        const pooled = shares.some((s) => s.poolId);
+        const grossIdrMinor = partOfStay(toIdrMinor(Number(b.gross || 0), isUsd), shares, villaId);
+        const channelFeeIdrMinor = partOfStay(toIdrMinor(Number(b.channel_fee || 0), isUsd), shares, villaId);
         // Per-booking share split — Math.round to match statement-generation.ts.
         const ownerGross = BigInt(Math.round(Number(grossIdrMinor) * sharePctFactor));
         const ownerChannelFee = BigInt(
@@ -631,8 +637,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           source_id: b.id,
           category: "revenue",
           // The guest of a neighbour's villa is not this owner's business.
-          description: poolId
-            ? `Pool, 1/${members.length} of ${b.booking_code} · villa ${b.villa_code} · ${Number(b.nights || 0)}n from ${b.check_in}`
+          description: pooled
+            ? `Pool, ${shares.length === 1 ? `1/${mine[0]!.members.length}` : mine.map((s) => `1/${s.members.length} for ${s.nights}n`).join(" + ")} of ${b.booking_code} · villa ${b.villa_code} · ${Number(b.nights || 0)}n from ${b.check_in}`
             : `${b.booking_code} · ${guestName} · ${Number(b.nights || 0)}n from ${b.check_in}`,
           amount_minor: ownerGross,
           currency,
@@ -759,9 +765,10 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
               .orderBy(expenseLines.expenseDate, expenseLines.id)
           : [];
         for (const e of poolCosts) {
-          const members = membersOn(inPools, e.villaPoolId!, e.expenseDate);
-          const part = equalPart(expenseLineToIdrMinor(e.amountMinor.toString(), e.currency), members, villaId);
-          const ownerShare = BigInt(Math.round(Number(part) * sharePctFactor));
+          // Extra cleanings and laundry are one sum for the month; any other cost has its day.
+          const wholeMonth = e.importKey?.startsWith("pool:");
+          const part = partOfCost(inPools, lived, { poolId: e.villaPoolId!, amountMinor: expenseLineToIdrMinor(e.amountMinor.toString(), e.currency), day: wholeMonth ? null : e.expenseDate, month: periodMonth }, villaId);
+          const ownerShare = BigInt(Math.round(Number(part.minor) * sharePctFactor));
           if (ownerShare === 0n) continue;
           totalExpensesMinor += ownerShare;
           pushLine({
@@ -769,7 +776,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             source_table: "expense_lines",
             source_id: e.id,
             category: `${e.expenseType} (pool)`,
-            description: `Pool, 1/${members.length} of ${e.description}`,
+            description: `Pool, ${part.of} of ${e.description}`,
             amount_minor: -ownerShare,
             currency,
             owner_visible: true,
@@ -1663,18 +1670,18 @@ export async function listStatementTargets(
                             AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
               OR EXISTS (SELECT 1 FROM service_charge_bills c JOIN service_charge_runs r ON r.id = c.run_id
                           WHERE c.villa_id = v.id AND r.cancelled_at IS NULL AND r.month = ${periodMonth}::date)
-              -- a stay in another villa of its pool, or a cost of the pool, while it was a member
+              -- a night in another villa of its pool, or a cost of the pool, while it was a member
               OR EXISTS (SELECT 1 FROM villa_pool_members me
                           WHERE me.villa_id = v.id
                             AND (EXISTS (SELECT 1 FROM villa_pool_members mate JOIN bookings b ON b.villa_id = mate.villa_id
                                           WHERE mate.pool_id = me.pool_id AND b.status IN ('confirmed','checked_in','checked_out')
                                             AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
-                                            AND daterange(me.from_date, me.to_date, '[]') @> b.check_in
-                                            AND daterange(mate.from_date, mate.to_date, '[]') @> b.check_in)
+                                            AND daterange(me.from_date, me.to_date, '[]') * daterange(mate.from_date, mate.to_date, '[]') && daterange(b.check_in, greatest(b.check_out, b.check_in + 1)))
                                  OR EXISTS (SELECT 1 FROM expense_lines e
                                              WHERE e.villa_pool_id = me.pool_id AND e.status = 'posted'
                                                AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date
-                                               AND daterange(me.from_date, me.to_date, '[]') @> e.expense_date))))`),
+                                               AND (daterange(me.from_date, me.to_date, '[]') @> e.expense_date
+                                                    OR (e.import_key LIKE 'pool:%' AND daterange(me.from_date, me.to_date, '[]') && daterange(${periodMonth}::date, (${periodMonth}::date + interval '1 month')::date)))))))`),
   );
 }
 

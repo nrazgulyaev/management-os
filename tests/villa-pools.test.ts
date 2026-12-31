@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { bearerColumns, bearerOf } from "../src/features/expenses/expense-types";
 import { guessSettings, planSheet } from "../src/features/expenses/sheet-pure";
 import { NO_TERMS, missingTerms } from "../src/features/owner-taxes/pure";
-import { equalPart, feeBaseMinor, includedCleanings, isOwningCost, lastDay, membersOn, poolNorm, poolOn, suggestPools, type Membership } from "../src/features/villa-pools/pure";
+import { equalPart, feeBaseMinor, isOwningCost, lastDay, membersOn, nightShares, partOfCost, partOfStay, poolOn, suggestPools, type Membership } from "../src/features/villa-pools/pure";
+import { splitCleanings, type VillaMonth } from "../src/features/service-charge/who-pays-pure";
 
 const six: Membership[] = ["a", "b", "c", "d", "e", "f"].map((villaId) => ({ poolId: "p", villaId, from: "2026-01-01", to: null }));
 
@@ -26,15 +27,83 @@ test("only the villas in the pool on that day share", () => {
   assert.equal(poolOn(all, "d", "2026-12-15"), "p");
 });
 
+const split = (more: Partial<VillaMonth>) => splitCleanings({ villaId: "a", month: "2026-12", perWeek: 2, memberships: six, stays: [], from: null, to: null, cleanings: [], ...more });
+const days = (...n: number[]) => n.map((d) => `2026-12-${String(d).padStart(2, "0")}`);
+const poolPart = (more: Partial<VillaMonth>) => split(more).pools.get("p");
+
 test("the cleaning norm follows the days of the month and of each villa", () => {
-  assert.equal(includedCleanings(2, 7), 2);
-  assert.equal(includedCleanings(2, 31), 9);
-  assert.equal(includedCleanings(2, 28), 8);
-  assert.equal(poolNorm(six, "p", 2, "2026-02"), 48);
-  assert.equal(poolNorm(six, "p", 2, "2026-12"), 54);
-  assert.equal(poolNorm([{ poolId: "p", villaId: "a", from: "2026-12-18", to: null }], "p", 2, "2026-12"), 4);
-  assert.equal(poolNorm([{ poolId: "p", villaId: "a", from: "2026-01-01", to: "2026-11-30" }], "p", 2, "2026-12"), 0);
+  assert.equal(poolPart({})!.norm, 9);
+  assert.equal(poolPart({ month: "2026-02" })!.norm, 8);
+  assert.equal(poolPart({ memberships: [{ poolId: "p", villaId: "a", from: "2026-12-18", to: null }] })!.norm, 9);
+  assert.equal(poolPart({ from: "2026-12-18", memberships: [{ poolId: "p", villaId: "a", from: "2026-12-18", to: null }] })!.norm, 4);
+  assert.equal(poolPart({ memberships: [{ poolId: "p", villaId: "a", from: "2026-01-01", to: "2026-11-30" }] }), undefined);
   assert.equal(lastDay("2028-02"), "2028-02-29");
+});
+
+test("rented in the pool: the pool pays; outside a pool: the villa pays", () => {
+  const cleanings = days(1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21);
+  const pooled = split({ cleanings });
+  assert.equal(pooled.own.extra, 0);
+  assert.deepEqual(pooled.pools.get("p"), { done: 11, norm: 9 });
+  const alone = split({ cleanings, memberships: [] });
+  assert.deepEqual(alone.own, { done: 11, inStay: 0, extra: 2 });
+  assert.equal(alone.pools.size, 0);
+});
+
+test("while the owner lives in a pooled villa, the villa pays for what is beyond its days", () => {
+  const stays = [{ villaId: "a", from: "2026-12-10", to: "2026-12-17" }];
+  // The 10th is the clean after a guest, the 17th the one after the owner.
+  const s = split({ stays, cleanings: days(1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 20, 24, 28) });
+  assert.deepEqual(s.own, { done: 4, inStay: 4, extra: 2 });
+  assert.deepEqual(s.pools.get("p"), { done: 9, norm: 7 });
+  // 13 done, 9 included, 4 extra: 2 for the owner and 2 for the pool.
+  assert.equal(s.own.extra + 9 - 7, 13 - 9);
+});
+
+test("nobody pays extra while the villa is within its month, and what the owner leaves unused goes to the pool", () => {
+  const stays = [{ villaId: "a", from: "2026-12-10", to: "2026-12-17" }];
+  const within = split({ stays, cleanings: days(2, 11, 13, 15, 17, 20) });
+  assert.equal(within.own.extra, 0);
+  assert.deepEqual(within.pools.get("p"), { done: 2, norm: 5 });
+  assert.deepEqual(split({ stays, cleanings: days(2) }).pools.get("p"), { done: 1, norm: 9 });
+});
+
+test("every extra cleaning has exactly one payer, whatever the days", () => {
+  const two: Membership[] = [{ poolId: "p", villaId: "a", from: "2026-12-05", to: "2026-12-14" }, { poolId: "q", villaId: "a", from: "2026-12-20", to: null }];
+  for (let seed = 1; seed <= 400; seed++) {
+    const cleanings = days(...Array.from({ length: 31 }, (_, i) => i + 1).filter((d) => (d * 7919 * seed) % 11 < seed % 12));
+    const from = 1 + (seed % 25);
+    const s = split({ memberships: seed % 3 ? two : six, cleanings, stays: [{ villaId: "a", from: days(from)[0]!, to: days(from + (seed % 7))[0]! }] });
+    const pools = [...s.pools.values()];
+    assert.equal(s.own.done + pools.reduce((n, p) => n + p.done, 0), cleanings.length);
+    assert.equal(s.own.done - s.own.extra + pools.reduce((n, p) => n + p.norm, 0), 9);
+    assert.ok(pools.every((p) => p.norm >= 0));
+  }
+});
+
+const three: Membership[] = ["a", "b", "c"].map((villaId) => ({ poolId: "p", villaId, from: "2026-12-01", to: null }));
+const home = [{ villaId: "a", from: "2026-12-12", to: "2026-12-15" }];
+
+test("a villa gets no part of the nights its owner lives in it, and comes back after", () => {
+  // Ten nights from the 10th: seven shared by three villas, three by two.
+  const shares = nightShares(three, home, { villaId: "b", checkIn: "2026-12-10", checkOut: "2026-12-20" });
+  assert.deepEqual(shares.map((s) => [s.nights, s.members]), [[7, ["a", "b", "c"]], [3, ["b", "c"]]]);
+  const parts = ["a", "b", "c"].map((id) => partOfStay(3_000_000n, shares, id));
+  assert.deepEqual(parts, [700_000n, 1_150_000n, 1_150_000n]);
+  assert.equal(["a", "b", "c"].reduce((n, id) => n + partOfStay(1_000_001n, shares, id), 0n), 1_000_001n);
+  // Without the owner's stay nothing changes.
+  assert.deepEqual(nightShares(three, [], { villaId: "b", checkIn: "2026-12-10", checkOut: "2026-12-20" }), [{ poolId: "p", members: ["a", "b", "c"], nights: 10 }]);
+  // The night of the departure day is shared again.
+  assert.deepEqual(nightShares(three, home, { villaId: "b", checkIn: "2026-12-15", checkOut: "2026-12-16" })[0]!.members, ["a", "b", "c"]);
+});
+
+test("a pool cost follows its day, a cost of the whole month the nights in the pool", () => {
+  const cost = { poolId: "p", amountMinor: 900n, month: "2026-12" };
+  assert.deepEqual(partOfCost(three, home, { ...cost, day: "2026-12-13" }, "a"), { minor: 0n, of: "" });
+  assert.deepEqual(partOfCost(three, home, { ...cost, day: "2026-12-13" }, "b"), { minor: 450n, of: "1/2" });
+  assert.deepEqual(partOfCost(three, home, { ...cost, day: "2026-12-20" }, "a"), { minor: 300n, of: "1/3" });
+  assert.deepEqual(partOfCost(three, home, { ...cost, amountMinor: 9000n, day: null }, "a"), { minor: 2800n, of: "28 of 90 villa nights" });
+  assert.deepEqual(partOfCost(three, [], { ...cost, day: null }, "a"), { minor: 300n, of: "1/3" });
 });
 
 test("our fee is taken from what is left after platforms, tax and guest costs, never from a loss", () => {
