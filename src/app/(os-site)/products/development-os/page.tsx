@@ -1,25 +1,8 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
-import {
-  CashForecastMock,
-  ConstructionMock,
-  InvestorPortalMock,
-  PaymentScheduleMock,
-  SalesCabinetMock,
-} from "@/components/os-site/mock-screens";
-import {
-  AgentsMock,
-  CapitalCallsMock,
-  CollectionsMock,
-  CostCategoriesMock,
-  DocumentsMock,
-  HandoverMock,
-  LifecycleMock,
-  PricingRulesMock,
-  ProcurementMock,
-  SiteReportMock,
-} from "@/components/os-site/pages/dev-mocks";
+import { Shot } from "@/components/os-site/shot";
+import { ProjectStages } from "@/components/os-site/pages/project-stages";
 import {
   CompareTable,
   CtaPair,
@@ -62,14 +45,11 @@ export default function DevelopmentOsPage() {
             <CtaPair product="dev" signIn />
           </div>
           <Stage photo="aerial" minHeight={640} className="mt-12" priority>
-            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[470px] osx-float">
-              <SalesCabinetMock />
+            <div className="absolute left-4 right-4 top-6 md:left-10 md:right-auto md:top-12 md:w-[600px] lg:w-[720px] osx-float">
+              <Shot name="win-dev" sizes="(min-width: 768px) 720px, 200vw" priority className="osx-hero-shot" />
             </div>
-            <div className="hidden md:block absolute right-10 top-16 w-[340px] osx-float-slow">
-              <ConstructionMock />
-            </div>
-            <div className="hidden md:block absolute right-28 bottom-10 w-[330px] osx-float">
-              <CashForecastMock />
+            <div className="hidden md:block absolute right-10 bottom-10 w-[380px] lg:w-[430px] osx-float-slow">
+              <Shot name="d-inventory" sizes="430px" priority />
             </div>
           </Stage>
         </div>
@@ -84,7 +64,7 @@ export default function DevelopmentOsPage() {
             strong="from parcel to keys."
             lead="Every stage lives in the same project record, so the budget you set is the budget your investors see."
           />
-          <LifecycleMock />
+          <ProjectStages />
         </div>
       </section>
 
@@ -96,7 +76,7 @@ export default function DevelopmentOsPage() {
             title="Every parcel, permit and drawing in one file."
             body="Keep land, permits, drawings and contracts attached to the project, not buried in shared drives. Your team and your investors open the same current version."
             bullets={["Projects with parcels and unit types", "Permits, drawings and specifications", "Document library with version dates"]}
-            screen={<ScreenPanel tint="lemon"><DocumentsMock title="Project documents" /></ScreenPanel>}
+            screen={<ScreenPanel tint="lemon"><Shot name="d-projects" /></ScreenPanel>}
           />
           <FeatureRow
             flip
@@ -107,8 +87,7 @@ export default function DevelopmentOsPage() {
             screen={
               <ScreenPanel tint="sky" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <CostCategoriesMock title="Budget · by category" />
-                  <ProcurementMock />
+                  <Shot name="d-budget" />
                 </div>
               </ScreenPanel>
             }
@@ -116,13 +95,13 @@ export default function DevelopmentOsPage() {
           <FeatureRow
             eyebrow="Construction"
             title="See the site without driving to it."
-            body="Schedule, daily site reports with photos, quality checks and safety records in one place. Contractors get their own portal for orders and invoices."
-            bullets={["Construction schedule with phase progress", "Site reports with photos", "QA/QC checks and safety log", "Vendor portal for orders and invoices"]}
+            body="Schedule, daily site reports with photos, quality checks and safety records in one place."
+            bullets={["Construction schedule with phase progress", "Site reports with photos", "QA/QC checks and safety log", "Contractors with their orders, invoices and ratings"]}
             screen={
               <ScreenPanel tint="sand" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <SiteReportMock />
-                  <ConstructionMock />
+                  <Shot name="d-sites" />
+                  <Shot name="d-next" />
                 </div>
               </ScreenPanel>
             }
@@ -132,12 +111,11 @@ export default function DevelopmentOsPage() {
             eyebrow="Sales CRM"
             title="From lead to signed contract, on a live unit map."
             body="Track leads, take reservations and record contracts. Pricing rules apply floor, view and early-bird adjustments, so every quote follows the same logic."
-            bullets={["Leads, reservations and contracts", "Project pricing rules", "Unit inventory map: sold, reserved, available"]}
+            bullets={["Leads, reservations and contracts", "Project pricing rules", "Unit inventory map: sold, reserved, available", "Agent register with commissions on recorded contracts"]}
             screen={
               <ScreenPanel tint="ink" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <SalesCabinetMock />
-                  <PricingRulesMock />
+                  <Shot name="d-sales" />
                 </div>
               </ScreenPanel>
             }
@@ -150,8 +128,8 @@ export default function DevelopmentOsPage() {
             screen={
               <ScreenPanel tint="paper" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <PaymentScheduleMock />
-                  <CollectionsMock />
+                  <Shot name="b-list" />
+                  <Shot name="d-collections" />
                 </div>
               </ScreenPanel>
             }
@@ -169,18 +147,11 @@ export default function DevelopmentOsPage() {
             screen={
               <ScreenPanel tint="sky" minHeight={440}>
                 <div className="flex flex-col gap-4">
-                  <CapitalCallsMock />
-                  <InvestorPortalMock />
+                  <Shot name="i-wallet" />
+                  <Shot name="i-next" />
                 </div>
               </ScreenPanel>
             }
-          />
-          <FeatureRow
-            eyebrow="Agents & marketing"
-            title="Pay agents on contracts, not on promises."
-            body="Register agents, attach them to deals and see commissions as contracts are recorded. Marketing leads flow into the same pipeline."
-            bullets={["Agent register and commission tracking", "Lead sources in one pipeline", "Executive dashboard across projects"]}
-            screen={<ScreenPanel tint="lemon"><AgentsMock /></ScreenPanel>}
           />
         </div>
       </section>
@@ -202,7 +173,7 @@ export default function DevelopmentOsPage() {
               </p>
               <Link href={OS_ROUTES.investorPortal} className="osx-btn osx-btn-light self-start">See the investor portal →</Link>
             </div>
-            <div className="osx-float-slow"><InvestorPortalMock /></div>
+            <div className="osx-float-slow"><Shot name="i-chart" /></div>
           </div>
         </div>
       </section>
@@ -215,7 +186,7 @@ export default function DevelopmentOsPage() {
             title="Buyers see their payments, their build and their papers."
             body="Each buyer gets a login with their payment schedule, progress reports from the site and their contract documents. The questions stop landing in your WhatsApp."
             bullets={[<>Payment schedule with next amount due</>, "Progress reports", "Contract and documents"]}
-            screen={<ScreenPanel tint="sand" minHeight={380}><PaymentScheduleMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="sand" minHeight={380}><div className="flex flex-col gap-4"><Shot name="b-stages" /><Shot name="b-nextpay" /></div></ScreenPanel>}
           />
           <div className="mt-8">
             <Link href={OS_ROUTES.buyerPortal} className="osx-link">Explore the buyer portal</Link>
@@ -232,7 +203,7 @@ export default function DevelopmentOsPage() {
             title="Finished villas move on without re-typing."
             body="When a villa is done, hand it over to a Management OS company. Villa details and owner shares move across, and the receiving administrator accepts before anything is created."
             bullets={["One handover per villa, with the owner split", "Nothing is created until the receiving company accepts", <>Run both products as one. <Link href={OS_ROUTES.bundle} className="osx-link">See the bundle</Link></>]}
-            screen={<ScreenPanel tint="olive" minHeight={420}><HandoverMock /></ScreenPanel>}
+            screen={<ScreenPanel tint="olive" minHeight={420}><Shot name="d-handover" /></ScreenPanel>}
           />
         </div>
       </section>

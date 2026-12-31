@@ -14,6 +14,21 @@ type Option = { id: string; label: string };
 const Options = ({ list }: { list: Option[] }) => list.map((o) => <option key={o.id} value={o.id}>{o.label}</option>);
 const UTILITY_NAMES = Object.fromEntries(Object.entries(UTILITY).map(([k, u]) => [k, u.name])) as Record<Utility, string>;
 
+/** The same start in every complex that has none yet. */
+export const SetUpAllButton = ({ projectIds }: { projectIds: string[] }) => (
+  <ActButton
+    label={projectIds.length === 1 ? "Set it up" : `Set up all ${projectIds.length}`}
+    busyLabel="Setting up…"
+    className="btn btn-secondary"
+    act={async () => {
+      for (const id of projectIds) {
+        const res = await setUpServiceChargeAction(id);
+        if (!res.ok) return res;
+      }
+      return { ok: true };
+    }}
+  />
+);
 export const SetUpButton = ({ projectId }: { projectId: string }) => <ActButton label="Set up the service charge" busyLabel="Setting up…" className="btn btn-primary" act={() => setUpServiceChargeAction(projectId)} />;
 
 export function IssueButton({ projectId, month, seenTotal, totalText, villas }: { projectId: string; month: string; seenTotal: string; totalText: string; villas: number }) {

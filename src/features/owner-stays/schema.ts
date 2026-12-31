@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NO_LIMIT } from "./policy";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD");
 
@@ -6,7 +7,7 @@ export const createOwnerStayPolicySchema = z.object({
   policyName: z.string().min(2).max(160),
   projectId: z.string().uuid().optional().nullable(),
   villaId: z.string().uuid().optional().nullable(),
-  freeNightsPerYear: z.number().int().min(0).max(365).default(14),
+  freeNightsPerYear: z.number().int().min(0).max(NO_LIMIT).default(14),
   freeNightsApplyToPeak: z.boolean().optional().default(false),
   requiresApproval: z.boolean().optional().default(true),
   allowDisplacingGuestBookings: z.boolean().optional().default(false),

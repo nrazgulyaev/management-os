@@ -20,6 +20,8 @@ import {
   setStaffActiveSchema,
   orgPayrollSettingsSchema,
 } from "./schema";
+import { complexesInOrg, setPersonCharges } from "@/features/service-charge/people";
+import { bearerOf, payerProblem } from "./payer-pure";
 import type { ActionResult } from "@/features/projects/actions";
 
 const nullable = (v: string | undefined) => (v && v !== "" ? v : null);
@@ -178,6 +180,10 @@ export async function createStaffAction(
   const d = parsed.data;
   const rateErr = rateError(d);
   if (rateErr) return { ok: false, error: rateErr };
+  const payErr = payerProblem(d.payer, d.compMode, d.charges);
+  if (payErr) return { ok: false, error: payErr };
+  const charges = d.payer === "service_charge" ? d.charges : [];
+  if (!(await complexesInOrg(db, organizationId, charges))) return { ok: false, error: "This complex was not found." };
   const villaId = nullable(d.villaId);
   const projectId = nullable(d.projectId);
   // Fallback single-target only matters when there are no multi-target rows.
@@ -188,7 +194,6 @@ export async function createStaffAction(
   const resolved = await resolveAssignments(db, organizationId, d.assignments);
   if ("error" in resolved) return { ok: false, error: resolved.error };
   const me = await getCurrentAppUser();
-  let newId = "";
   await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(staff)
@@ -197,7 +202,7 @@ export async function createStaffAction(
         fullName: d.fullName,
         roleLabel: d.roleLabel,
         compMode: d.compMode,
-        costBearer: d.costBearer,
+        costBearer: bearerOf(d.payer),
         monthlyRateMinor: d.monthlyRateMinor,
         perVillaRateMinor: d.compMode === "per_villa_fixed" ? d.perVillaRateMinor ?? null : null,
         currency: d.currency,
@@ -220,8 +225,8 @@ export async function createStaffAction(
         createdBy: me?.id ?? null,
       })
       .returning({ id: staff.id });
-    newId = row.id;
     await replaceAssignments(tx, organizationId, row.id, resolved.rows);
+    await setPersonCharges(tx, organizationId, me?.id ?? null, { id: row.id, role: d.roleLabel }, charges);
     await recordAuditEvent(
       {
         actorUserId: me?.id ?? null,
@@ -238,8 +243,8 @@ export async function createStaffAction(
       { tx },
     );
   });
-  void newId;
   revalidatePath("/dashboard/payroll");
+  revalidatePath("/dashboard/finance/service-charge", "layout");
   redirect("/dashboard/payroll");
 }
 
@@ -265,6 +270,10 @@ export async function updateStaffAction(
   if (!before) return { ok: false, error: "Staff member not found." };
   const rateErr = rateError(d);
   if (rateErr) return { ok: false, error: rateErr };
+  const payErr = payerProblem(d.payer, d.compMode, d.charges);
+  if (payErr) return { ok: false, error: payErr };
+  const charges = d.payer === "service_charge" ? d.charges : [];
+  if (!(await complexesInOrg(db, organizationId, charges))) return { ok: false, error: "This complex was not found." };
   const villaId = nullable(d.villaId);
   const projectId = nullable(d.projectId);
   if (d.assignments.length === 0) {
@@ -281,7 +290,7 @@ export async function updateStaffAction(
         fullName: d.fullName,
         roleLabel: d.roleLabel,
         compMode: d.compMode,
-        costBearer: d.costBearer,
+        costBearer: bearerOf(d.payer),
         monthlyRateMinor: d.monthlyRateMinor,
         perVillaRateMinor: d.compMode === "per_villa_fixed" ? d.perVillaRateMinor ?? null : null,
         currency: d.currency,
@@ -304,6 +313,7 @@ export async function updateStaffAction(
       })
       .where(and(eq(staff.id, d.id), eq(staff.organizationId, organizationId)));
     await replaceAssignments(tx, organizationId, d.id, resolved.rows);
+    await setPersonCharges(tx, organizationId, me?.id ?? null, { id: d.id, role: d.roleLabel, oldRole: before.roleLabel }, charges);
     await recordAuditEvent(
       {
         actorUserId: me?.id ?? null,
@@ -326,6 +336,7 @@ export async function updateStaffAction(
     );
   });
   revalidatePath("/dashboard/payroll");
+  revalidatePath("/dashboard/finance/service-charge", "layout");
   redirect("/dashboard/payroll");
 }
 

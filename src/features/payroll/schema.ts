@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { PAYERS, type Charge } from "./payer-pure";
 import { formBool } from "@/lib/forms/form-bool-pure";
 import {
   STAFF_ALLOCATION_SCOPES,
   STAFF_COMP_MODES,
-  STAFF_COST_BEARERS,
   PTKP_STATUSES,
   THR_HOLIDAYS,
 } from "@/lib/db/schema/payroll";
@@ -55,11 +55,25 @@ const assignmentsField = z
     return result.data;
   });
 
+/** The complexes ticked in the form, as JSON. */
+const chargesField = z
+  .string()
+  .default("[]")
+  .transform((raw, ctx): Charge[] => {
+    try {
+      return z.array(z.object({ projectId: z.string().uuid(), percent: z.number().min(0).max(100) })).max(50).parse(JSON.parse(raw || "[]"));
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Check the part each complex pays." });
+      return z.NEVER;
+    }
+  });
+
 export const createStaffSchema = z.object({
   fullName: z.string().min(2).max(160),
   roleLabel: z.string().min(2).max(80),
   compMode: z.enum(STAFF_COMP_MODES).default("salaried"),
-  costBearer: z.enum(STAFF_COST_BEARERS).default("owner"),
+  payer: z.enum(PAYERS),
+  charges: chargesField,
   // monthly_rate_minor used by salaried; per_villa_rate_minor by per_villa_fixed.
   // Both coerced from the same money widget; only the relevant one is required
   // (enforced in the action against compMode). Default 0 keeps NOT NULL happy.

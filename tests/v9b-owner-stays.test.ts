@@ -715,3 +715,11 @@ test("permission matrix exposes v9B keys + scoping", async () => {
     );
   }
 });
+
+test("applyFreeNights: no limit makes every night free, in high season and after a long stay too", async () => {
+  const { applyFreeNights, NO_LIMIT, isUnlimited } = await import("../src/features/owner-stays/policy");
+  const policy = { freeNightsPerYear: NO_LIMIT, freeNightsApplyToPeak: false };
+  assert.deepEqual(applyFreeNights({ totalNights: 200, peakNightCount: 60, policy, alreadyAppliedThisYear: 300 }), { allowanceNightsApplied: 200, billableNights: 0 });
+  assert.equal(isUnlimited(365), false);
+  assert.equal(isUnlimited(null), false);
+});

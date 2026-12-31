@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { askForStayAction, previewStayAction, type StayPreview } from "@/features/owner-portal/stay-actions";
-import { MONTHS_AHEAD, addDays, addMonths, barIn, daysIn, freeLeft, nightOf, stayProblem, type CalendarVilla } from "@/features/owner-portal/stay-pure";
+import { MONTHS_AHEAD, addDays, addMonths, barIn, daysIn, freeLeft, nightOf, noLimit, stayProblem, type CalendarVilla } from "@/features/owner-portal/stay-pure";
 import { nightsBetween, stayDay } from "@/lib/stay-dates";
 
 const monthName = (ym: string, long = true) => new Intl.DateTimeFormat("en-GB", { month: "long", year: long ? "numeric" : undefined, timeZone: "UTC" }).format(new Date(`${ym}-01T00:00:00Z`));
@@ -245,7 +245,11 @@ function Side({ villa, month, from, to, problem, asked, onClear, onAsked }: { vi
           <p>{from ? "Now choose the day you leave." : "Press the day you arrive, then the day you leave."}</p>
           {wrong && <p role="alert">{wrong}</p>}
           <p className="stay-left">
-            {left === null ? (
+            {noLimit(villa) ? (
+              <>
+                <b>No limit</b> of nights. You pay nothing for them, only the <Link href="/owner/service-charge">service charge</Link> of the month as usual.
+              </>
+            ) : left === null ? (
               "Your free nights are not agreed yet. The team will tell you the cost when they answer."
             ) : (
               <>
@@ -261,6 +265,7 @@ function Side({ villa, month, from, to, problem, asked, onClear, onAsked }: { vi
 
 function Cost({ preview: p, agreed }: { preview: StayPreview; agreed: boolean }) {
   const money = p.charge && p.charge.minor > 0 ? new Intl.NumberFormat("en-US", { style: "currency", currency: p.charge.currency }).format(p.charge.minor / 100) : null;
+  if (p.noLimit) return <>{nights(p.nights)} at no cost. The service charge of the month is paid as usual{p.costsAfter ? ", and cleaning, water and electricity of the stay are added after it" : ""}.</>;
   return (
     <>
       {nights(p.nights)}

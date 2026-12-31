@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { DateTile, StateDot, WorkCard, WorkEmpty, type Tone } from "@/components/dashboard/work-page";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { getStayCalendar } from "@/features/owner-portal/stay-calendar";
-import { addMonths, freeLeft } from "@/features/owner-portal/stay-pure";
+import { addMonths, freeLeft, noLimit } from "@/features/owner-portal/stay-pure";
 import { listOwnerStayRequestsForCurrentOwner } from "@/features/owner-stays/services";
 import { nightsBetween, stayDay } from "@/lib/stay-dates";
 
@@ -28,7 +28,12 @@ export default async function OwnerStaysPage() {
   const [rows, { today, villas }] = await Promise.all([listOwnerStayRequestsForCurrentOwner(), getStayCalendar(owner.ownerId)]);
   // In December the owner is already planning the next year.
   const year = addMonths(today.slice(0, 7), 1).slice(0, 4);
-  const agreed = villas.filter((v) => v.freeNights !== null);
+  const open = villas.filter(noLimit).map((v) => v.name ?? v.code);
+  const agreed = villas.filter((v) => v.freeNights !== null && !noLimit(v));
+  const said = [
+    open.length > 0 && `There is no limit of nights in ${open.join(" and ")}: you pay only the monthly service charge.`,
+    agreed.length > 0 && `Free nights left in ${year}: ${agreed.map((v) => `${freeLeft(v, year)} of ${v.freeNights} in ${v.name ?? v.code}`).join(", ")}.`,
+  ].filter(Boolean);
 
   return (
     <div className="work">
@@ -36,9 +41,7 @@ export default async function OwnerStaysPage() {
         <div className="left">
           <h1>My stays</h1>
           <p>
-            {agreed.length > 0
-              ? `Free nights left in ${year}: ${agreed.map((v) => `${freeLeft(v, year)} of ${v.freeNights} in ${v.name ?? v.code}`).join(", ")}.`
-              : "Your requests and the answers of the team."}
+            {said.join(" ") || "Your requests and the answers of the team."}
           </p>
         </div>
         <div className="actions">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { osPageMetadata } from "@/lib/os-site/metadata";
-import { AiAnswerMock } from "@/components/os-site/mock-screens";
+import { Shot } from "@/components/os-site/shot";
 import {
   CompareTable,
   Eyebrow,
@@ -81,11 +81,11 @@ export default function AiPage() {
               Nothing happens in the dark.
             </h2>
             <p className="osx-body mt-6 max-w-[520px]">
-              Agents are switched on per workspace. A runs page lists every execution, and a usage page shows how many AI calls you have used against your plan. The panel on the right is an illustration of the kind of answer you get.
+              Agents are switched on per workspace. A runs page lists every execution, and a usage page shows how many AI calls you have used against your plan. The assistant drafts a reply or a repair, and nothing is sent or created until a person says yes.
             </p>
           </div>
           <ScreenPanel tint="sky">
-            <AiAnswerMock />
+            <div className="flex flex-col gap-4"><Shot name="m-request" /><Shot name="m-reply" /></div>
           </ScreenPanel>
         </div>
       </section>

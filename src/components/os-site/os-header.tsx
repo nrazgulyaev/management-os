@@ -77,7 +77,6 @@ export function OsHeader() {
           <Link href={OS_ROUTES.development} className="osx-nav-link">Development OS</Link>
           <PortalsMenu />
           <Link href={OS_ROUTES.pricing} className="osx-nav-link">Pricing</Link>
-          <Link href={OS_ROUTES.customers} className="osx-nav-link hidden xl:inline-flex">Customers</Link>
         </nav>
         <div className="hidden lg:flex items-center gap-2">
           <LoginMenu />
@@ -107,7 +106,6 @@ export function OsHeader() {
               </Link>
             ))}
             <Link href={OS_ROUTES.pricing} className="osx-menu-item">Pricing</Link>
-            <Link href={OS_ROUTES.customers} className="osx-menu-item">Customers</Link>
           </div>
         </details>
       </div>

@@ -11,6 +11,7 @@ import {
 import * as React from "react";
 import { PdfBrandFooter, PdfBrandHeader } from "@/lib/branding/pdf-brand";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { salariesAsOneLine } from "@/features/finance/salary-line-pure";
 import { getStatementById } from "@/features/finance/statement-generation";
 
 /**
@@ -117,7 +118,8 @@ export interface StatementPdfInput {
 export async function renderStatementPdf(input: StatementPdfInput): Promise<Buffer> {
   const data = await getStatementById(input.statementId);
   if (!data) throw new Error(`Statement ${input.statementId} not found`);
-  const { statement, lines } = data;
+  const { statement } = data;
+  const lines = salariesAsOneLine(data.lines, "amountMinor");
   // Brand of the org the loaded statement belongs to (org-scoped by the caller).
   const brand = await getOrgBranding(input.organizationId);
 

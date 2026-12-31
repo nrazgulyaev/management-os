@@ -1,4 +1,5 @@
 import "server-only";
+import { salariesAsOneLine } from "@/features/finance/salary-line-pure";
 
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
@@ -366,7 +367,7 @@ export async function getMyStatementDetail(
      WHERE statement_id = ${statementId}::uuid
      ORDER BY sort_order ASC
   `);
-  const lines = rowsOf<{
+  const each = rowsOf<{
     id: string; line_type: string; category: string; description: string; amount_minor: string;
   }>(lRows).map((l) => ({
     id: l.id,
@@ -375,6 +376,7 @@ export async function getMyStatementDetail(
     description: l.description,
     amountIdrMinor: BigInt(l.amount_minor ?? "0"),
   }));
+  const lines = salariesAsOneLine(each, "amountIdrMinor");
 
   // period_month is nullable (the mgmt-side generator persists periodId only,
   // and issued/approved rows can carry NULL). Guard the formatter so a direct

@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { FigureStrip, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
 import { RemoveRuleButton, RuleButton } from "@/components/owner-stays/stay-forms";
 import { nightsWord, ruleWords } from "@/components/owner-stays/words";
-import { pickApplicablePolicy } from "@/features/owner-stays/policy";
+import { requireOrgId } from "@/features/auth/require-org";
+import { isUnlimited, pickApplicablePolicy } from "@/features/owner-stays/policy";
 import { listOwnerStayPolicies, listOwnerStayRequests, type OwnerStayPolicyRow } from "@/features/owner-stays/services";
+import { listComplexes } from "@/features/service-charge/queries";
 import { baliDate } from "@/lib/stay-dates";
 import { StaysHead, loadVillas } from "../_parts";
 
@@ -10,7 +13,8 @@ export const metadata = { title: "Rules for owner stays" };
 export const dynamic = "force-dynamic";
 
 export default async function OwnerStayRulesPage() {
-  const [rules, requests, { villas, photos, nameOf, complexes, places, canApprove }] = await Promise.all([listOwnerStayPolicies({ status: "active" }), listOwnerStayRequests({ limit: 500 }), loadVillas()]);
+  const [rules, requests, charges, { villas, photos, nameOf, complexes, places, canApprove }] = await Promise.all([listOwnerStayPolicies({ status: "active" }), listOwnerStayRequests({ limit: 500 }), requireOrgId().then(listComplexes), loadVillas()]);
+  const uncharged = charges.filter((c) => !c.setUp);
   const year = Number(baliDate().slice(0, 4));
   const homes = villas.map((v) => ({ v, rule: pickApplicablePolicy(rules, v.id, v.projectId) }));
   const covered = homes.filter((h) => h.rule).length;
@@ -21,7 +25,18 @@ export default async function OwnerStayRulesPage() {
 
   return (
     <div className="work">
-      <StaysHead on="/policies" title="Rules for owner stays" lead="How many nights an owner lives for free and what the rest costs. Signed agreements add their own rules here." actions={canApprove && <RuleButton complexes={complexes} villas={places} />} />
+      <StaysHead on="/policies" title="Rules for owner stays" lead="How long an owner may live in the villa and what it costs. The Service Charge is paid every month either way. Signed agreements add their own rules here." actions={canApprove && <RuleButton complexes={complexes} villas={places} />} />
+      {uncharged.length > 0 && (
+        <section className="sc-todo">
+          <h2>No Service Charge yet in {uncharged.length === 1 ? uncharged[0]!.name : `${uncharged.length} complexes`}</h2>
+          <p>Owners there pay nothing for the days they live in their villas until it is set up{uncharged.length > 1 && `: ${uncharged.map((c) => c.name).join(", ")}`}.</p>
+          <ul>
+            <li>
+              <Link href={`/dashboard/finance/service-charge?complex=${uncharged[0]!.id}`}>Set up the Service Charge</Link>
+            </li>
+          </ul>
+        </section>
+      )}
       {rules.length === 0 ? (
         <WorkEmpty photo="villa-courtyard" title="No rules yet">
           Start with one rule for all villas. Without it owners have no free nights, and we cannot tell them the price.
@@ -72,7 +87,7 @@ export default async function OwnerStayRulesPage() {
                   </div>
                   <span className="said">{rule ? forWhom(rule) : "No rule"}</span>
                   <div className="when">
-                    <b>{rule ? `${nightsWord(rule.freeNightsPerYear)} free` : "No free nights"}</b>
+                    <b>{!rule ? "No free nights" : isUnlimited(rule.freeNightsPerYear) ? "No limit" : `${nightsWord(rule.freeNightsPerYear)} free`}</b>
                     <small>{taken(v.id) > 0 ? `${taken(v.id)} taken here in ${year}` : `None taken here in ${year}`}</small>
                   </div>
                 </li>
