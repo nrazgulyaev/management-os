@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/schema/payroll";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { expenseLines } from "@/lib/db/schema/finance";
+import { notInServiceCharge } from "@/features/service-charge/statement";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   DEFAULT_STATUTORY_SETTINGS,
@@ -208,6 +209,8 @@ export async function listRunExpenseLines(runId: string): Promise<
     currency: string;
     allocationScope: string;
     costBearer: string;
+    /** An issued bill of a complex has charged it, whole or in part. */
+    charged: boolean;
   }[]
 > {
   const db = getDb();
@@ -228,6 +231,7 @@ export async function listRunExpenseLines(runId: string): Promise<
       currency: expenseLines.currency,
       allocationScope: expenseLines.allocationScope,
       costBearer: expenseLines.costBearer,
+      charged: sql<boolean>`NOT ${notInServiceCharge()}`,
     })
     .from(expenseLines)
     .where(eq(expenseLines.payrollRunId, runId))

@@ -9,6 +9,11 @@ import {
   listStaffAssignments,
   getOrgPayrollSettings,
 } from "@/features/payroll/services";
+import { listComplexes } from "@/features/service-charge/queries";
+import { chargesByPerson } from "@/features/service-charge/people";
+import { payerOf } from "@/features/payroll/payer-pure";
+import { requireOrgId } from "@/features/auth/require-org";
+import { requireDb } from "@/lib/db/client";
 import { StaffForm } from "../../staff-form";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
@@ -18,14 +23,18 @@ export const dynamic = "force-dynamic";
 export default async function EditStaffPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const [member, villas, projects, assignments, settings] = await Promise.all([
+  const organizationId = await requireOrgId();
+  const [member, villas, projects, assignments, settings, complexes, paying] = await Promise.all([
     getStaffById(id),
     listVillas(),
     listProjects(),
     listStaffAssignments(id),
     getOrgPayrollSettings(),
+    listComplexes(organizationId),
+    chargesByPerson(requireDb(), organizationId),
   ]);
   if (!member) notFound();
+  const charges = paying.get(id) ?? [];
 
   return (
     <div className="work">
@@ -38,12 +47,14 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
         orgStatutoryEnabled={settings?.statutoryEnabled ?? false}
         villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode}, ${v.projectName}` }))}
         projects={projects.map((p) => ({ id: p.id, label: p.name }))}
+        complexes={complexes}
         defaults={{
           id: member.id,
           fullName: member.fullName,
           roleLabel: member.roleLabel,
           compMode: member.compMode as "salaried" | "per_villa_fixed" | "per_service",
-          costBearer: member.costBearer as "owner" | "management" | "shared_pool",
+          payer: payerOf(member.costBearer, charges),
+          charges: charges.map(({ projectId, percent }) => ({ projectId, percent })),
           monthlyRateMinor: member.monthlyRateMinor,
           perVillaRateMinor: member.perVillaRateMinor,
           currency: member.currency,

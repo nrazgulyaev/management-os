@@ -21,7 +21,7 @@ import { queueNotification } from "@/features/notifications/services";
 import { commissionAsOf } from "@/features/owners/commission-pure";
 import { loadOwnerCommission } from "@/features/owners/commission-rates";
 import { requireOwnerWrite } from "@/features/owner-portal/require-owner-write";
-import { pickApplicablePolicy } from "@/features/owner-stays/policy";
+import { isUnlimited, pickApplicablePolicy } from "@/features/owner-stays/policy";
 import { logger } from "@/lib/observability/logger";
 import { deleteDocument, uploadDocument } from "@/features/storage/storage-service";
 import { FILE_MAX, fileKind, firstOfMonth, missingForAgreement, periodsOverlap, readPercent } from "./pure";
@@ -268,17 +268,19 @@ async function putInForce(tx: Tx, a: AgreementRow, by: string | null) {
     .where(eq(owners.id, a.ownerId));
 
   if (a.freeNights === null) return;
+  // Without a limit the owner pays only the service charge, which already has cleaning and utilities.
+  const nights = { freeNightsPerYear: a.freeNights, ...(isUnlimited(a.freeNights) ? { operationalCostModel: "none", fixedOperationalCostMinor: null } : {}) };
   const homes = await tx.select({ id: villas.id, code: villas.unitCode, projectId: villas.projectId }).from(ownerAgreementVillas).innerJoin(villas, eq(villas.id, ownerAgreementVillas.villaId)).where(eq(ownerAgreementVillas.agreementId, a.id));
   const policies = await tx.select().from(ownerStayPolicies).where(and(eq(ownerStayPolicies.organizationId, a.organizationId), eq(ownerStayPolicies.status, "active")));
   for (const v of homes) {
     const current = pickApplicablePolicy(policies, v.id, v.projectId);
     const row = policies.find((x) => x.id === current?.id);
     if (row?.villaId === v.id) {
-      await tx.update(ownerStayPolicies).set({ freeNightsPerYear: a.freeNights, updatedAt: new Date() }).where(eq(ownerStayPolicies.id, row.id));
+      await tx.update(ownerStayPolicies).set({ ...nights, updatedAt: new Date() }).where(eq(ownerStayPolicies.id, row.id));
     } else {
       // The villa follows a wider rule: keep everything in it except the number of nights.
       const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = row ?? ({} as Partial<NonNullable<typeof row>>);
-      await tx.insert(ownerStayPolicies).values({ ...rest, organizationId: a.organizationId, projectId: v.projectId, villaId: v.id, policyName: `${v.code}, agreement ${a.number}`, freeNightsPerYear: a.freeNights, status: "active" });
+      await tx.insert(ownerStayPolicies).values({ ...rest, organizationId: a.organizationId, projectId: v.projectId, villaId: v.id, policyName: `${v.code}, agreement ${a.number}`, ...nights, status: "active" });
     }
   }
 }

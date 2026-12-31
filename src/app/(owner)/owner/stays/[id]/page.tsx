@@ -1,7 +1,7 @@
 import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getOwnerStayRequestById } from "@/features/owner-stays/services";
+import { getApplicableOwnerStayPolicy, getOwnerStayRequestById } from "@/features/owner-stays/services";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { OwnerCancelStayButton } from "@/components/owner-stays/owner-cancel-button";
 import { notFoundUnlessUuid } from "@/lib/route-params";
@@ -59,6 +59,9 @@ export default async function OwnerStayDetail({
   // Explicit ownership scope — the read is not RLS-protected, so refuse
   // any request that does not belong to the authenticated owner.
   if (!request || request.ownerId !== owner.ownerId) notFound();
+  const policy = await getApplicableOwnerStayPolicy(request.villaId, request.projectId);
+  const later = !policy || policy.operationalCostModel === "actual_costs";
+  const charged = request.estimatedTotalOwnerChargeMinor > 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -92,7 +95,7 @@ export default async function OwnerStayDetail({
           <Field label="Outside your free nights" value={String(request.billableNights)} />
           <Field
             label="Cost"
-            value={request.estimatedTotalOwnerChargeMinor > 0 ? `About ${formatMoney(request.estimatedTotalOwnerChargeMinor, request.currency)}` : "Counted after the stay"}
+            value={charged ? `About ${formatMoney(request.estimatedTotalOwnerChargeMinor, request.currency)}` : later ? "Counted after the stay" : "Only the monthly service charge"}
           />
         </div>
       </section>
@@ -111,7 +114,7 @@ export default async function OwnerStayDetail({
           label="Confirmed"
           title="Your stay is on the calendar"
           tone="forest"
-          body="Your stay has been approved and added to the villa calendar. What it costs appears on your statement after the stay."
+          body={`Your stay has been approved and added to the villa calendar. ${charged || later ? "What it costs appears on your statement after the stay." : "You pay nothing for it, only the service charge of the month as usual."}`}
         />
       )}
 

@@ -1,4 +1,5 @@
 /** The owner's calendar: what takes a night and which nights the owner may ask for. Pure. */
+import { isUnlimited } from "@/features/owner-stays/policy";
 
 export type NightKind = "guest" | "mine" | "asked" | "closed";
 
@@ -66,6 +67,9 @@ export function stayProblem(villa: Pick<CalendarVilla, "ranges" | "canMoveGuests
   const hit = villa.ranges.filter((r) => r.from < to && from < r.to && !(r.kind === "guest" && villa.canMoveGuests)).sort((a, b) => FIRST.indexOf(a.kind) - FIRST.indexOf(b.kind))[0];
   return hit ? WHY[hit.kind] : null;
 }
+
+/** The owner lives there as long as they like. */
+export const noLimit = (villa: Pick<CalendarVilla, "freeNights">) => isUnlimited(villa.freeNights);
 
 /** Free nights left in a year; null when the number is not agreed. */
 export function freeLeft(villa: Pick<CalendarVilla, "freeNights" | "used">, year: string): number | null {

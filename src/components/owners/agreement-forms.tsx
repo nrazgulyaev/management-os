@@ -6,6 +6,7 @@ import { ActButton, FormButton, Problem, Row } from "@/components/finance/financ
 import { VillaTicks } from "@/components/owners/onboard-modal";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { confirmOnPaperAction, deleteDraftAction, endAgreementAction, saveAgreementAction, sendAgreementAction, takeBackAgreementAction } from "@/features/owner-agreements/actions";
+import { NO_LIMIT, isUnlimited } from "@/features/owner-stays/policy";
 import { inviteOwnerToPortalAction, ownerInviteLinkAction } from "@/features/team/actions";
 
 const FILE_TYPES = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
@@ -61,8 +62,12 @@ export function AgreementButton({ id, owner, homes, initial, fileName, label, cl
             <input value={v.noticeDays} inputMode="numeric" onChange={(e) => set({ noticeDays: e.target.value })} />
           </Row>
           <Row label="Free nights a year for the owner, per villa" hint="Leave empty if this is not agreed; the stay policy then applies.">
-            <input value={v.freeNights} inputMode="numeric" onChange={(e) => set({ freeNights: e.target.value })} />
+            <input value={isUnlimited(Number(v.freeNights)) ? "No limit" : v.freeNights} disabled={isUnlimited(Number(v.freeNights))} inputMode="numeric" onChange={(e) => set({ freeNights: e.target.value })} />
           </Row>
+          <label className="fin-tick">
+            <input type="checkbox" checked={isUnlimited(Number(v.freeNights))} onChange={(e) => set({ freeNights: e.target.checked ? String(NO_LIMIT) : "" })} />
+            No limit of nights, the owner pays only the service charge
+          </label>
           <Row label="The contract" hint={fileName ? `Now: ${fileName}. Choose a file only to replace it.` : "PDF, JPG or PNG, up to 4 MB."}>
             <input type="file" accept={FILE_TYPES} onChange={(e) => set({ file: e.target.files?.[0] ?? null })} />
           </Row>

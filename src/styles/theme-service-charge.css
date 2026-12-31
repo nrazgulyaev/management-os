@@ -53,14 +53,38 @@
 :is(.sc-lines, .sc-sheet .also) small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
 :is(.sc-lines, .sc-sheet .also) :is(li, h3) b { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* What the month cost */
-.sc-items { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.sc-items li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 62px; padding: 8px 20px; border-radius: 16px; background: var(--t-canvas); overflow: hidden; }
-.sc-items u { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--t-second) 26%, var(--t-paper)); }
-.sc-items :is(span, b) { position: relative; }
-.sc-items span { min-width: 0; font-size: 16px; color: var(--t-ink); }
-.sc-items small { display: block; font-size: 13.5px; color: var(--t-ink-2); }
-.sc-items b { font-family: var(--t-display); font-size: 20px; font-weight: 400; white-space: nowrap; }
+/* What the charge consists of */
+.sc-made { padding: 30px 34px; border-radius: 28px; background: var(--t-paper); color: var(--t-ink); }
+.sc-made > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px 40px; margin-bottom: 26px; }
+.sc-made h2 { margin: 0; font-family: var(--t-display); font-size: 28px; font-weight: 400; line-height: 1.2; }
+.sc-made header p { max-width: 62ch; margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--t-ink-2); }
+.sc-made section { display: grid; grid-template-columns: minmax(180px, 0.55fr) minmax(0, 1.45fr); gap: 4px 40px; padding: 18px 0; border-top: 1px solid var(--t-line); }
+.sc-made h3 { margin: 0; padding: 8px 0; font-family: var(--t-display); font-size: 22px; font-weight: 400; line-height: 1.25; }
+.sc-made h3 span { display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 14.5px; color: var(--t-ink-2); font-variant-numeric: tabular-nums; }
+.sc-made h3 small { margin-top: 2px; font-family: var(--font-sans); }
+.sc-made ul { margin: 0; padding: 0; list-style: none; }
+.sc-made li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 28px; padding: 9px 0; font-size: 16.5px; line-height: 1.4; }
+.sc-made li span { min-width: 0; }
+.sc-made small { display: block; font-size: 14px; line-height: 1.45; color: var(--t-ink-3); }
+.sc-made li b { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-made .own { margin-top: 10px; padding: 0 24px; border-radius: 22px; background: var(--t-canvas); }
+.sc-made .own section { border-top: 0; }
+.sc-made dl { display: flex; gap: 32px; margin: 0; }
+.sc-made dt { font-size: 14px; color: var(--t-ink-3); white-space: nowrap; }
+.sc-made dd { margin: 0; font-family: var(--t-display); font-size: 34px; line-height: 1.15; }
+.sc-made dd small { font-family: var(--font-sans); }
+.sc-made .foot { margin: 18px 0 0; font-size: 14.5px; color: var(--t-ink-2); }
+.sc-own + .sc-made, .sc-made + .sc-made { margin-top: 28px; }
+@media (max-width: 720px) {
+  .sc-made { padding: 22px 20px; border-radius: 24px; }
+  .sc-made > header { flex-direction: column; }
+  .sc-made section { grid-template-columns: minmax(0, 1fr); }
+  .sc-made .own { margin-inline: -8px; padding: 0 18px; }
+}
+
+/* What a rule without a limit means */
+.stay-rule { grid-column: 1 / -1; margin: 0; padding: 18px 22px; border-radius: 18px; background: var(--t-canvas); font-size: 15px; line-height: 1.5; color: var(--t-ink-2); }
+.stay-rule b { display: block; margin-bottom: 4px; font-family: var(--t-display); font-size: 20px; font-weight: 400; color: var(--t-ink); }
 
 .sc-plain { margin: 0; padding: 0; list-style: none; }
 .sc-plain li { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; align-items: center; gap: 4px 20px; min-height: 66px; padding: 10px 0; border-top: 1px solid var(--t-line-soft); font-size: 16.5px; }
@@ -151,3 +175,12 @@
   .sc-sheet .shot { min-height: 160px; print-color-adjust: exact; }
   .sc-sheet li { break-inside: avoid; }
 }
+
+/* Which complexes pay for a person, in the payroll form */
+.charge-pick { min-width: 0; margin: 0; padding: 0; border: 0; }
+.charge-pick legend { margin-bottom: 4px; font-size: 14px; font-weight: 500; color: var(--t-ink-2); }
+.charge-pick ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.charge-pick li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 60px; padding: 6px 0; border-bottom: 1px solid var(--t-line); }
+.charge-pick label { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--t-ink); cursor: pointer; }
+.charge-pick .part { gap: 10px; font-size: 15px; color: var(--t-ink-2); }
+.charge-pick .part input { width: 84px; text-align: right; }

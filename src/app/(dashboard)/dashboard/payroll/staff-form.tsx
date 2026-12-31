@@ -10,10 +10,10 @@ import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
 import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
 import { THR_HOLIDAYS } from "@/lib/db/schema/payroll";
 import type { ActionResult } from "@/features/projects/actions";
+import type { Charge, Payer } from "@/features/payroll/payer-pure";
 import { AssignmentEditor, type AssignmentDraft, type TargetOption } from "./assignment-editor";
 
 type CompMode = "salaried" | "per_villa_fixed" | "per_service";
-type CostBearer = "owner" | "management" | "shared_pool";
 
 type PtkpStatus = "TK/0" | "TK/1" | "TK/2" | "TK/3" | "K/0" | "K/1" | "K/2" | "K/3";
 
@@ -22,7 +22,8 @@ export interface StaffFormDefaults {
   fullName?: string;
   roleLabel?: string;
   compMode?: CompMode;
-  costBearer?: CostBearer;
+  payer?: Payer;
+  charges?: Charge[];
   monthlyRateMinor?: bigint;
   perVillaRateMinor?: bigint | null;
   currency?: string;
@@ -49,6 +50,8 @@ export interface StaffFormProps {
   action: (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
   villas: TargetOption[];
   projects: TargetOption[];
+  /** Complexes with villas: their Service Charge can pay for a person. */
+  complexes: { id: string; name: string; setUp: boolean }[];
   cancelHref: string;
   defaults?: StaffFormDefaults;
   /** Whether the org has enabled BPJS/PPh21 (drives the statutory section copy). */
@@ -70,24 +73,24 @@ const PTKP_OPTIONS: { value: PtkpStatus; label: string }[] = [
 interface RolePreset {
   role: string;
   compMode: CompMode;
-  costBearer: CostBearer;
+  payer: Payer;
 }
 const ROLE_PRESETS: RolePreset[] = [
-  { role: "Villa/estate manager (dedicated)", compMode: "salaried", costBearer: "owner" },
-  { role: "Portfolio/operations manager (multi-complex)", compMode: "salaried", costBearer: "management" },
-  { role: "Housekeeper / cleaner", compMode: "salaried", costBearer: "owner" },
-  { role: "Pool technician", compMode: "per_villa_fixed", costBearer: "owner" },
-  { role: "Gardener / landscaper", compMode: "per_villa_fixed", costBearer: "owner" },
-  { role: "Security guard (villa)", compMode: "salaried", costBearer: "owner" },
-  { role: "Security (complex)", compMode: "salaried", costBearer: "shared_pool" },
-  { role: "Maintenance technician / handyman", compMode: "per_service", costBearer: "owner" },
-  { role: "MEP engineer (oversight)", compMode: "salaried", costBearer: "management" },
-  { role: "Front-office / concierge", compMode: "salaried", costBearer: "management" },
-  { role: "Driver (dedicated)", compMode: "salaried", costBearer: "owner" },
-  { role: "Laundry", compMode: "per_service", costBearer: "owner" },
-  { role: "Chef / cook (dedicated)", compMode: "salaried", costBearer: "owner" },
-  { role: "Accountant / bookkeeper", compMode: "salaried", costBearer: "management" },
-  { role: "IT / network", compMode: "per_service", costBearer: "management" },
+  { role: "Villa/estate manager (dedicated)", compMode: "salaried", payer: "owner" },
+  { role: "Portfolio/operations manager (multi-complex)", compMode: "salaried", payer: "management" },
+  { role: "Housekeeper / cleaner", compMode: "salaried", payer: "service_charge" },
+  { role: "Pool technician", compMode: "per_villa_fixed", payer: "service_charge" },
+  { role: "Gardener / landscaper", compMode: "per_villa_fixed", payer: "service_charge" },
+  { role: "Security guard (villa)", compMode: "salaried", payer: "owner" },
+  { role: "Security (complex)", compMode: "salaried", payer: "service_charge" },
+  { role: "Maintenance technician / handyman", compMode: "per_service", payer: "owner" },
+  { role: "MEP engineer (oversight)", compMode: "salaried", payer: "management" },
+  { role: "Front-office / concierge", compMode: "salaried", payer: "service_charge" },
+  { role: "Driver (dedicated)", compMode: "salaried", payer: "owner" },
+  { role: "Laundry", compMode: "per_service", payer: "owner" },
+  { role: "Chef / cook (dedicated)", compMode: "salaried", payer: "owner" },
+  { role: "Accountant / bookkeeper", compMode: "salaried", payer: "management" },
+  { role: "IT / network", compMode: "per_service", payer: "management" },
 ];
 
 const COMP_MODES: { value: CompMode; label: string; hint: string }[] = [
@@ -95,11 +98,57 @@ const COMP_MODES: { value: CompMode; label: string; hint: string }[] = [
   { value: "per_villa_fixed", label: "By villa", hint: "A fixed amount for each villa they look after" },
   { value: "per_service", label: "By job", hint: "Paid for each job, not in the monthly payroll" },
 ];
-const COST_BEARERS: { value: CostBearer; label: string; hint: string }[] = [
-  { value: "owner", label: "Villa owner", hint: "Shown on the owner's statement at cost" },
+const PAYER_CHOICES: { value: Payer; label: string; hint: string }[] = [
+  { value: "service_charge", label: "Service Charge of a complex", hint: "The owners of the complex pay together, in their monthly bill" },
   { value: "management", label: "Our company", hint: "Our own expense, owners do not see it" },
-  { value: "shared_pool", label: "All owners together", hint: "Split between the owners of the complex" },
+  { value: "owner", label: "One villa's owner", hint: "For someone who works for one villa only, in its statement" },
 ];
+const TOGETHER: (typeof PAYER_CHOICES)[number] = { value: "shared_pool", label: "All owners, in statements", hint: "The old way: equal parts in each statement, without a Service Charge" };
+
+/** Which complexes pay for the person, and how much of the pay each one takes. */
+function ChargePicker({ complexes, initial }: { complexes: StaffFormProps["complexes"]; initial: Charge[] }) {
+  const [parts, setParts] = useState<Record<string, string>>(
+    Object.fromEntries(initial.length > 0 ? initial.map((c) => [c.projectId, String(c.percent)]) : complexes.length === 1 ? [[complexes[0]!.id, "100"]] : []),
+  );
+  const chosen = complexes.filter((c) => parts[c.id] !== undefined);
+  const number = (text: string) => Number(text.replace(",", ".")) || 0;
+  const total = Math.round(chosen.reduce((s, c) => s + number(parts[c.id]!), 0) * 1000) / 1000;
+  const toggle = (id: string, on: boolean) =>
+    setParts(({ [id]: _, ...rest }) => (on ? { ...rest, [id]: String(Math.max(0, 100 - Object.values(rest).reduce((s, v) => s + number(v), 0))) } : rest));
+  const fresh = chosen.filter((c) => !c.setUp).map((c) => c.name);
+  return (
+    <fieldset className="charge-pick">
+      <legend>Which complex</legend>
+      <input type="hidden" name="charges" value={JSON.stringify(chosen.map((c) => ({ projectId: c.id, percent: number(parts[c.id]!) })))} />
+      {complexes.length === 0 && <p className="sheet-note">Add a complex with villas first.</p>}
+      <ul>
+        {complexes.map((c) => (
+          <li key={c.id}>
+            <label>
+              <input type="checkbox" checked={parts[c.id] !== undefined} onChange={(e) => toggle(c.id, e.target.checked)} />
+              {c.name}
+            </label>
+            {parts[c.id] !== undefined && (
+              <label className="part">
+                pays
+                <input inputMode="decimal" aria-label={`Part of the pay ${c.name} carries, percent`} value={parts[c.id]} onChange={(e) => setParts({ ...parts, [c.id]: e.target.value })} />
+                % of the pay
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+      {chosen.length > 0 && (
+        <p className="sheet-note">
+          {total > 100
+            ? `Together it is ${total}%. It cannot be over 100%.`
+            : `${total < 100 ? `Our company pays the other ${Math.round((100 - total) * 1000) / 1000}%. ` : ""}Owners see the job in the list and one total for all salaries, never the pay of one person.`}
+          {fresh.length > 0 && ` ${fresh.join(" and ")} ${fresh.length === 1 ? "has" : "have"} no Service Charge yet. It is set up when you save, and nothing is billed until you issue the bills.`}
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
 function Choice<T extends string>({ name, legend, value, options, onChange }: { name: string; legend: string; value: T; options: { value: T; label: string; hint: string }[]; onChange: (v: T) => void }) {
   return (
@@ -123,6 +172,7 @@ export function StaffForm({
   action,
   villas,
   projects,
+  complexes,
   cancelHref,
   defaults,
   orgStatutoryEnabled = false,
@@ -133,17 +183,24 @@ export function StaffForm({
     defaults?.allocationScope ?? "company",
   );
   const [compMode, setCompMode] = useState<CompMode>(defaults?.compMode ?? "salaried");
-  const [costBearer, setCostBearer] = useState<CostBearer>(defaults?.costBearer ?? "owner");
+  const [payer, setPayer] = useState<Payer>(defaults?.payer ?? "management");
   const [statutoryEnabled, setStatutoryEnabled] = useState<boolean>(
     defaults?.statutoryEnabled ?? false,
   );
   const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
 
+  /** A villa's owner can only pay when the villa is known; the company's own cost needs none. */
+  function choosePayer(next: Payer) {
+    setPayer(next);
+    if (next === "owner" && scope === "company") setScope("villa");
+    if (next === "management" && scope === "villa" && !defaults?.villaId) setScope("company");
+  }
+
   function applyPreset(role: string) {
     const preset = ROLE_PRESETS.find((p) => p.role === role);
     if (preset) {
       setCompMode(preset.compMode);
-      setCostBearer(preset.costBearer);
+      choosePayer(preset.payer);
     }
   }
 
@@ -226,12 +283,19 @@ export function StaffForm({
             <input type="date" name="rateEffectiveFrom" defaultValue={defaults?.rateEffectiveFrom ?? ""} />
           </Field>
         </div>
-        <Choice name="costBearer" legend="Who pays for them" value={costBearer} options={COST_BEARERS} onChange={setCostBearer} />
-        {errs.costBearer?.[0] && <p className="sheet-problem">{errs.costBearer[0]}</p>}
       </WorkCard>
 
-      <WorkCard title="Where they work" note={compMode === "per_villa_fixed" ? "Add every villa they are paid for" : "The first place carries the cost"}>
-        <AssignmentEditor villas={villas} projects={projects} initial={defaults?.assignments ?? []} weightRelevant={compMode === "per_villa_fixed"} />
+      <WorkCard title="Who pays for them">
+        <Choice name="payer" legend="The pay with BPJS and THR is carried by" value={payer} options={defaults?.payer === "shared_pool" ? [...PAYER_CHOICES, TOGETHER] : PAYER_CHOICES} onChange={choosePayer} />
+        {payer === "service_charge" && <ChargePicker complexes={complexes} initial={defaults?.charges ?? []} />}
+        {(errs.payer ?? errs.charges)?.[0] && <p className="sheet-problem">{(errs.payer ?? errs.charges)![0]}</p>}
+      </WorkCard>
+
+      <WorkCard title="Where they work" note={compMode === "per_villa_fixed" ? "Add every villa they are paid for" : payer === "owner" ? "The first villa pays" : "It does not change who pays"}>
+        <AssignmentEditor villas={villas} projects={projects} initial={defaults?.assignments ?? []} weightRelevant={compMode === "per_villa_fixed"} empty={payer === "service_charge" ? "Nothing chosen yet. You can leave it empty." : "Nothing chosen yet, so the cost goes where the field below says."} />
+        {payer === "service_charge" ? (
+          <input type="hidden" name="allocationScope" value="company" />
+        ) : (
         <div className={scope === "company" ? "sheet-row one" : "sheet-row"}>
           <Field label="If no place is chosen, the cost goes to" required error={errs.allocationScope?.[0]}>
             <select name="allocationScope" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
@@ -265,6 +329,7 @@ export function StaffForm({
             </Field>
           )}
         </div>
+        )}
       </WorkCard>
 
       {compMode !== "per_service" && (
