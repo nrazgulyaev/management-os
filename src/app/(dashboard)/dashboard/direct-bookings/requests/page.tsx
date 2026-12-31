@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
+import { soldAsLabel } from "@/features/direct-booking/sold-as";
 import { listDirectBookingRequests } from "@/features/direct-booking/services";
 import { guestsSaid, requestSaid, sum } from "@/features/direct-booking/words";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
@@ -30,7 +31,7 @@ export default async function DirectBookingRequestsPage({ searchParams }: { sear
           code={villaCode}
           href={`${HOME}/requests/${r.id}`}
           title={[r.guestFirstName, r.guestLastName].filter(Boolean).join(" ")}
-          sub={[villaName ?? villaCode, hold && stayWhen(hold), guestsSaid(r.guestCount)].filter(Boolean).join(", ")}
+          sub={[soldAsLabel(hold?.quoteSnapshotJson, villaName ?? villaCode), hold && stayWhen(hold), guestsSaid(r.guestCount)].filter(Boolean).join(", ")}
           main={hold ? sum(hold.totalMinor, hold.currency) : "No price"}
           mainSub={`Sent ${stayMoment(r.createdAt)}`}
           said={requestSaid(r.status)}

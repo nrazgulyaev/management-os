@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
+import { soldAsLabel } from "@/features/direct-booking/sold-as";
 import { listDirectBookingHolds, staysOfHolds } from "@/features/direct-booking/services";
 import { guestsSaid, holdSaid, sum } from "@/features/direct-booking/words";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
@@ -34,7 +35,7 @@ export default async function DirectBookingHoldsPage({ searchParams }: { searchP
             photo={photos[h.villaId]}
             code={villaCode}
             href={`${HOME}/${h.id}`}
-            title={villaName ?? villaCode ?? "Villa"}
+            title={soldAsLabel(h.quoteSnapshotJson, villaName ?? villaCode) ?? "Villa"}
             sub={`${stayWhen(h)}, ${guest ?? guestsSaid(h.guestCount)}`}
             main={sum(h.totalMinor, h.currency)}
             mainSub={h.status === "active" ? `Until ${stayMoment(h.expiresAt)}` : `Held ${stayMoment(h.createdAt)}`}

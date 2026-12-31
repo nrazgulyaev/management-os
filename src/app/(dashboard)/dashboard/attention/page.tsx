@@ -24,7 +24,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Pr
   const organizationId = await requireOrgId();
   const userId = ctx.appUser?.id ?? null;
   const money = hasPermission(ctx, "finance.read");
-  const sight = { payments: hasPermission(ctx, "direct_booking.deposit.read"), money, balances: hasPermission(ctx, "bookings.write") };
+  const sight = { payments: hasPermission(ctx, "direct_booking.deposit.read"), requests: hasPermission(ctx, "direct_booking.approve"), money, balances: hasPermission(ctx, "bookings.write") };
   const inbox = await loadAttentionInbox(organizationId, userId, sight);
   const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId, sight) : [];
   const shown = filterByKind(inbox.visible, kind);

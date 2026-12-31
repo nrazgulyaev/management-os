@@ -39,6 +39,8 @@ export interface AttentionInbox {
 export interface AttentionSight {
   /** Online payments that need a person (`direct_booking.deposit.read`). */
   payments?: boolean;
+  /** Guests who ask to book on the company's own site (`direct_booking.approve`). */
+  requests?: boolean;
   /** Amounts at stake (`finance.read`). */
   money?: boolean;
   /** Amounts guests still owe: whoever takes bookings collects them. */
@@ -48,11 +50,11 @@ export interface AttentionSight {
 /** Ranked first, on the true amounts; then the amounts this reader may not see are not sent. */
 const veil = <T extends AttentionItem>(items: T[], sight: AttentionSight): T[] =>
   items.map((i) =>
-    sight.money || (sight.balances && i.kind === "booking_unpaid") || i.kind === "payment_needs_person" ? i : { ...i, moneyMinor: null, currency: null },
+    sight.money || (sight.balances && i.kind === "booking_unpaid") || i.kind === "payment_needs_person" || i.kind === "booking_request" ? i : { ...i, moneyMinor: null, currency: null },
   );
 
 const allowed = (items: AttentionItem[], sight: AttentionSight) =>
-  items.filter((i) => sight.payments || i.kind !== "payment_needs_person");
+  items.filter((i) => (sight.payments || i.kind !== "payment_needs_person") && (sight.requests || i.kind !== "booking_request"));
 
 export async function loadAttentionInbox(
   organizationId: string,

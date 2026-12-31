@@ -48,6 +48,7 @@ import { PortalHeading } from "@/components/layout/portal-page-header";
 import { roleHomeFor } from "@/features/workspace/role-home";
 import { deskAccess, RoleHomePage, TodayBoard, TodayFigures } from "@/components/dashboard/role-home";
 import { loadDesk } from "@/features/front-office/desk";
+import { WaitingRequests } from "@/components/dashboard/waiting-requests";
 import { DeskSwitch } from "@/components/front-office/desk-switch";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import {
@@ -197,6 +198,9 @@ export default async function DashboardOverviewPage() {
       >
         <TodayFigures desk={desk} ids={["arrivals", "departures", "cleaning", "guests"]} />
       </PortalHeading>
+      <Suspense fallback={null}>
+        <WaitingRequests ctx={ctx} organizationId={organizationId} />
+      </Suspense>
       <div className="mt-4">
         <TodayBoard desk={desk} access={access} />
       </div>
@@ -223,7 +227,9 @@ function ExportBrief() {
 async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } } = {}) {
   // The desk gets the database first.
   await withDesk?.after.catch(() => null);
-  const money = hasPermission(await getCurrentUserContext(), "finance.read");
+  const ctx = await getCurrentUserContext();
+  const money = hasPermission(ctx, "finance.read");
+  const organizationId = withDesk ? null : await requireOrgId().catch(() => null);
   // DB-POOL-FANOUT-1 — bound concurrency to 4 so this render never
   // over-subscribes the postgres-js pool (max:5) behind the Supabase
   // transaction pooler. Each task keeps its own .catch() fallback, so a
@@ -355,6 +361,11 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             </>
           }
         />
+      )}
+      {!withDesk && organizationId && (
+        <Suspense fallback={null}>
+          <WaitingRequests ctx={ctx} organizationId={organizationId} />
+        </Suspense>
       )}
 
       <div className="bento">

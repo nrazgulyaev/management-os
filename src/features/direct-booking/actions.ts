@@ -34,7 +34,7 @@ import {
   requestIdSchema,
 } from "./schema";
 import { convertRequestToBooking } from "./convert";
-import { closeOpenInvoices } from "./stay-payments";
+import { closeOpenInvoices, onlineCharge } from "./stay-payments";
 import type { ActionResult } from "@/features/projects/actions";
 
 // =============================================================================
@@ -223,14 +223,17 @@ export async function convertDirectBookingRequestToBookingAction(
         error: "Deposit is not marked paid yet.",
       };
     }
-    // Override path — director / super_admin only.
-    try {
-      await requirePermission("direct_booking.manage");
-    } catch {
-      return {
-        ok: false,
-        error: "Override requires booking_manager / director / super_admin.",
-      };
+    // Without online payment a request is answered by a person, so whoever makes bookings
+    // makes this one too. With it, skipping the payment is for those who run direct booking.
+    if (await onlineCharge(organizationId, hold.totalMinor, hold.currency)) {
+      try {
+        await requirePermission("direct_booking.manage");
+      } catch {
+        return {
+          ok: false,
+          error: "This stay is paid online. A booking manager or a director can book it without payment.",
+        };
+      }
     }
     // Override always lands as tentative (never confirmed).
     effectiveFinalStatus = "tentative";

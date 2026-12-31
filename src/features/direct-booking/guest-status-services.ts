@@ -6,7 +6,6 @@ import { getDb } from "@/lib/db/client";
 import { directBookingHolds, directBookingRequests } from "@/lib/db/schema/direct-booking";
 import { directBookingDeposits, directBookingDepositEvents } from "@/lib/db/schema/payments";
 import { bookings } from "@/lib/db/schema/bookings";
-import { villas } from "@/lib/db/schema/projects";
 import {
   directBookingGuestNotifications,
   directBookingGuestStatusSnapshots,
@@ -30,6 +29,7 @@ import {
   type MessagePreviewEntry,
 } from "./guest-messages-pure";
 import { calculateBalanceDue } from "./finance-pure";
+import { guestVillaName } from "./sold-as";
 import { hashHoldToken } from "./token";
 
 /**
@@ -63,17 +63,12 @@ export async function resolveGuestChainByToken(
     .where(eq(directBookingHolds.holdTokenHash, tokenHash))
     .limit(1);
   if (!hold) return null;
-  const [villa] = await db
-    .select({ name: villas.name, code: villas.unitCode })
-    .from(villas)
-    .where(eq(villas.id, hold.villaId))
-    .limit(1);
-  const villaLabel = villa?.name ?? villa?.code ?? "Villa";
   const [request] = await db
     .select()
     .from(directBookingRequests)
     .where(eq(directBookingRequests.holdId, hold.id))
     .limit(1);
+  const villaLabel = await guestVillaName(db, hold, request?.bookingId);
   let deposit = null as typeof directBookingDeposits.$inferSelect | null;
   let booking = null as typeof bookings.$inferSelect | null;
   let guestClaimedPaid = false;
@@ -125,17 +120,12 @@ export async function rebuildGuestStatusSnapshotForHold(
     .where(eq(directBookingHolds.id, holdId))
     .limit(1);
   if (!hold) return null;
-  const [villa] = await db
-    .select({ name: villas.name, code: villas.unitCode })
-    .from(villas)
-    .where(eq(villas.id, hold.villaId))
-    .limit(1);
-  const villaLabel = villa?.name ?? villa?.code ?? "Villa";
   const [request] = await db
     .select()
     .from(directBookingRequests)
     .where(eq(directBookingRequests.holdId, hold.id))
     .limit(1);
+  const villaLabel = await guestVillaName(db, hold, request?.bookingId);
   let deposit = null as typeof directBookingDeposits.$inferSelect | null;
   let booking = null as typeof bookings.$inferSelect | null;
   let guestClaimedPaid = false;
