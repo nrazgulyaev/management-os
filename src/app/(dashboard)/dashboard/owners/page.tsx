@@ -145,7 +145,7 @@ export default async function OwnersPage() {
     id: o.id,
     displayName: o.displayName,
     legalName: o.legalName,
-    type: o.type,
+    kind: o.kind,
     tier: o.tier,
     ytdNetLabel: o.ytdNetMinor === 0n ? "" : formatMoneyMinor(o.ytdNetMinor, o.currency),
     photo: o.villaIds.map((v) => photos[v]).find(Boolean),

@@ -5,12 +5,13 @@ import { Field, FormShell, inputCls, selectCls } from "@/components/admin/form-s
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
+import { kindOptions, type OwnerKind } from "./kinds";
 import { createOwnerAction, updateOwnerAction } from "./actions";
 import type { ActionResult } from "@/features/projects/actions";
 
 export interface OwnerFormDefaults {
   id?: string;
-  type?: string;
+  kind?: OwnerKind;
   displayName?: string;
   legalName?: string | null;
   email?: string | null;
@@ -69,11 +70,13 @@ export function OwnerForm({
           <Field label="Name" required error={errs.displayName?.[0]}>
             <input name="displayName" required defaultValue={v.displayName} className={inputCls} />
           </Field>
-          <Field label="Type" required>
-            <select name="type" defaultValue={v.type ?? "individual"} className={selectCls}>
-              <option value="individual">Person</option>
-              <option value="company">Company</option>
-              <option value="family_office">Family office</option>
+          <Field label="The owner is" required>
+            <select name="kind" defaultValue={v.kind ?? "individual"} className={selectCls}>
+              {kindOptions(v.kind ?? "individual").map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
             </select>
           </Field>
         </div>

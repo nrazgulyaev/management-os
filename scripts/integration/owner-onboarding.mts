@@ -177,4 +177,21 @@ await set({ villaId: vd, ownerId: cy.id, change: "mistake" });
 rows = await own(vd);
 check("a mistake gives every month to the right owner", rows[0].status === "ended" && rows[0].to === null && rows[1].from === rows[0].from && rows[1].pct === 100, JSON.stringify(rows));
 
+const { onboardOwnerAction, updateOwnerAction } = await import("../../src/features/owners/actions");
+const { getOwnerById } = await import("../../src/features/owners/services");
+const mira = (await act(() => onboardOwnerAction({ displayName: "Mira", legalName: "PT Mira Kita", email: `mira-${tag}@example.test`, kind: "foreign_owned_company" }))) as { result?: { ownerId?: string } };
+const miraId = mira.result!.ownerId!;
+const scheme = async () => (await sql`select o.type, t.holding, t.company_name as company, t.confirmed_by_name as by, (select count(*)::int from owner_tax_rules r where r.owner_id = o.id) as rules from owners o left join owner_tax_terms t on t.owner_id = o.id where o.id = ${miraId}`)[0]!;
+check("a new PT PMA is a company, kept in the owner's scheme, with no tax set", JSON.stringify(await scheme()) === JSON.stringify({ type: "company", holding: "foreign_owned_company", company: "PT Mira Kita", by: null, rules: 0 }), JSON.stringify(await scheme()));
+await sql`update owner_tax_terms set confirmed_by_name = 'Adviser', confirmed_on = '2026-12-01' where owner_id = ${miraId}`;
+const edit = (kind: string) => act(() => updateOwnerAction(null, fd({ id: miraId, displayName: "Mira", legalName: "PT Mira Kita", status: "active", kind })));
+await edit("foreign_owned_company");
+check("saving the same kind keeps the adviser's confirmation", (await scheme()).by === "Adviser");
+await edit("company_abroad");
+check("another kind needs a new confirmation", (await scheme()).holding === "company_abroad" && (await scheme()).by === null, JSON.stringify(await scheme()));
+await edit("individual");
+check("a person again", (await getOwnerById(miraId))?.kind === "individual" && (await scheme()).type === "individual" && (await scheme()).holding === "personal", JSON.stringify(await scheme()));
+loginAs(B);
+check("another company cannot change the owner", !ok(await edit("local_company")) && (await scheme()).holding === "personal");
+
 await done();

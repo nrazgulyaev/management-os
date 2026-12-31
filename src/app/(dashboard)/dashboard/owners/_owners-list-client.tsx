@@ -6,6 +6,7 @@ import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { StateDot, VillaThumb, WorkCard, type Tone } from "@/components/dashboard/work-page";
+import { kindWords, typeOfKind, type OwnerKind } from "@/features/owners/kinds";
 import { OwnersRowActions } from "@/components/dashboard/owners/owners-row-actions";
 import { CrmFilterBar } from "@/components/crm/crm-filter-bar";
 import { OwnerTagsCell, type OwnerRowTag } from "./_owner-tags-cell";
@@ -32,7 +33,7 @@ export interface OwnerRowVM {
   id: string;
   displayName: string;
   legalName: string | null;
-  type: string;
+  kind: OwnerKind;
   tier: OwnerTier;
   ytdNetLabel: string;
   riskLevel: RiskLevel;
@@ -80,7 +81,7 @@ function cellFor(row: OwnerRowVM, field: string): unknown {
     case "status":
       return row.status;
     case "type":
-      return row.type;
+      return typeOfKind(row.kind);
     case "tier":
       return row.tier;
     case "riskLevel":
@@ -122,7 +123,7 @@ function toCsv(rows: OwnerRowVM[]): string {
     [
       r.displayName,
       r.legalName ?? "",
-      r.type,
+      kindWords(r.kind),
       r.tier,
       r.ytdNetLabel,
       r.riskLevel,
@@ -326,7 +327,7 @@ export function OwnersListClient({
                     displayName: o.displayName,
                     detailHref: `/dashboard/owners/${o.id}`,
                     values: {
-                      type: o.type,
+                      kind: o.kind,
                       displayName: o.displayName,
                       legalName: o.legalName ?? "",
                       email: o.email ?? "",

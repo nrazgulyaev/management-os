@@ -27,7 +27,7 @@ export default async function EditOwnerPage({
           mode="edit"
           defaults={{
             id: owner.id,
-            type: owner.type,
+            kind: owner.kind,
             displayName: owner.displayName,
             legalName: owner.legalName,
             email: owner.email,

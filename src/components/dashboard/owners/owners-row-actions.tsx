@@ -22,6 +22,7 @@
 "use client";
 
 import * as React from "react";
+import { kindOptions, type OwnerKind } from "@/features/owners/kinds";
 import { useRouter } from "next/navigation";
 import { Pencil, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import {
@@ -59,12 +60,6 @@ interface BaseRow {
   values: Record<string, unknown>;
 }
 
-const OWNER_TYPES = [
-  { value: "individual", label: "Individual" },
-  { value: "company", label: "Company" },
-  { value: "family_office", label: "Family office" },
-];
-
 const OWNER_STATUSES = [
   { value: "active", label: "Active" },
   { value: "inactive", label: "Inactive" },
@@ -91,11 +86,11 @@ const OPERATIONAL_COST_MODELS = [
   { value: "fixed_per_night", label: "Fixed per night" },
 ];
 
-function fieldsFor(kind: OwnersEntityKind): EntityFormField<Record<string, unknown>>[] {
+function fieldsFor(kind: OwnersEntityKind, kindNow: OwnerKind = "individual"): EntityFormField<Record<string, unknown>>[] {
   if (kind === "owner") {
     return [
       { name: "displayName", label: "Display name", required: true, span: 2 },
-      { name: "type", label: "Type", type: "select", options: OWNER_TYPES },
+      { name: "kind", label: "The owner is", type: "select", options: kindOptions(kindNow), span: 2 },
       { name: "status", label: "Status", type: "select", options: OWNER_STATUSES },
       { name: "legalName", label: "Legal name" },
       { name: "email", label: "Email", type: "email" },
@@ -196,7 +191,7 @@ export function OwnersRowActions({
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const router = useRouter();
 
-  const fields = React.useMemo(() => fieldsFor(kind), [kind]);
+  const fields = React.useMemo(() => fieldsFor(kind, row.values.kind as OwnerKind | undefined), [kind, row.values.kind]);
 
   // Owners carry a status (active / archived / …). When archived, the
   // per-row menu offers "Reactivate" (unarchiveOwnerAction) instead of
