@@ -8,9 +8,10 @@ import { requireCabinetAccess } from "@/features/keystone/access";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listOwners, listOwnershipShares, type OwnershipShareRow } from "@/features/owners/services";
 import { computeShareTotals } from "@/features/shares/totals";
+import { ownersOfVillas } from "@/features/shares/villa-owners";
 import { poolsOfVillas } from "@/features/villa-pools/of-villas";
 import { listVillas } from "@/features/villas/services";
-import { stayDay } from "@/lib/stay-dates";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
 export const metadata = { title: "Shares in the villas" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ export default async function SharesPage() {
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Ownership shares" />;
   const [shares, owners, villas] = await Promise.all([listOwnershipShares(), listOwners(), listVillas()]);
-  const pools = await poolsOfVillas(villas.map((v) => v.id));
+  const villaIds = villas.map((v) => v.id);
+  const [pools, held] = await Promise.all([poolsOfVillas(villaIds), ownersOfVillas(villaIds)]);
   const totals = computeShareTotals(shares);
   const totalOf = new Map(totals.map((t) => [`${t.scope}:${t.scopeId}`, t]));
   const wrong = totals.filter((t) => t.exceedsHundred || t.underAllocated).length;
@@ -37,7 +39,7 @@ export default async function SharesPage() {
   const photos = await getVillaHeroUrls(groups.flatMap((g) => g.villa?.id ?? [])).catch(() => ({}) as Record<string, string>);
   const without = villas.filter((v) => v.status !== "archived" && !shares.some((s) => s.status === "active" && (s.villaId === v.id || (!s.villaId && s.projectId === v.projectId)))).length;
   const add = (
-    <ShareAddButton owners={owners.map((o) => ({ id: o.id, label: o.displayName }))} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}`, pool: pools.get(v.id) }))} />
+    <ShareAddButton owners={owners.map((o) => ({ id: o.id, label: o.displayName }))} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}`, pool: pools.get(v.id), held: held.get(v.id) }))} today={baliDate()} />
   );
 
   return (

@@ -12,6 +12,7 @@ import { recordCrmActivity } from "@/features/crm-activity/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { readVillaOwners } from "@/features/shares/villa-owners";
 import { createOwnerSchema, ownerTypeEnum } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
 import { ownerCommissionRates } from "@/lib/db/schema/owner-commission-rates";
@@ -161,8 +162,9 @@ export async function onboardOwnerAction(
       .values({ organizationId, type: d.type, displayName: d.displayName, legalName: nullable(d.legalName), email: nullable(d.email), phone: nullable(d.phone), status: "onboarding" })
       .returning({ id: owners.id });
     if (validVillas.length > 0) {
+      const held = await readVillaOwners(tx, organizationId, validVillas.map((v) => v.id));
       await tx.insert(ownershipShares).values(
-        validVillas.map((v) => ({ ownerId: owner.id, organizationId, villaId: v.id, projectId: v.projectId, sharePercent: "100", model: "individual", startsOn: todayInAppTimeZone(), status: "active" })),
+        validVillas.map((v) => ({ ownerId: owner.id, organizationId, villaId: v.id, projectId: v.projectId, sharePercent: "100", model: "individual", startsOn: held.get(v.id)?.from ?? todayInAppTimeZone(), status: "active" })),
       );
     }
     await recordAuditEvent(
