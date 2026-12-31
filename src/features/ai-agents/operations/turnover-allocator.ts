@@ -28,6 +28,8 @@ import {
   type AllocCleaner,
   type AllocTurnover,
 } from "./turnover-allocation-rules";
+import { loadDaysOff, loadWorkNorms } from "@/features/operations/work-norms";
+import { isOff } from "@/features/operations/workday-pure";
 import { getCleanerWorkloads } from "@/features/operations/turnover-queries";
 
 export interface TurnoverAllocatorInput {
@@ -77,9 +79,9 @@ export async function run(input: TurnoverAllocatorInput): Promise<TurnoverAlloca
   // 2) Cleaner roster + load-to-date (reused from the read layer). This is a
   //    cron path with no request context, so pass the agent's explicit org
   //    (getCleanerWorkloads defaults to requireOrgId only for the page path).
-  const workloads = await getCleanerWorkloads(input.organizationId);
+  const [workloads, norms, daysOff] = await Promise.all([getCleanerWorkloads(input.organizationId), loadWorkNorms(db, input.organizationId), loadDaysOff(db, input.organizationId)]);
 
-  const cleaners: AllocCleaner[] = workloads.map((w) => ({
+  const cleaners: AllocCleaner[] = workloads.filter((w) => !isOff(daysOff.get(w.id), baliDate())).map((w) => ({
     id: w.id,
     name: w.name,
     currentLoad: w.currentLoad,
@@ -87,7 +89,7 @@ export async function run(input: TurnoverAllocatorInput): Promise<TurnoverAlloca
   const queue: AllocTurnover[] = pending.map((p) => ({ id: p.id, deadline: p.deadline }));
 
   // 3) Deterministic decision (pure).
-  const result = allocateTurnovers(queue, cleaners);
+  const result = allocateTurnovers(queue, cleaners, { perDay: norms.cleaningsPerDay });
 
   // 4) Persist each assignment + rationale.
   for (const a of result.assigned) {

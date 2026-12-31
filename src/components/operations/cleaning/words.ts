@@ -1,5 +1,6 @@
 import type { Tone } from "@/components/dashboard/work-page";
 import type { VillaPlan } from "@/features/operations/cleaning-plan";
+import { stayDay } from "@/lib/stay-dates";
 
 /** Bali clock, "14:00". */
 export const hhmm = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(11, 16);
@@ -49,6 +50,15 @@ export function stepWords(v: VillaPlan, name: (cleanerId: string | null) => stri
       return { tone: "danger", short: "No cleaning planned", title: "Nobody is told to clean it", advice: v.leaving ? `The last guest leaves at ${hhmm(v.leaving.at)}. Plan the cleaning and a free cleaner gets it.` : "Plan the cleaning." };
     case "no_cleaners":
       return { tone: "danger", short: "No cleaner", title: "There is no cleaner to send", advice: "Add a person with the role Housekeeper, and the plan gives them this villa." };
+    case "no_room":
+      return {
+        tone: "danger",
+        short: "Nobody has room today",
+        title: "The cleaners' day is full",
+        advice: "No guest arrives here today, so it can be moved to another day. Or give it to somebody on top of their day.",
+      };
+    case "later":
+      return { tone: "ok", short: `Cleaning on ${stayDay(s.day)}`, title: `Cleaning on ${stayDay(s.day)}`, advice: "It was moved: no guest needs the villa before then." };
     case "stuck":
       return { tone: "danger", short: "Cleaning stopped", title: "The cleaning has stopped", advice: "The cleaner marked a problem. Open the task to see what it is." };
     case "give":

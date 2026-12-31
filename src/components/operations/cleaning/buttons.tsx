@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
-import { cleanerChoicesAction, giveCleaningAction, orderCleaningAction, planDayAction, type CleaningResult, type FitChoice } from "@/features/operations/cleaning-actions";
+import { cleanerChoicesAction, giveCleaningAction, moveCleaningAction, orderCleaningAction, planDayAction, type CleaningResult, type FitChoice } from "@/features/operations/cleaning-actions";
 import { hhmm, minutesWords } from "./words";
 
 const FAILED = "That did not work. Check the connection and try again.";
@@ -79,6 +79,19 @@ export function GiveButton({ taskId, cleanerId, name }: { taskId: string; cleane
   );
 }
 
+/** Nobody has room today: the cleaning goes to the first day somebody does. */
+export function MoveCleaningButton({ taskId, label = "Move to a free day" }: { taskId: string; label?: string }) {
+  const { pending, said, run } = useAction();
+  return (
+    <span className="cl-act">
+      <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => moveCleaningAction({ taskId }))}>
+        {pending ? "Looking for a day…" : label}
+      </button>
+      <Said said={said} />
+    </span>
+  );
+}
+
 /** Who can clean this villa: everybody's day is checked before the choice. */
 export function CleanerPicker({ taskId, villa, current, className = "btn btn-secondary", label }: { taskId: string; villa: string; current?: string | null; className?: string; label?: string }) {
   const [open, setOpen] = React.useState(false);
@@ -125,7 +138,7 @@ export function CleanerPicker({ taskId, villa, current, className = "btn btn-sec
                 </span>
                 <span className="fit">{verdict(c)}</span>
                 <span className="day" aria-hidden>
-                  <u style={{ width: `${Math.min(100, (c.minutes / 480) * 100)}%` }} />
+                  <u style={{ width: `${Math.min(100, (c.minutes / c.dayMinutes) * 100)}%` }} />
                 </span>
                 <span className="load">{c.villas === 0 ? "nothing else that day" : `${c.villas} other ${c.villas === 1 ? "villa" : "villas"}, ${minutesWords(c.minutes)}`}</span>
               </label>
@@ -162,6 +175,7 @@ export function CleanerPicker({ taskId, villa, current, className = "btn btn-sec
 
 function verdict(c: FitChoice): string {
   if (c.verdict === "free") return `Free, ${hhmm(c.start)} to ${hhmm(c.end)}`;
+  if (c.verdict === "off") return "Has a day off";
   if (c.verdict === "overtime") return `Would work until ${hhmm(c.end)}`;
   if (c.verdict === "full") return "Too much for one day";
   return c.late > 0 ? `Busy, ready ${minutesWords(c.late)} after the guest` : "Another guest would wait";

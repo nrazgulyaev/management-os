@@ -7,6 +7,9 @@ import { getDb, type DB } from "@/lib/db/client";
 import { maintenanceTemplates, villaMaintenancePlans } from "@/lib/db/schema/maintenance-intelligence";
 import { operationTasks, operationTaskTypes, preventiveSchedules } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { appUsers } from "@/lib/db/schema/identity";
+import { orgWorkNorms, staffDaysOff } from "@/lib/db/schema/work-norms";
+import { minutesOf } from "@/features/operations/workday-pure";
 import { recordAuditEvent } from "@/features/audit/services";
 import { AuthorizationError, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -17,7 +20,6 @@ import { CLOSED_TASK, listCarePlans, loadCareBoard } from "./board";
 import { CARE, CARE_KINDS, nextUncovered, type CareKind } from "./care-plan";
 import { commonAreaType, listCommonAreas, lockCommonAreas, newSchedule } from "./common-areas";
 import { COMMON_RHYTHMS, commonFrequency } from "./common-areas-pure";
-import { groundskeepers } from "./keepers";
 import { daysOf, frequencyOf } from "./rhythm";
 
 /**
@@ -64,6 +66,8 @@ const locked = <T>(who: Who, fn: (tx: DbExecutor) => Promise<T>): Promise<T> =>
   });
 
 const baliMoment = (date: string, time: string) => new Date(`${date}T${time}:00+08:00`);
+/** A task is due when the work ends. */
+const endsAt = (date: string, start: string, minutes: number) => new Date(baliMoment(date, start).getTime() + minutes * 60_000);
 
 /**
  * The shared catalogues hold one row per kind of work, the same for every
@@ -117,14 +121,11 @@ export async function planCareVisitsAction(input: { visits: { planId: string; da
       if (chosen.length === 0) return [];
       const [plans, { types }] = [await listCarePlans(tx, who.organizationId), await ensureCatalogue(tx)];
       const planOf = new Map(plans.map((p) => [p.id, p]));
-      const keepers = await groundskeepers(tx, who.organizationId);
       const made = await tx
         .insert(operationTasks)
         .values(
           chosen.map((v) => {
             const plan = planOf.get(v.planId!)!;
-            const keeper = v.kind === "ac" ? undefined : keepers.sort((a, b) => a.load - b.load)[0];
-            if (keeper) keeper.load++;
             return {
               organizationId: who.organizationId,
               taskCode: buildOpsCodeRandom(TASK_CODE_PREFIX),
@@ -135,11 +136,11 @@ export async function planCareVisitsAction(input: { visits: { planId: string; da
               description: `${v.reason}.`,
               category: "maintenance",
               priority: plan.priority,
-              status: keeper ? "scheduled" : "open",
-              assignedTo: keeper?.id ?? null,
+              status: v.workerId ? "scheduled" : "open",
+              assignedTo: v.workerId ?? null,
               source: "preventive",
               scheduledFor: v.date,
-              dueAt: baliMoment(v.date, v.time!),
+              dueAt: endsAt(v.date, v.time!, plan.durationMinutes),
               estimatedMinutes: plan.durationMinutes,
               createdBy: who.userId,
             };
@@ -182,17 +183,51 @@ export async function moveCareVisitAction(input: { taskId: string }): Promise<Ou
     const moved = await locked(who, async (tx) => {
       const board = await loadCareBoard({ organizationId: who.organizationId, executor: tx });
       const visit = board.visits.find((v) => v.taskId === taskId);
-      if (!visit?.clash || visit.clash === "nowhere") return null;
-      const [row] = await tx
-        .update(operationTasks)
-        .set({ scheduledFor: visit.clash.to, dueAt: baliMoment(visit.clash.to, visit.clash.time), updatedAt: new Date() })
-        .where(and(eq(operationTasks.id, taskId), eq(operationTasks.organizationId, who.organizationId), inArray(operationTasks.status, OPEN_TASK)))
-        .returning({ id: operationTasks.id });
-      return row ? { from: visit.date, to: visit.clash.to } : null;
+      const to = visit?.clash?.to;
+      return visit && to && (await putVisit(tx, who, taskId, to, visit.clash!.time!, visit.clash!.workerId)) ? { from: visit.date, to } : null;
     });
     if (!moved) return { ok: false, error: "There is nothing to move any more. Refresh the page." };
     await recordAuditEvent({ actorUserId: who.userId, action: "villa_care.move", entityType: "operation_task", entityId: taskId, before: { date: moved.from }, after: { date: moved.to } });
     return { ok: true, date: moved.to };
+  });
+}
+
+/** Gives a visit nobody has started its day, hour and, when somebody else has room, its person. */
+async function putVisit(tx: DbExecutor, who: Who, taskId: string, date: string, start: string, workerId?: string | null): Promise<boolean> {
+  const [row] = await tx
+    .update(operationTasks)
+    .set({
+      scheduledFor: date,
+      dueAt: sql`${endsAt(date, start, 0).toISOString()}::timestamptz + coalesce(${operationTasks.estimatedMinutes}, 0) * interval '1 minute'`,
+      ...(workerId ? { assignedTo: workerId, status: "scheduled" } : {}),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(operationTasks.id, taskId), eq(operationTasks.organizationId, who.organizationId), inArray(operationTasks.status, OPEN_TASK)))
+    .returning({ id: operationTasks.id });
+  return Boolean(row);
+}
+
+/**
+ * Puts all planned visits in order at once: those over a person's day, on a day
+ * off or in the way of guests go to the days the calendar offers, and visits
+ * that share an hour follow one another.
+ */
+export async function arrangeCareVisitsAction(): Promise<Outcome<{ moved: number }>> {
+  return run<Record<string, never>, { moved: number }>("maintenance_intelligence.generate", z.object({}), {}, async (_input, who) => {
+    const changes = await locked(who, async (tx) => {
+      const board = await loadCareBoard({ organizationId: who.organizationId, executor: tx });
+      const done: { taskId: string; from: string; to: string }[] = [];
+      for (const v of board.visits) {
+        if (v.state !== "planned" || !v.taskId) continue;
+        if (v.clash?.to) {
+          if (await putVisit(tx, who, v.taskId, v.clash.to, v.clash.time!, v.clash.workerId)) done.push({ taskId: v.taskId, from: v.date, to: v.clash.to });
+        } else if (v.fits && v.fits !== v.time) await putVisit(tx, who, v.taskId, v.date, v.fits);
+      }
+      return done;
+    });
+    if (changes.length === 0) return { ok: false, error: "There is nothing to move any more. Refresh the page." };
+    await recordAuditEvent({ actorUserId: who.userId, action: "villa_care.arrange", entityType: "operation_task", entityId: null, after: { moved: changes } });
+    return { ok: true, moved: changes.length };
   });
 }
 
@@ -318,6 +353,54 @@ async function openVisitVillas(tx: DbExecutor, who: Who, kind: CareKind, today: 
       ),
     );
   return new Set(rows.flatMap((r) => (r.villaId ? [r.villaId] : [])));
+}
+
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter the hours as 08:00.");
+const count = (what: string) => z.number().int().min(1, `${what}: at least 1 a day.`).max(20, `${what}: at most 20 a day.`);
+const lengths = z.array(z.number().int().min(15, "A cleaning takes at least 15 minutes.").max(480, "A cleaning takes at most 8 hours.")).length(4);
+const normsSchema = z
+  .object({
+    norms: z.object({
+      opens: clockTime,
+      closes: clockTime,
+      breakMinutes: z.number().int().min(0).max(180, "The break is at most 3 hours."),
+      walkMinutes: z.number().int().min(0).max(120, "The way inside a complex is at most 2 hours."),
+      driveMinutes: z.number().int().min(0).max(180, "The way to another complex is at most 3 hours."),
+      checkoutMinutes: lengths,
+      stayMinutes: lengths,
+      stayEveryDays: z.number().int().min(1).max(30).nullable(),
+      cleaningsPerDay: count("Cleanings"),
+      poolPerDay: count("Pools"),
+      gardenPerDay: count("Gardens"),
+      acPerDay: count("AC"),
+    }),
+    people: z
+      .array(z.object({ id: z.string().uuid(), weekdays: z.array(z.number().int().min(0).max(6)).max(6, "Leave at least one working day."), awayFrom: z.string().date().nullable(), awayTo: z.string().date().nullable() }))
+      .max(200),
+  })
+  .refine((v) => minutesOf(v.norms.closes) - minutesOf(v.norms.opens) - v.norms.breakMinutes >= 60, "The day needs at least one hour of work after the break.")
+  .refine((v) => v.people.every((p) => (p.awayFrom === null) === (p.awayTo === null)), "Enter both the first and the last day away.")
+  .refine((v) => v.people.every((p) => !p.awayFrom || p.awayFrom <= p.awayTo!), "The last day away comes before the first.");
+export type NormsInput = z.infer<typeof normsSchema>;
+
+/** Saves how much one person does in a day, and everybody's days off. */
+export async function saveWorkNormsAction(input: NormsInput): Promise<Outcome> {
+  return run("maintenance_intelligence.write", normsSchema, input, async ({ norms, people }, who) => {
+    await locked(who, async (tx) => {
+      const set = { ...norms, updatedBy: who.userId, updatedAt: new Date() };
+      await tx.insert(orgWorkNorms).values({ organizationId: who.organizationId, ...set }).onConflictDoUpdate({ target: orgWorkNorms.organizationId, set });
+      // The ids come from the browser: only people of this company.
+      const own = new Set((await tx.select({ id: appUsers.id }).from(appUsers).where(eq(appUsers.organizationId, who.organizationId))).map((u) => u.id));
+      for (const { id, ...off } of people) {
+        if (!own.has(id)) continue;
+        const row = { ...off, weekdays: [...new Set(off.weekdays)].sort(), updatedAt: new Date() };
+        await tx.insert(staffDaysOff).values({ userId: id, organizationId: who.organizationId, ...row }).onConflictDoUpdate({ target: staffDaysOff.userId, set: row });
+      }
+    });
+    await recordAuditEvent({ actorUserId: who.userId, action: "villa_care.norms", entityType: "organization", entityId: who.organizationId, after: { norms, people } });
+    for (const path of ["/dashboard/operations", "/dashboard/operations/housekeeping", "/dashboard/front-office"]) revalidatePath(path);
+    return { ok: true };
+  });
 }
 
 const commonSchema = z.object({

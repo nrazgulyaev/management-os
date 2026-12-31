@@ -9,6 +9,7 @@ import { addDaysIso, baliDate } from "@/features/availability/villa-availability
 import { applyCleaningPlan } from "./cleaning-plan";
 import { catchUpReports } from "./cleaning-report";
 import { lateLaundry } from "./linen";
+import { warnAboutTeam } from "./team-week";
 import { collectTurnoverSlaFlags } from "./turnover-sla-queries";
 import { slaDedupeKey, type TurnoverSlaFlag } from "./turnover-sla-pure";
 
@@ -69,6 +70,14 @@ export async function runTurnoverSlaJob(_handle: JobRunHandle): Promise<JobOutco
         await lateLaundry(org);
       } catch (err) {
         console.error(`[turnover-sla] cleaners' reports of org ${org} failed:`, err);
+      }
+      // Once an hour is enough for the days ahead.
+      if (new Date().getMinutes() < 15) {
+        try {
+          await warnAboutTeam(org);
+        } catch (err) {
+          console.error(`[turnover-sla] team week of org ${org} failed:`, err);
+        }
       }
       const r = await notifyTurnoverSlaForOrg(org);
       flagged += r.flagged;

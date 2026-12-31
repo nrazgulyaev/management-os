@@ -8,14 +8,14 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { baliInstant } from "@/features/guest-journey/rules-pure";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { queueNotification } from "@/features/notifications/services";
-import { baliDate } from "@/lib/stay-dates";
+import { baliDate, nightsBetween } from "@/lib/stay-dates";
 import { attachCheckoutChecklist } from "./cleaning-checklist";
+import { buildOpsCodeRandom, TASK_CODE_PREFIX } from "./codes";
 import { getTurnoverPolicy } from "./turnover-policy";
+import { loadDaysOff, loadWorkNorms } from "./work-norms";
+import { bySize, DEFAULT_NORMS, isOff, wayBetween, workMinutes } from "./workday-pure";
 import { nextStep, planCleaning, usualMinutes, type Cleaner, type CleaningTask, type DayClock, type NextStep, type Slot, type VillaDay } from "./cleaning-plan-pure";
 
-/** Cleaners work between these Bali hours. */
-const OPENS = "08:00";
-const CLOSES = "20:00";
 /** A villa with a guest inside is not cleaned before this hour. */
 const NOT_BEFORE_GUESTS_WAKE = "10:00";
 /** A planned time that moved less than this is left alone. */
@@ -24,7 +24,12 @@ const SAME_TIME_MS = 5 * 60_000;
 export interface VillaPlan extends VillaDay {
   step: NextStep;
   guests: number;
+  /** The guest who stays on is due a cleaning this day and nobody has made it yet. */
+  stayCleaning: { bookingId: string } | null;
 }
+
+/** A cleaning made for a guest who stays on, not for a check-out. */
+export const STAY_CLEANING = "Mid-stay clean";
 
 export interface CleaningPlan {
   day: string;
@@ -36,6 +41,10 @@ export interface CleaningPlan {
   finished: Finished[];
   /** Everybody with a line in the plan. */
   cleaners: Cleaner[];
+  /** Those the plan gives villas to. */
+  roster: Cleaner[];
+  /** Minutes a cleaning of each villa takes by the norm. */
+  norm: Map<string, { checkout: number; stay: number }>;
   /** The villas as the planner saw them, to ask it "what if". */
   input: VillaDay[];
 }
@@ -69,25 +78,39 @@ const guestName = (name: string | null) => {
 /** The plan as it stands now. Reads only. */
 export async function loadCleaningPlan(organizationId: string, day = baliDate(), now = new Date()): Promise<CleaningPlan> {
   const db = getDb();
-  const clock = { now, opens: baliInstant(day, OPENS), closes: baliInstant(day, CLOSES) };
-  if (!db) return { day, clock, villas: [], slots: [], tasks: [], finished: [], cleaners: [], input: [] };
-  const policy = await getTurnoverPolicy(organizationId);
+  const [policy, norms, daysOff] = db
+    ? await Promise.all([getTurnoverPolicy(organizationId), loadWorkNorms(db, organizationId), loadDaysOff(db, organizationId)])
+    : [await getTurnoverPolicy(organizationId), DEFAULT_NORMS, new Map()];
+  const clock: DayClock = {
+    now,
+    opens: baliInstant(day, norms.opens),
+    closes: baliInstant(day, norms.closes),
+    rules: { minutes: workMinutes(norms), visits: norms.cleaningsPerDay, way: wayBetween(norms) },
+  };
+  if (!db) return { day, clock, villas: [], slots: [], tasks: [], finished: [], cleaners: [], roster: [], norm: new Map(), input: [] };
 
   // The guest's own time beats the villa's house rules, which beat the company's.
   const villaRows = rowsOf<{
-    villa_id: string; villa_code: string; closed: boolean; cleaned: boolean; staying: boolean;
+    villa_id: string; villa_code: string; bedrooms: number; place: string; cleaned_on: string | null; stay_id: string | null; stay_in: string | null; stay_out: string | null; stay_made: boolean; closed: boolean; cleaned: boolean; staying: boolean;
     out_id: string | null; out_status: string | null; out_day: string | null; out_guest: string | null; out_at: string | null; out_clock: string | null;
     in_id: string | null; in_status: string | null; in_guest: string | null; in_guests: number | null; in_at: string | null; in_clock: string | null;
   }>(
     await db.execute(sql`
-      SELECT v.id::text AS villa_id, v.unit_code AS villa_code,
+      SELECT v.id::text AS villa_id, v.unit_code AS villa_code, v.bedrooms, v.project_id::text AS place,
+             (SELECT min(d.scheduled_for)::text FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId} AND d.category = 'housekeeping'
+                AND d.booking_id = o.id AND d.scheduled_for > ${day}::date AND d.status IN ('open', 'scheduled')) AS cleaned_on,
+             st.id::text AS stay_id, st.check_in::text AS stay_in, st.check_out::text AS stay_out,
+             -- Made already, whatever became of it: a cancelled or moved one does not come back.
+             EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId} AND d.category = 'housekeeping'
+                AND (d.scheduled_for = ${day}::date
+                  OR (d.booking_id = st.id AND d.source = 'preventive'
+                      AND (d.status IN ('open', 'scheduled') OR d.created_at >= (${day}::date - 1)::timestamp AT TIME ZONE 'Asia/Makassar')))) AS stay_made,
              EXISTS (SELECT 1 FROM villa_readiness_states r WHERE r.villa_id = v.id AND r.effective_to IS NULL
                       AND r.readiness_status IN ('out_of_order', 'maintenance_block')) AS closed,
              (EXISTS (SELECT 1 FROM turnovers t WHERE t.villa_id = v.id AND t.turnover_date = ${day}::date AND t.status = 'done')
                OR EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId}
                     AND d.category = 'housekeeping' AND d.status IN ('completed', 'approved') AND d.scheduled_for = ${day}::date)) AS cleaned,
-             EXISTS (SELECT 1 FROM bookings s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
-                      AND s.status IN ('confirmed', 'checked_in') AND s.check_in < ${day}::date AND s.check_out > ${day}::date) AS staying,
+             st.id IS NOT NULL AS staying,
              o.id::text AS out_id, o.status AS out_status, o.check_out::text AS out_day, og.full_name AS out_guest,
              coalesce(
                (SELECT e.event_at FROM booking_stay_events e WHERE e.booking_id = o.id AND e.organization_id = ${organizationId}
@@ -105,6 +128,10 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
         FROM villas v
         JOIN projects p ON p.id = v.project_id AND p.organization_id = ${organizationId}
         LEFT JOIN villa_listing_profiles l ON l.villa_id = v.id AND l.organization_id = ${organizationId}
+        LEFT JOIN LATERAL (
+          SELECT s.id, s.check_in, s.check_out FROM bookings s WHERE s.villa_id = v.id AND s.organization_id = ${organizationId}
+             AND s.status IN ('confirmed', 'checked_in') AND s.check_in < ${day}::date AND s.check_out > ${day}::date
+           ORDER BY s.check_in LIMIT 1) st ON true
         LEFT JOIN LATERAL (
           SELECT * FROM bookings b WHERE b.villa_id = v.id AND b.organization_id = ${organizationId}
              AND ((b.check_out = ${day}::date AND b.status IN ('confirmed', 'checked_in', 'checked_out'))
@@ -129,12 +156,17 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
        ORDER BY v.unit_code`),
   );
 
-  const villas = villaRows.map((r): VillaDay & { guests: number } => {
+  const villas = villaRows.map((r): Omit<VillaPlan, "step"> => {
     const leavesAt = r.out_id ? sameDay(at(r.out_at), r.out_day!) ?? baliInstant(r.out_day!, (r.out_clock ?? policy.checkoutTime).slice(0, 5)) : null;
     const arrivesAt = r.in_id ? sameDay(at(r.in_at), day) ?? baliInstant(day, (r.in_clock ?? policy.checkinTime).slice(0, 5)) : null;
     return {
       villaId: r.villa_id,
       villaCode: r.villa_code,
+      bedrooms: r.bedrooms,
+      place: r.place,
+      cleanedOn: r.cleaned_on,
+      stayCleaning:
+        r.stay_id && !r.stay_made && !r.closed && !r.out_id && stayCleaningDue(norms.stayEveryDays, r.stay_in!, r.stay_out!, day) ? { bookingId: r.stay_id } : null,
       closed: r.closed,
       cleaned: r.cleaned,
       staying: r.staying,
@@ -181,12 +213,15 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
     const start = at(t.started_at);
     return [{ taskId: t.id, villaId: t.villa_id, cleanerId: t.assigned_to, start: start && start < end ? start : new Date(end.getTime() - (t.estimated_minutes ?? 60) * 60_000), end }];
   });
+  const norm = new Map(villas.map((v) => [v.villaId, { checkout: bySize(norms.checkoutMinutes, v.bedrooms ?? 0), stay: bySize(norms.stayMinutes, v.bedrooms ?? 0) }]));
+  const stays = new Set(villas.filter((v) => v.staying && !v.leaving).map((v) => v.villaId));
+  const usual = (villaId: string, measured: number[]) => (stays.has(villaId) ? norm.get(villaId)!.stay : usualMinutes(measured, norm.get(villaId)?.checkout ?? policy.minTurnoverMinutes));
   const tasks = raw.map(
     (t): PlanTask => ({
       id: t.id,
       villaId: t.villa_id,
       title: t.title,
-      minutes: t.estimated_minutes ?? usualMinutes(t.measured ?? [], policy.minTurnoverMinutes),
+      minutes: t.estimated_minutes ?? usual(t.villa_id, t.measured ?? []),
       ownMinutes: t.estimated_minutes,
       state: STATE[t.status] ?? "todo",
       status: t.status,
@@ -202,11 +237,11 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
 
   const staff = rowsOf<{ id: string; name: string; cleans: boolean }>(cleanerRows);
   // The senior cleaner gets villas only where there is nobody else.
-  const roster = staff.some((s) => s.cleans) ? staff.filter((s) => s.cleans) : staff;
+  const roster = (staff.some((s) => s.cleans) ? staff.filter((s) => s.cleans) : staff).map((s): Cleaner => ({ id: s.id, name: s.name, off: isOff(daysOff.get(s.id), day) }));
   const input = quietMorning(villas, day);
   const slots = planCleaning(input, tasks, roster, clock);
-  const named = new Map<string, string>(roster.map((c) => [c.id, c.name]));
-  for (const t of all) if (t.assigned_to && !named.has(t.assigned_to)) named.set(t.assigned_to, t.assignee ?? "Someone else");
+  const named = new Map<string, Cleaner>(roster.map((c) => [c.id, c]));
+  for (const t of all) if (t.assigned_to && !named.has(t.assigned_to)) named.set(t.assigned_to, { id: t.assigned_to, name: t.assignee ?? "Someone else" });
 
   return {
     day,
@@ -215,10 +250,55 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
     slots,
     finished,
     input,
-    cleaners: [...named].map(([id, name]) => ({ id, name })),
+    cleaners: [...named.values()],
+    roster,
+    norm,
     villas: villas.map((v) => ({ ...v, step: nextStep(v, tasks, slots, now) })),
   };
 }
+
+/**
+ * The day with the cleanings that are not made yet but will be: departures of
+ * the coming days and cleanings during a stay.
+ */
+export function withComingCleanings(plan: CleaningPlan): { tasks: CleaningTask[]; slots: Slot[] } {
+  const coming = plan.villas.flatMap((v): CleaningTask[] => {
+    const minutes = v.stayCleaning ? plan.norm.get(v.villaId)!.stay : v.step.kind === "not_planned" ? plan.norm.get(v.villaId)!.checkout : 0;
+    return minutes ? [{ id: `coming:${v.villaId}`, villaId: v.villaId, title: "", minutes, state: "todo", cleanerId: null, startedAt: null }] : [];
+  });
+  if (coming.length === 0) return { tasks: plan.tasks, slots: plan.slots };
+  const tasks = [...plan.tasks, ...coming];
+  return { tasks, slots: planCleaning(plan.input, tasks, plan.roster, plan.clock) };
+}
+
+/** Counted from the arrival; the last day before the check-out is left to the check-out cleaning. */
+function stayCleaningDue(every: number | null, checkIn: string, checkOut: string, day: string): boolean {
+  return every !== null && nightsBetween(checkIn, day) % every === 0 && nightsBetween(day, checkOut) > 1;
+}
+
+/** Makes the cleanings of guests who stay on, once each. */
+async function makeStayCleanings(db: DB, organizationId: string, day: string, villas: VillaPlan[]): Promise<number> {
+  const due = villas.filter((v) => v.stayCleaning);
+  if (due.length === 0) return 0;
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"stay-cleaning:" + organizationId}, 0))`);
+    let made = 0;
+    for (const v of due) {
+      const rows = rowsOf<{ id: string }>(
+        await tx.execute(sql`
+          INSERT INTO operation_tasks (organization_id, task_code, title, category, source, villa_id, project_id, booking_id, scheduled_for)
+          SELECT ${organizationId}::uuid, ${buildOpsCodeRandom(TASK_CODE_PREFIX)}, ${STAY_CLEANING}, 'housekeeping', 'preventive', ${v.villaId}::uuid, ${v.place!}::uuid, ${v.stayCleaning!.bookingId}::uuid, ${day}::date
+           WHERE NOT EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = ${v.villaId}::uuid AND d.organization_id = ${organizationId} AND d.category = 'housekeeping' AND d.scheduled_for = ${day}::date)
+          RETURNING id::text`),
+      );
+      made += rows.length;
+    }
+    return made;
+  });
+}
+
+/** Cleanings the plan made itself may be given out and moved without asking. */
+const isAuto = (t: PlanTask) => t.source === "booking" || (t.source === "preventive" && t.bookingId !== null);
 
 /** A time typed for another day is an old one. */
 const sameDay = (t: Date | null, day: string) => (t && baliDate(t) === day ? t : null);
@@ -262,7 +342,8 @@ export async function applyCleaningPlan(
   // Older departures are left to a person: the villa may have been cleaned without anyone writing it down.
   const missing = plan.villas.filter((v) => v.leaving && baliDate(v.leaving.at) === day && v.step.kind === "not_planned");
   for (const v of missing) await runBookingAutomationForBooking(v.leaving!.bookingId);
-  if (missing.length > 0) plan = await loadCleaningPlan(organizationId, day, now);
+  const stays = await makeStayCleanings(db, organizationId, day, plan.villas);
+  if (missing.length > 0 || stays > 0) plan = await loadCleaningPlan(organizationId, day, now);
 
   const byId = new Map(plan.tasks.map((t) => [t.id, t]));
   const codes = new Map(plan.villas.map((v) => [v.villaId, v.villaCode]));
@@ -275,7 +356,7 @@ export async function applyCleaningPlan(
   for (const s of plan.slots) {
     const t = byId.get(s.taskId)!;
     if (s.kind === "doing" || !s.cleanerId || t.state !== "todo") continue;
-    const auto = t.source === "booking";
+    const auto = isAuto(t);
     const times = { dueAt: s.end, estimatedMinutes: t.ownMinutes ?? t.minutes, updatedAt: new Date() };
     if (s.kind === "proposed") {
       if (!auto && opts.handmade !== "give" && opts.also !== s.taskId) continue;

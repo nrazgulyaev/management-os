@@ -195,3 +195,4 @@ export * from "./service-charge";
 export * from "./villa-pools";
 export * from "./sales-types";
 export * from "./cleaning";
+export * from "./work-norms";
