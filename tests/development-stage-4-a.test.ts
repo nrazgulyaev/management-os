@@ -709,8 +709,7 @@ test("procurement-actions: transitionPurchaseRequest does defense-in-depth appro
   const src = read(
     "src/lib/development/server/procurement/procurement-actions.ts",
   );
-  assert.match(src, /lookupRequiredApproval/);
-  assert.match(src, /Defense-in-depth approval check/);
+  assert.match(src, /AFTER_APPROVAL\.includes\(parsed\.newStatus\)[\s\S]{0,60}await assertMayApprove\(tx/);
 });
 
 // ===========================================================================

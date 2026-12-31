@@ -96,7 +96,7 @@ export default async function ApprovalThresholdsPage() {
           </div>
           <h1>Approval thresholds matrix</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Who may approve what, by type and amount. Every approval is checked against this table.
+            Who may approve what, by type and amount. Purchase requests, purchase orders, change orders and distributions are refused without the right role. Other currencies are converted to USD at the latest rate. The administrator may approve everything.
           </p>
         </div>
         <div className="actions">

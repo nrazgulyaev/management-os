@@ -13,10 +13,7 @@ import {
   reverseChangeOrderInTx,
   type ApplyCoResult,
 } from "../construction-money/change-order-budget";
-import {
-  lookupRequiredApproval,
-  type ApprovalThresholdRow,
-} from "../procurement/approval-helpers";
+import { assertMayApprove, requiredApproval } from "../procurement/approval-gate";
 import { userFacing } from "@/lib/errors/user-error-pure";
 import { requireOrgStaff } from "@/features/auth/require-staff";
 
@@ -152,6 +149,15 @@ export async function transitionChangeOrder(
       commitmentLedgerId: parsed.commitmentId ?? null,
     });
   }
+  if (parsed.to === "approved") {
+    await assertMayApprove(db, {
+      organizationId,
+      actorRoles: ctx.roles,
+      type: "change_order",
+      amountMinor: current.costImpactMinor,
+      currency: current.costImpactCurrency ?? "IDR",
+    });
+  }
   const updates: Record<string, unknown> = {
     status: parsed.to,
     statusChangedAt: new Date(),
@@ -218,13 +224,11 @@ export async function transitionChangeOrder(
 }
 
 /**
- * Look up the approval threshold for a change_order based on its
- * cost_impact_minor. Reuses the approval_thresholds matrix established
- * in Stage 4.A. Returns the role required to approve.
+ * The role this change order needs by the company's approval limits. A
+ * reduction counts by its size too: requiredRoleFor() drops the sign.
  */
 export async function lookupChangeOrderApproval(input: {
   changeOrderId: string;
-  thresholds: ApprovalThresholdRow[];
 }) {
   return userFacing(async () => {
   await requireOrgStaff();
@@ -243,14 +247,8 @@ export async function lookupChangeOrderApproval(input: {
     )
     .limit(1);
   if (!co) throw new Error("change_order not found");
-  // Use absolute cost impact for threshold lookup (downgrades still need approval).
-  const cost = co.costImpactMinor;
-  const absCost = cost < 0n ? -cost : cost;
-  return lookupRequiredApproval({
-    thresholds: input.thresholds,
-    thresholdType: "change_order",
-    amountMinor: absCost,
-    currency: co.costImpactCurrency ?? "IDR",
-  });
+  return {
+    requiredRole: await requiredApproval(db, organizationId, "change_order", co.costImpactMinor, co.costImpactCurrency ?? "IDR"),
+  };
 });
 }

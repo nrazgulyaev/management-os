@@ -196,9 +196,8 @@ test("7.F.A.3: PR detail page wires the actions component", () => {
     "src/app/(development-app)/development-os/procurement/purchase-requests/[code]/page.tsx",
   );
   assert.match(src, /DevOsPurchaseRequestActions/);
-  // Role-membership check populates canApprove from the user context.
-  assert.match(src, /canApprove\s*=\s*ctx\.roles\.some/);
-  assert.match(src, /finance_manager|operations_manager|procurement_manager/);
+  // The Approve button shows only to a role the amount allows.
+  assert.match(src, /canApprove\(ctx\.roles, requiredRole\)/);
 });
 
 test("7.F.A.3: server-side threshold re-check still runs in transitionPurchaseRequest", () => {
@@ -208,7 +207,7 @@ test("7.F.A.3: server-side threshold re-check still runs in transitionPurchaseRe
   const src = readFile(
     "src/lib/development/server/procurement/procurement-actions.ts",
   );
-  assert.match(src, /lookupRequiredApproval/);
+  assert.match(src, /await assertMayApprove\(tx/);
   assert.match(src, /approval_thresholds|approvalThresholds/);
 });
 

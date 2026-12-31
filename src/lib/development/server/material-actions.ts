@@ -10,6 +10,7 @@ import {
   materialDeliveryLines,
 } from "@/lib/db/schema/site-operations";
 import { requireOrgId } from "@/features/auth/require-org";
+import { assertMayApprove } from "./procurement/approval-gate";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { releasePoCommitment } from "@/lib/development/server/procurement/po-encumbrance";
 
@@ -64,7 +65,7 @@ export async function createMaterialPO(
 ): Promise<{ id: string; poCode: string; lineCount: number }> {
   return userFacing(async () => {
   // "use server" = public RPC: internal staff only (was ungated).
-  await requireInternalUser();
+  const me = await requireInternalUser();
   const parsed = poCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -87,6 +88,11 @@ export async function createMaterialPO(
     totalOriginalMinor += BigInt(
       Math.round(Number(unitOrig) * l.quantityOrdered),
     );
+  }
+
+  // An order without a request goes by the same limits, on both totals the form sent.
+  for (const [amountMinor, currency] of [[totalOriginalMinor, parsed.totalAmountCurrency], [totalUsdMinor, "USD"]] as const) {
+    await assertMayApprove(db, { organizationId, actorRoles: me.roles, type: "purchase_request", amountMinor, currency });
   }
 
   return await db.transaction(async (tx) => {

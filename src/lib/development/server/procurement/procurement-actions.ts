@@ -23,11 +23,8 @@ import {
 import { poMoneyFromQuotation } from "./po-money-pure";
 import { isSubmittalApproved } from "@/features/development/coordination/coordination-model";
 import type { SubmittalStatus } from "@/lib/db/schema/submittals";
-import {
-  lookupRequiredApproval,
-  isRoleSufficient,
-  type ApprovalThresholdRow,
-} from "./approval-helpers";
+import { approvalCovers, approvalRefusal, canApprove, isRoleSufficient } from "./approval-helpers";
+import { assertMayApprove, requiredApproval, rolesOfColleague } from "./approval-gate";
 import { companyThresholds, ensureOwnThresholds, patchCompanyThreshold } from "./approval-thresholds-store";
 import { userFacing } from "@/lib/errors/user-error-pure";
 import { requireOrgStaff } from "@/features/auth/require-staff";
@@ -123,9 +120,11 @@ const transitionSchema = z.object({
   rejectionReason: z.string().max(2000).optional(),
 });
 
+const APPROVED_STATES: readonly string[] = ["approved", "quotations_in_progress", "quotation_selected", "po_created"];
+
 /**
- * Transition a purchase request status. For 'approved', re-checks the
- * threshold matrix in code (defense in depth on top of UI gating).
+ * Transition a purchase request status. For 'approved', checks the company's
+ * `approval_thresholds` against the amount and the caller's own roles.
  */
 export async function transitionPurchaseRequest(
   input: z.input<typeof transitionSchema>,
@@ -175,21 +174,18 @@ export async function transitionPurchaseRequest(
       }
     }
 
-    // Defense-in-depth approval check.
-    if (parsed.newStatus === "approved") {
-      const amount =
-        pr.estimatedCostMinor != null ? BigInt(pr.estimatedCostMinor) : 0n;
-      const thresholds = await companyThresholds(tx, organizationId);
-      const decision = lookupRequiredApproval({
-        thresholdType: "purchase_request",
-        amountMinor: amount,
+    // Approval limits: approving takes the role the amount asks for, and the
+    // steps after approval cannot be reached around it.
+    const AFTER_APPROVAL: readonly string[] = ["quotations_in_progress", "quotation_selected", "po_created"];
+    const alreadyApproved = APPROVED_STATES.includes(pr.status);
+    if (parsed.newStatus === "approved" || (AFTER_APPROVAL.includes(parsed.newStatus) && !alreadyApproved)) {
+      await assertMayApprove(tx, {
+        organizationId,
+        actorRoles: me.roles,
+        type: "purchase_request",
+        amountMinor: pr.estimatedCostMinor != null ? BigInt(pr.estimatedCostMinor) : null,
         currency: pr.estimatedCurrency ?? "USD",
-        thresholds: thresholds as unknown as ApprovalThresholdRow[],
       });
-      // We don't have a fully-rolled actor role here — log the decision
-      // for audit. UI is responsible for gating actor selection.
-      // (Stage 4.B will tighten when role-aware approvals land.)
-      void decision;
     }
 
     await tx
@@ -405,6 +401,16 @@ export async function selectQuotation(
       )
       .limit(1);
     if (!pr) throw new Error("Purchase request missing");
+
+    // The order is what costs money, so the limits are checked on the quotation.
+    // The request's approval counts when the price stayed within what it allowed.
+    const estimateMinor = pr.estimatedCostMinor != null ? BigInt(pr.estimatedCostMinor) : null;
+    const forOrder = await requiredApproval(tx, organizationId, "purchase_request", BigInt(q.totalAmountMinor), q.currency);
+    const forRequest = await requiredApproval(tx, organizationId, "purchase_request", estimateMinor, pr.estimatedCurrency ?? "USD");
+    const approverRoles = await rolesOfColleague(tx, organizationId, pr.approvedBy);
+    const requestCovers =
+      APPROVED_STATES.includes(pr.status) && approvalCovers(forRequest, forOrder) && canApprove(approverRoles, forOrder);
+    if (!requestCovers && !canApprove(me.roles, forOrder)) throw new Error(approvalRefusal(forOrder));
 
     // Reject siblings.
     await tx

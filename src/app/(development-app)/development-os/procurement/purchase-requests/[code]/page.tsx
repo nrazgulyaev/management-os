@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { Timeline, type TimelineStage } from "@/components/ui/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
+import { requiredApproval } from "@/lib/development/server/procurement/approval-gate";
+import { canApprove, whoApproves } from "@/lib/development/server/procurement/approval-helpers";
 import { DevOsPurchaseRequestActions } from "@/components/development/procurement/request-actions";
 import { getDb } from "@/lib/db/client";
 import { devOsPurchaseRequests } from "@/lib/db/schema/procurement";
@@ -119,16 +121,15 @@ export default async function PurchaseRequestDetailPage({
       }))
     : [];
   const ctx = await getCurrentUserContext();
-  // Threshold-based check happens server-side; UI gates by role membership.
-  const canApprove = ctx.roles.some((r) =>
-    [
-      "super_admin",
-      "director",
-      "finance_manager",
-      "operations_manager",
-      "procurement_manager",
-    ].includes(r),
+  // The action checks this again; here it only decides what to show.
+  const requiredRole = await requiredApproval(
+    db,
+    request.organizationId,
+    "purchase_request",
+    request.estimatedCostMinor != null ? BigInt(request.estimatedCostMinor) : null,
+    request.estimatedCurrency ?? "USD",
   );
+  const mayApprove = canApprove(ctx.roles, requiredRole);
 
   return (
     <DevelopmentShell>
@@ -193,8 +194,11 @@ export default async function PurchaseRequestDetailPage({
         <DevOsPurchaseRequestActions
           requestId={request.id}
           status={request.status}
-          canApprove={canApprove}
+          canApprove={mayApprove}
         />
+        {request.status === "submitted" && !mayApprove && (
+          <p className="text-[13px] text-ink-3 mt-2">Needs approval by {whoApproves(requiredRole)}.</p>
+        )}
       </div>
 
       <div>
